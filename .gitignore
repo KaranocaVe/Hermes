@@ -1,0 +1,59 @@
+# Build outputs
+bin/
+obj/
+artifacts/
+
+# Test results / coverage
+TestResults/
+coverage/
+*.coverage
+*.coveragexml
+
+# Visual Studio
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.rsuser
+
+# Visual Studio Code
+.vscode/
+.VSCodeCounter/
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# JetBrains Rider / IntelliJ
+.idea/
+*.sln.iml
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+ehthumbs.db
+*.log
+*.tmp
+
+# NuGet packages
+*.nupkg
+*.snupkg
+
+# Local database files
+hermes.db
+hermes.db-*
+hermes.db.lock
+hermes.db.bak
+*.sqlite
+*.sqlite3
+*.db.lock
+*.db.bak
+*.sqlite.lock
+*.sqlite.bak
+*.sqlite3.lock
+*.sqlite3.bak
+*.db-wal
+*.db-shm
+*.sqlite-wal
+*.sqlite-shm
