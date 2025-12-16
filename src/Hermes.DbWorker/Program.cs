@@ -43,7 +43,7 @@ internal static class Program
         var logLevelText = GetOption(args, "--log-level") ?? Environment.GetEnvironmentVariable("HERMES_LOG_LEVEL") ?? "Information";
         if (!Enum.TryParse<LogLevel>(logLevelText, ignoreCase: true, out var logLevel))
         {
-            Console.Error.WriteLine($"Invalid --log-level '{logLevelText}'.");
+            Console.Error.WriteLine($"无效的 --log-level 参数：'{logLevelText}'。");
             return 2;
         }
 
@@ -107,7 +107,7 @@ internal static class Program
                 LoggerFactory = loggerFactory,
             });
 
-            logger.LogInformation("Hermes.DbWorker listening (pipe={PipeName}, db={DatabasePath}, logLevel={LogLevel}, json={Json}, file={LogFile})",
+            logger.LogInformation("Hermes.DbWorker 已启动并监听（pipe={PipeName}, db={DatabasePath}, logLevel={LogLevel}, json={Json}, file={LogFile}）",
                 pipeName,
                 dbFile,
                 logLevel,
@@ -119,7 +119,7 @@ internal static class Program
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Fatal error");
+            logger.LogError(ex, "致命错误");
             return 1;
         }
     }
@@ -165,16 +165,16 @@ internal static class Program
     {
         Console.WriteLine("Hermes.DbWorker");
         Console.WriteLine();
-        Console.WriteLine("Run server:");
-        Console.WriteLine("  Hermes.DbWorker [--db <path>] [--pipe <name>] [--log-level <level>] [--log-json] [--log-file <path>] [--no-scopes]");
+        Console.WriteLine("启动服务：");
+        Console.WriteLine("  Hermes.DbWorker [--db <路径>] [--pipe <名称>] [--log-level <级别>] [--log-json] [--log-file <路径>] [--no-scopes]");
         Console.WriteLine();
-        Console.WriteLine("Logging:");
-        Console.WriteLine("  --log-level <Trace|Debug|Information|Warning|Error|Critical> (default: Information)");
-        Console.WriteLine("  --log-json      Output JSON logs");
-        Console.WriteLine("  --log-file <path>  Also write logs to a file");
-        Console.WriteLine("  --no-scopes     Disable log scopes");
+        Console.WriteLine("日志：");
+        Console.WriteLine("  --log-level <Trace|Debug|Information|Warning|Error|Critical>（默认：Information）");
+        Console.WriteLine("  --log-json         输出 JSON 日志（compact）");
+        Console.WriteLine("  --log-file <路径>  同时写入日志文件");
+        Console.WriteLine("  --no-scopes        禁用日志作用域（LogScope）");
         Console.WriteLine();
-        Console.WriteLine("Dump frames:");
-        Console.WriteLine("  Hermes.DbWorker dump --db <path>");
+        Console.WriteLine("Dump 帧（底层存储调试/写报告用）：");
+        Console.WriteLine("  Hermes.DbWorker dump --db <路径>");
     }
 }
