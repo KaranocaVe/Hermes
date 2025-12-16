@@ -1,0 +1,81 @@
+using System.Buffers.Binary;
+using System.Text;
+
+namespace Hermes.Storage;
+
+internal sealed class StorageFileHeader
+{
+    public const int HeaderSize = 64;
+    private static readonly byte[] Magic = Encoding.ASCII.GetBytes("HDB1");
+
+    public ushort Version { get; init; } = 1;
+
+    public long CreatedAtUnixMs { get; init; }
+
+    public long LastSnapshotOffset { get; set; }
+
+    public static StorageFileHeader CreateNew()
+    {
+        return new StorageFileHeader
+        {
+            Version = 1,
+            CreatedAtUnixMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            LastSnapshotOffset = 0,
+        };
+    }
+
+    public static StorageFileHeader Read(Stream stream)
+    {
+        Span<byte> buf = stackalloc byte[HeaderSize];
+        stream.Position = 0;
+        if (stream.Read(buf) != HeaderSize)
+        {
+            throw new InvalidDataException("Invalid DB header size.");
+        }
+
+        if (!buf[..4].SequenceEqual(Magic))
+        {
+            throw new InvalidDataException("Invalid DB magic.");
+        }
+
+        var version = BinaryPrimitives.ReadUInt16LittleEndian(buf.Slice(4, 2));
+        var headerSize = BinaryPrimitives.ReadUInt16LittleEndian(buf.Slice(6, 2));
+        if (headerSize != HeaderSize)
+        {
+            throw new InvalidDataException($"Unsupported header size {headerSize}.");
+        }
+
+        var createdAt = BinaryPrimitives.ReadInt64LittleEndian(buf.Slice(8, 8));
+        var lastSnapshot = BinaryPrimitives.ReadInt64LittleEndian(buf.Slice(16, 8));
+        var storedCrc = BinaryPrimitives.ReadUInt32LittleEndian(buf.Slice(HeaderSize - 4, 4));
+        var computedCrc = Crc32.Compute(buf[..(HeaderSize - 4)]);
+        if (storedCrc != computedCrc)
+        {
+            throw new InvalidDataException("Header CRC mismatch.");
+        }
+
+        return new StorageFileHeader
+        {
+            Version = version,
+            CreatedAtUnixMs = createdAt,
+            LastSnapshotOffset = lastSnapshot,
+        };
+    }
+
+    public void Write(Stream stream)
+    {
+        Span<byte> buf = stackalloc byte[HeaderSize];
+        Magic.CopyTo(buf);
+        BinaryPrimitives.WriteUInt16LittleEndian(buf.Slice(4, 2), Version);
+        BinaryPrimitives.WriteUInt16LittleEndian(buf.Slice(6, 2), HeaderSize);
+        BinaryPrimitives.WriteInt64LittleEndian(buf.Slice(8, 8), CreatedAtUnixMs);
+        BinaryPrimitives.WriteInt64LittleEndian(buf.Slice(16, 8), LastSnapshotOffset);
+
+        var crc = Crc32.Compute(buf[..(HeaderSize - 4)]);
+        BinaryPrimitives.WriteUInt32LittleEndian(buf.Slice(HeaderSize - 4, 4), crc);
+
+        stream.Position = 0;
+        stream.Write(buf);
+        stream.Flush();
+    }
+}
