@@ -29,7 +29,7 @@
 - 数据库详细方案：`数据库实现方案.md`
 - 代码导读（HermesDB）：`docs/代码导读.md`
 
-## 前后端目录（预留）
+## 前后端（脚手架/预留）
 
 - 后端：`src/Hermes.Server/README.md`
 - 前端：`web/README.md`
