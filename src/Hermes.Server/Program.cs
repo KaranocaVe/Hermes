@@ -32,7 +32,7 @@ public class Program
         {
             options.SwaggerDoc("v1", new OpenApiInfo
             {
-                Title = "Hermes.Server API",
+                Title = "Hermes 后端 API",
                 Version = "v1",
                 Description = "Hermes 后端 API（脚手架阶段：仅基础设施，不包含业务接口）。",
             });
