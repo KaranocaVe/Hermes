@@ -76,10 +76,8 @@ public sealed class ProtocolAndWorkerRobustnessTests
 
         await client.ExecuteSqlAsync("CREATE TABLE t (id INT NOT NULL, v STRING, PRIMARY KEY(id));", cts.Token);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-        {
-            await client.ExecuteSqlAsync("SELECT * FROM does_not_exist;", cts.Token);
-        });
+        var ex = await Assert.ThrowsAsync<HermesDbException>(async () => await client.ExecuteSqlAsync("SELECT * FROM does_not_exist;", cts.Token));
+        Assert.Equal("exception", ex.Code);
 
         await client.ExecuteSqlAsync("INSERT INTO t (id,v) VALUES (1,'a');", cts.Token);
         var result = await client.ExecuteSqlAsync("SELECT * FROM t WHERE id=1;", cts.Token);

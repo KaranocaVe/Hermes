@@ -3,6 +3,9 @@ using Hermes.Protocol;
 
 namespace Hermes.Client;
 
+/// <summary>
+/// HermesDB 客户端：通过 NamedPipe 调用独立 DbWorker 进程。
+/// </summary>
 public sealed class DbClient : IAsyncDisposable
 {
     private readonly DbClientOptions _options;
@@ -14,6 +17,7 @@ public sealed class DbClient : IAsyncDisposable
         _options = options ?? throw new ArgumentNullException(nameof(options));
     }
 
+    /// <summary>建立到 DbWorker 的连接（可重复调用）。</summary>
     public async Task ConnectAsync(CancellationToken cancellationToken = default)
     {
         if (_pipe is not null)
@@ -28,35 +32,29 @@ public sealed class DbClient : IAsyncDisposable
         _pipe = pipe;
     }
 
+    /// <summary>Ping DbWorker，返回 "pong"。</summary>
     public async Task<string> PingAsync(CancellationToken cancellationToken = default)
     {
         var response = await SendAsync(new DbRequest(Guid.NewGuid(), DbRequestKind.Ping), cancellationToken).ConfigureAwait(false);
-        if (!response.Success)
-        {
-            throw new InvalidOperationException(response.Error?.Message ?? "Ping failed.");
-        }
+        ThrowIfError(response, "Ping failed.");
 
         return response.Pong ?? string.Empty;
     }
 
+    /// <summary>执行 SQL 脚本，返回结果集/影响行数。</summary>
     public async Task<ExecuteSqlResult> ExecuteSqlAsync(string sql, CancellationToken cancellationToken = default)
     {
         var response = await SendAsync(new DbRequest(Guid.NewGuid(), DbRequestKind.ExecuteSql, sql), cancellationToken).ConfigureAwait(false);
-        if (!response.Success)
-        {
-            throw new InvalidOperationException(response.Error?.Message ?? "SQL execution failed.");
-        }
+        ThrowIfError(response, "SQL execution failed.");
 
         return response.ExecuteSql ?? new ExecuteSqlResult(0, null, null);
     }
 
+    /// <summary>请求 DbWorker 优雅退出。</summary>
     public async Task ShutdownAsync(CancellationToken cancellationToken = default)
     {
         var response = await SendAsync(new DbRequest(Guid.NewGuid(), DbRequestKind.Shutdown), cancellationToken).ConfigureAwait(false);
-        if (!response.Success)
-        {
-            throw new InvalidOperationException(response.Error?.Message ?? "Shutdown failed.");
-        }
+        ThrowIfError(response, "Shutdown failed.");
     }
 
     private async Task<DbResponse> SendAsync(DbRequest request, CancellationToken cancellationToken)
@@ -79,6 +77,17 @@ public sealed class DbClient : IAsyncDisposable
         }
     }
 
+    private static void ThrowIfError(DbResponse response, string fallbackMessage)
+    {
+        if (response.Success)
+        {
+            return;
+        }
+
+        var err = response.Error;
+        throw new HermesDbException(err?.Code ?? "unknown", err?.Message ?? fallbackMessage, err?.Details);
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (_pipe is not null)
@@ -89,4 +98,3 @@ public sealed class DbClient : IAsyncDisposable
         _ioLock.Dispose();
     }
 }
-
