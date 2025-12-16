@@ -1,3 +1,4 @@
+using Bogus;
 using Hermes.Core;
 using Hermes.Storage;
 using Xunit;
@@ -10,7 +11,7 @@ public sealed class FileDatabaseFuzzTests
     public void RandomizedOperations_StayConsistent_AcrossReopenSnapshotAndVacuum()
     {
         using var tmp = new TempDb();
-        var rng = new Random(12345);
+        var rng = new Randomizer(12345);
         var expected = new Dictionary<long, string?>();
 
         using (var db = CreateDb(tmp.DbPath))
@@ -60,16 +61,16 @@ public sealed class FileDatabaseFuzzTests
         return db;
     }
 
-    private static void ApplyRandomOp(FileDatabase db, Random rng, Dictionary<long, string?> expected)
+    private static void ApplyRandomOp(FileDatabase db, Randomizer rng, Dictionary<long, string?> expected)
     {
-        var pk = rng.Next(0, 50);
-        var op = rng.Next(0, 10);
+        var pk = rng.Int(0, 49);
+        var op = rng.Int(0, 9);
 
         switch (op)
         {
             case 0 or 1 or 2 or 3 or 4:
             {
-                var value = rng.NextDouble() < 0.2 ? null : $"s{rng.Next(0, 8)}";
+                var value = rng.Double() < 0.2 ? null : $"s{rng.Int(0, 7)}";
                 db.Upsert("t", new[]
                 {
                     DbValue.FromInt64(pk),
@@ -80,7 +81,7 @@ public sealed class FileDatabaseFuzzTests
             }
             case 5:
             {
-                var value = rng.NextDouble() < 0.2 ? null : $"s{rng.Next(0, 8)}";
+                var value = rng.Double() < 0.2 ? null : $"s{rng.Int(0, 7)}";
                 var affected = db.UpdateByPks("t", new[] { DbValue.FromInt64(pk) }, null, new Dictionary<string, DbValue>
                 {
                     ["v"] = value is null ? DbValue.Null : DbValue.FromString(value),
@@ -157,4 +158,3 @@ public sealed class FileDatabaseFuzzTests
         }
     }
 }
-

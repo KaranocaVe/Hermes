@@ -1,3 +1,4 @@
+using Bogus;
 using Hermes.Core;
 using Hermes.Storage;
 using Xunit;
@@ -32,10 +33,10 @@ public sealed class FileDatabaseStressTests
 
         var readerTasks = Enumerable.Range(0, readers).Select(r => Task.Run(() =>
         {
-            var rng = new Random(1000 + r);
+            var rng = new Randomizer(1000 + r);
             for (var i = 0; i < 800; i++)
             {
-                var pk = rng.Next(0, writers * 100000 + rowsPerWriter);
+                var pk = rng.Int(0, writers * 100000 + rowsPerWriter - 1);
                 db.TryGetByPk("t", DbValue.FromInt64(pk), out _);
                 db.Select("t", new[] { "id" }, row => row[0].AsInt64() == pk, null, 1);
             }
@@ -56,4 +57,3 @@ public sealed class FileDatabaseStressTests
         }
     }
 }
-

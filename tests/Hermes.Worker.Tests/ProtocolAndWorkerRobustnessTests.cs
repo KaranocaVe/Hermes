@@ -109,4 +109,3 @@ public sealed class ProtocolAndWorkerRobustnessTests
         throw last ?? new TimeoutException("Retry failed.");
     }
 }
-

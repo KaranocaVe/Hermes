@@ -36,10 +36,11 @@ public sealed class WorkerHostTests
         using var tmp = new TempDb();
         var pipe1 = "hermes_test_" + Guid.NewGuid().ToString("N")[..12];
         var pipe2 = "hermes_test_" + Guid.NewGuid().ToString("N")[..12];
+        var logFile = Path.Combine(tmp.Root, "dbworker.jsonl");
         var workerDll = Path.Combine(AppContext.BaseDirectory, "Hermes.DbWorker.dll");
         Assert.True(File.Exists(workerDll));
 
-        var p1 = StartWorker(workerDll, tmp.DbPath, pipe1);
+        var p1 = StartWorker(workerDll, tmp.DbPath, pipe1, "--log-json", "--log-file", logFile);
         try
         {
             await using var client = new DbClient(new DbClientOptions { PipeName = pipe1, ConnectTimeout = TimeSpan.FromSeconds(5) });
@@ -62,6 +63,11 @@ public sealed class WorkerHostTests
             }
 
             await client.ShutdownAsync(CancellationToken.None);
+            Assert.True(await WaitForExitAsync(p1, TimeSpan.FromSeconds(5)));
+
+            Assert.True(File.Exists(logFile));
+            var content = File.ReadAllText(logFile);
+            Assert.Contains("Hermes.DbWorker listening", content, StringComparison.Ordinal);
         }
         finally
         {
@@ -107,7 +113,7 @@ public sealed class WorkerHostTests
         await hostTask;
     }
 
-    private static Process StartWorker(string workerDll, string dbPath, string pipeName)
+    private static Process StartWorker(string workerDll, string dbPath, string pipeName, params string[] extraArgs)
     {
         var psi = new ProcessStartInfo("dotnet")
         {
@@ -116,6 +122,11 @@ public sealed class WorkerHostTests
             RedirectStandardError = true,
             UseShellExecute = false,
         };
+
+        foreach (var arg in extraArgs)
+        {
+            psi.ArgumentList.Add(arg);
+        }
 
         var p = Process.Start(psi);
         if (p is null)

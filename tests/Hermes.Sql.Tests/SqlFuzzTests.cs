@@ -1,3 +1,4 @@
+using Bogus;
 using Hermes.Sql;
 using Hermes.Storage;
 using Xunit;
@@ -10,7 +11,7 @@ public sealed class SqlFuzzTests
     public void RandomSqlSequence_RemainsConsistent_AcrossReopenSnapshotAndVacuum()
     {
         using var tmp = new TempDb();
-        var rng = new Random(54321);
+        var rng = new Randomizer(54321);
         var expected = new Dictionary<long, string?>();
         var exec = new SqlExecutor();
 
@@ -49,16 +50,16 @@ public sealed class SqlFuzzTests
         }
     }
 
-    private static void ApplyRandomSql(SqlExecutor exec, FileDatabase db, Random rng, Dictionary<long, string?> expected)
+    private static void ApplyRandomSql(SqlExecutor exec, FileDatabase db, Randomizer rng, Dictionary<long, string?> expected)
     {
-        var pk = rng.Next(0, 60);
-        var op = rng.Next(0, 10);
+        var pk = rng.Int(0, 59);
+        var op = rng.Int(0, 9);
 
         switch (op)
         {
             case 0 or 1 or 2 or 3:
             {
-                var v = rng.NextDouble() < 0.2 ? null : $"s{rng.Next(0, 6)}";
+                var v = rng.Double() < 0.2 ? null : $"s{rng.Int(0, 5)}";
                 var valueSql = v is null ? "NULL" : $"'{v}'";
                 exec.Execute($"INSERT INTO t (id,v) VALUES ({pk},{valueSql});", db);
                 expected[pk] = v;
@@ -66,7 +67,7 @@ public sealed class SqlFuzzTests
             }
             case 4:
             {
-                var v = rng.NextDouble() < 0.2 ? null : $"s{rng.Next(0, 6)}";
+                var v = rng.Double() < 0.2 ? null : $"s{rng.Int(0, 5)}";
                 var valueSql = v is null ? "NULL" : $"'{v}'";
                 var res = exec.Execute($"UPDATE t SET v={valueSql} WHERE id={pk};", db);
                 if (expected.ContainsKey(pk) && res.AffectedRows == 1)
@@ -113,7 +114,7 @@ public sealed class SqlFuzzTests
             }
             default:
             {
-                var v = $"s{rng.Next(0, 6)}";
+                var v = $"s{rng.Int(0, 5)}";
                 var res = exec.Execute($"SELECT id FROM t WHERE v='{v}' ORDER BY id ASC;", db);
                 Assert.NotNull(res.ResultSet);
                 var expectedIds = expected.Where(kvp => kvp.Value == v).Select(kvp => kvp.Key).OrderBy(x => x).ToArray();
@@ -147,4 +148,3 @@ public sealed class SqlFuzzTests
         }
     }
 }
-
