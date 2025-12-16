@@ -1,0 +1,98 @@
+using System.Reflection;
+using Microsoft.OpenApi.Models;
+using Serilog;
+
+namespace Hermes.Server;
+
+/// <summary>
+/// Hermes.Server：后端 HTTP API 的脚手架入口。
+/// <para>当前阶段只做基础设施（日志 / 异常 / OpenAPI / 健康检查），不承载任何具体业务逻辑。</para>
+/// </summary>
+public class Program
+{
+    public static void Main(string[] args)
+    {
+        var builder = WebApplication.CreateBuilder(args);
+
+        // 日志：统一使用 Serilog，并从配置文件（appsettings*.json）读取配置。
+        builder.Host.UseSerilog((context, services, configuration) =>
+        {
+            configuration
+                .ReadFrom.Configuration(context.Configuration)
+                .ReadFrom.Services(services)
+                .Enrich.FromLogContext();
+        });
+
+        // --- 服务注册（不包含任何业务 Service） ---
+        builder.Services.AddProblemDetails();
+        builder.Services.AddControllers();
+        builder.Services.AddHealthChecks();
+        builder.Services.AddEndpointsApiExplorer();
+        builder.Services.AddSwaggerGen(options =>
+        {
+            options.SwaggerDoc("v1", new OpenApiInfo
+            {
+                Title = "Hermes.Server API",
+                Version = "v1",
+                Description = "Hermes 后端 API（脚手架阶段：仅基础设施，不包含业务接口）。",
+            });
+
+            var xmlPath = GetXmlCommentsPath();
+            if (xmlPath is not null)
+            {
+                options.IncludeXmlComments(xmlPath);
+            }
+        });
+
+        var app = builder.Build();
+
+        // --- 中间件管线（基础设施） ---
+        app.UseSerilogRequestLogging();
+
+        // 统一异常输出为 RFC7807 Problem Details。
+        app.UseExceptionHandler();
+
+        if (app.Environment.IsDevelopment())
+        {
+            app.UseSwagger();
+            app.UseSwaggerUI();
+        }
+
+        app.UseHttpsRedirection();
+        app.UseAuthorization();
+
+        // 基础探活：不属于业务，只用于部署/联调。
+        app.MapGet("/health", () => Results.Ok(new { status = "ok" }))
+            .WithName("Health")
+            .WithTags("基础设施")
+            .WithOpenApi();
+
+        // 基本信息：便于确认版本/环境。
+        app.MapGet("/info", () =>
+            Results.Ok(new
+            {
+                name = "Hermes.Server",
+                version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "unknown",
+                environment = app.Environment.EnvironmentName,
+            }))
+            .WithName("Info")
+            .WithTags("基础设施")
+            .WithOpenApi();
+
+        app.MapControllers();
+        app.Run();
+
+        static string? GetXmlCommentsPath()
+        {
+            var assemblyName = Assembly.GetExecutingAssembly().GetName().Name;
+            if (string.IsNullOrWhiteSpace(assemblyName))
+            {
+                return null;
+            }
+
+            var xmlFile = $"{assemblyName}.xml";
+            var xmlPath = Path.Combine(AppContext.BaseDirectory, xmlFile);
+            return File.Exists(xmlPath) ? xmlPath : null;
+        }
+    }
+}

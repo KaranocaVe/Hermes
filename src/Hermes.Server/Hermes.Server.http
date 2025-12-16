@@ -1,0 +1,17 @@
+@Hermes.Server_HostAddress = http://localhost:5289
+
+GET {{Hermes.Server_HostAddress}}/health
+Accept: application/json
+
+###
+
+GET {{Hermes.Server_HostAddress}}/info
+Accept: application/json
+
+###
+
+# Swagger/OpenAPI（仅在 Development 环境启用）
+GET {{Hermes.Server_HostAddress}}/swagger/v1/swagger.json
+Accept: application/json
+
+###
