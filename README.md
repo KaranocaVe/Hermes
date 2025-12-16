@@ -14,7 +14,17 @@
 - Dump DB 帧：`dotnet run --project src/Hermes.DbWorker -- dump --db ./hermes.db`
 - 跑测试：`dotnet test Hermes.sln -c Release`
 
+## 日志
+
+- 日志框架：Serilog（Console/File sinks）
+- 日志级别：`--log-level Debug`（可选：`Trace|Debug|Information|Warning|Error|Critical`）
+- JSON 日志：`--log-json`
+- 输出到文件：`--log-file ./logs/hermes-dbworker.log`
+- 环境变量：`HERMES_LOG_LEVEL=Debug`、`HERMES_LOG_JSON=1`
+  - 文件：`HERMES_LOG_FILE=./logs/hermes-dbworker.log`
+
 ## 文档
 
 - 项目总体方案：`项目计划.md`
 - 数据库详细方案：`数据库实现方案.md`
+- 代码导读（HermesDB）：`docs/代码导读.md`
