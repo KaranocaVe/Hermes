@@ -93,6 +93,41 @@ public sealed class FileDatabaseTests
     }
 
     [Fact]
+    public void UniqueIndex_EnforcesUniqueness()
+    {
+        using var tmp = new TempDb();
+        using var db = new FileDatabase(new DatabaseOptions { DatabasePath = tmp.DbPath });
+        db.CreateTable(new TableSchema(
+            "t",
+            new[] { new ColumnSchema("id", ColumnType.Int64, false), new ColumnSchema("v", ColumnType.String, true) },
+            "id"));
+
+        db.CreateIndex("t", "v", unique: true);
+        db.Upsert("t", new[] { DbValue.FromInt64(1), DbValue.FromString("x") });
+
+        var ex = Assert.Throws<InvalidOperationException>(() => db.Upsert("t", new[] { DbValue.FromInt64(2), DbValue.FromString("x") }));
+        Assert.Contains("Unique index", ex.Message, StringComparison.OrdinalIgnoreCase);
+
+        Assert.True(db.TryGetByPk("t", DbValue.FromInt64(1), out _));
+        Assert.False(db.TryGetByPk("t", DbValue.FromInt64(2), out _));
+    }
+
+    [Fact]
+    public void Upsert_NormalizesPrimaryKeyType()
+    {
+        using var tmp = new TempDb();
+        using var db = new FileDatabase(new DatabaseOptions { DatabasePath = tmp.DbPath });
+        db.CreateTable(new TableSchema(
+            "t",
+            new[] { new ColumnSchema("id", ColumnType.Int64, false), new ColumnSchema("v", ColumnType.String, true) },
+            "id"));
+
+        db.Upsert("t", new[] { DbValue.FromString("1"), DbValue.FromString("a") });
+        Assert.True(db.TryGetByPk("t", DbValue.FromInt64(1), out var row));
+        Assert.Equal("a", row[1].AsString());
+    }
+
+    [Fact]
     public void Snapshot_And_Recover_Works()
     {
         using var tmp = new TempDb();

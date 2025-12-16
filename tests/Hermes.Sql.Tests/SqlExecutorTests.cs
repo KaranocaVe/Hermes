@@ -51,6 +51,20 @@ public sealed class SqlExecutorTests
     }
 
     [Fact]
+    public void Executor_UniqueIndex_RejectsDuplicates()
+    {
+        using var tmp = new TempDb();
+        using var db = new FileDatabase(new DatabaseOptions { DatabasePath = tmp.DbPath });
+        var exec = new SqlExecutor();
+
+        exec.Execute("CREATE TABLE t (id INT NOT NULL, v STRING, PRIMARY KEY(id));", db);
+        exec.Execute("CREATE UNIQUE INDEX ux_t_v ON t (v);", db);
+        exec.Execute("INSERT INTO t (id,v) VALUES (1,'x');", db);
+
+        Assert.Throws<InvalidOperationException>(() => exec.Execute("INSERT INTO t (id,v) VALUES (2,'x');", db));
+    }
+
+    [Fact]
     public void Executor_Snapshot_And_Vacuum_Statements_Work()
     {
         using var tmp = new TempDb();
@@ -70,4 +84,3 @@ public sealed class SqlExecutorTests
         Assert.Single(result.ResultSet!.Rows);
     }
 }
-
