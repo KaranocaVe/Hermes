@@ -1,2 +1,20 @@
 # Hermes
-智慧物流质询系统
+智慧物流质询系统（实验 4 主线）+ HermesDB（实验 2+3 底座）
+
+## 当前进度（数据库先行）
+
+- HermesDB：单文件多表存储（WAL+CRC+批提交）、二级索引、快照与 Vacuum
+- SQL：DFA Lexer + LALR(1) Parser + Executor（对接 HermesDB）
+- 进程形态：独立 `Hermes.DbWorker`（NamedPipe IPC + 有界 Channel 生产者-消费者）
+- 测试：Storage/SQL/Worker 全套单元与集成测试
+
+## 快速开始
+
+- 运行 DbWorker：`dotnet run --project src/Hermes.DbWorker -- --db ./hermes.db --pipe hermesdb`
+- Dump DB 帧：`dotnet run --project src/Hermes.DbWorker -- dump --db ./hermes.db`
+- 跑测试：`dotnet test Hermes.sln -c Release`
+
+## 文档
+
+- 项目总体方案：`项目计划.md`
+- 数据库详细方案：`数据库实现方案.md`
