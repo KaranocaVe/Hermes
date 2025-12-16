@@ -2,10 +2,18 @@ using Hermes.Core;
 
 namespace Hermes.Sql;
 
+/// <summary>
+/// SQL 解析器：DFA Lexer + LALR(1) 表驱动 Parser，输出 AST 语句列表。
+/// </summary>
 public sealed class SqlParser
 {
     private static readonly Lazy<LalrParser> ParserInstance = new(() => new LalrParser(LalrGenerator.Build(BuildGrammar())));
 
+    /// <summary>
+    /// 解析 SQL 脚本并返回 AST 语句列表。
+    /// <para/>
+    /// 解析流程：SqlLexer.Lex() -> LALR(1) Shift/Reduce -> AST。
+    /// </summary>
     public IReadOnlyList<SqlStatement> ParseScript(string sql)
     {
         var lexer = new SqlLexer(sql);

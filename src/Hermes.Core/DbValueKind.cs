@@ -1,5 +1,6 @@
 namespace Hermes.Core;
 
+/// <summary>DbValue 的内部类型枚举。</summary>
 public enum DbValueKind : byte
 {
     Null = 0,
@@ -9,4 +10,3 @@ public enum DbValueKind : byte
     String = 4,
     DateTime = 5,
 }
-

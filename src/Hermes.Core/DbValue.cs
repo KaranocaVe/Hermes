@@ -3,6 +3,11 @@ using System.Globalization;
 
 namespace Hermes.Core;
 
+/// <summary>
+/// HermesDB 使用的“强类型值”容器。
+/// <para/>
+/// 支持的类型：NULL / INT64 / DOUBLE / BOOL / STRING / DATETIME（以 Unix 毫秒表示）。
+/// </summary>
 public readonly struct DbValue : IEquatable<DbValue>, IComparable<DbValue>
 {
     private readonly long _int64;
@@ -10,8 +15,10 @@ public readonly struct DbValue : IEquatable<DbValue>, IComparable<DbValue>
     private readonly bool _bool;
     private readonly string? _string;
 
+    /// <summary>当前值的类型。</summary>
     public DbValueKind Kind { get; }
 
+    /// <summary>表示 NULL 的值。</summary>
     public static DbValue Null => default;
 
     private DbValue(DbValueKind kind, long int64 = 0, double dbl = 0, bool boolean = false, string? str = null)
@@ -31,6 +38,7 @@ public readonly struct DbValue : IEquatable<DbValue>, IComparable<DbValue>
 
     public static DbValue FromString(string value) => new(DbValueKind.String, str: value ?? throw new ArgumentNullException(nameof(value)));
 
+    /// <summary>从 Unix 毫秒时间戳创建 DATETIME 值。</summary>
     public static DbValue FromDateTimeMs(long unixMs) => new(DbValueKind.DateTime, int64: unixMs);
 
     public long AsInt64() => Kind == DbValueKind.Int64 ? _int64 : throw new InvalidOperationException($"Value is {Kind}, not Int64.");
@@ -129,4 +137,3 @@ public readonly struct DbValue : IEquatable<DbValue>, IComparable<DbValue>
         };
     }
 }
-

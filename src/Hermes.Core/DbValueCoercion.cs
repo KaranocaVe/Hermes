@@ -2,8 +2,14 @@ using System.Globalization;
 
 namespace Hermes.Core;
 
+/// <summary>
+/// DbValue 的类型转换工具（用于把 SQL 字面量/输入值转换为列类型）。
+/// </summary>
 public static class DbValueCoercion
 {
+    /// <summary>
+    /// 尝试把 <paramref name="value"/> 转换到 <paramref name="targetType"/>，成功返回 <c>true</c>。
+    /// </summary>
     public static bool TryConvertTo(DbValue value, ColumnType targetType, out DbValue converted)
     {
         if (value.Kind == DbValueKind.Null)
@@ -25,6 +31,9 @@ public static class DbValueCoercion
         return converted.Kind != DbValueKind.Null || value.Kind == DbValueKind.Null;
     }
 
+    /// <summary>
+    /// 把 <paramref name="value"/> 转换到 <paramref name="targetType"/>，失败则抛异常。
+    /// </summary>
     public static DbValue ConvertTo(DbValue value, ColumnType targetType)
     {
         if (!TryConvertTo(value, targetType, out var converted))
@@ -97,4 +106,3 @@ public static class DbValueCoercion
         };
     }
 }
-

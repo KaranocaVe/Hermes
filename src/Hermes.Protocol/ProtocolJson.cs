@@ -3,6 +3,7 @@ using Hermes.Core;
 
 namespace Hermes.Protocol;
 
+/// <summary>协议层 JSON 序列化配置。</summary>
 public static class ProtocolJson
 {
     public static readonly JsonSerializerOptions SerializerOptions = CreateOptions();
@@ -19,4 +20,3 @@ public static class ProtocolJson
         return options;
     }
 }
-

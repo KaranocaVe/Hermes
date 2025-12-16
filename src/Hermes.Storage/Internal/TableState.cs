@@ -2,6 +2,16 @@ using Hermes.Core;
 
 namespace Hermes.Storage;
 
+/// <summary>
+/// 单表的内存态：主键 -> 行数据 + 二级索引结构。
+/// <para/>
+/// 约束：
+/// <list type="bullet">
+/// <item><description>主键不可为 NULL</description></item>
+/// <item><description>列类型会在 Upsert 时做转换/校验（由 DbValueCoercion 驱动）</description></item>
+/// <item><description>支持唯一索引约束（Unique = true）</description></item>
+/// </list>
+/// </summary>
 internal sealed class TableState
 {
     private readonly Dictionary<DbValue, DbValue[]> _rows = new();
@@ -46,10 +56,12 @@ internal sealed class TableState
             throw new InvalidOperationException("Primary key cannot be NULL.");
         }
 
+        // 先校验唯一约束（避免写入后再回滚索引状态）。
         ValidateUniqueConstraints(pk, normalized);
 
         if (_rows.TryGetValue(pk, out var existing))
         {
+            // 更新前先从二级索引中移除旧值，再写入新值（保证索引一致性）。
             UpdateSecondaryIndexes(pk, existing, remove: true);
         }
 

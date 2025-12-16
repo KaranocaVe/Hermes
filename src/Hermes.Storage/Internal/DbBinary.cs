@@ -3,6 +3,11 @@ using System.Text;
 
 namespace Hermes.Storage;
 
+/// <summary>
+/// 低层二进制读写工具（little-endian + UTF8）。
+/// <para/>
+/// 目标是让 WAL/快照编码保持“可控、可复现、无第三方依赖”，方便写报告与防相似度。
+/// </summary>
 internal static class DbBinary
 {
     public static void WriteUInt32(Stream stream, uint value)
@@ -145,4 +150,3 @@ internal static class DbBinary
         return Encoding.UTF8.GetString(bytes);
     }
 }
-

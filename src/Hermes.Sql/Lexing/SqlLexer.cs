@@ -4,6 +4,10 @@ using Hermes.Core;
 
 namespace Hermes.Sql;
 
+/// <summary>
+/// SQL Lexer（DFA 风格）：把输入 SQL 文本转换为 Token 序列。
+/// 支持：关键字/标识符、数字（含小数/指数）、字符串（单引号 + <c>''</c> 转义）、注释（<c>--</c> 与 <c>/* */</c>）。
+/// </summary>
 public sealed class SqlLexer
 {
     private readonly string _text;
@@ -65,6 +69,9 @@ public sealed class SqlLexer
         _text = text ?? throw new ArgumentNullException(nameof(text));
     }
 
+    /// <summary>
+    /// 对输入文本做词法分析，输出 Token 列表（列表最后一定包含 Eof）。
+    /// </summary>
     public List<SqlToken> Lex()
     {
         var tokens = new List<SqlToken>();
@@ -387,4 +394,3 @@ public sealed class SqlLexer
 
     private static bool IsIdentifierPart(char c) => char.IsLetterOrDigit(c) || c == '_';
 }
-

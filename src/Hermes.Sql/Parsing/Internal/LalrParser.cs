@@ -1,5 +1,15 @@
 namespace Hermes.Sql;
 
+/// <summary>
+/// 表驱动的 LALR(1) 解析器（Shift/Reduce）。
+/// <para/>
+/// 运行时维护两个栈：
+/// <list type="bullet">
+/// <item><description>stateStack：状态栈</description></item>
+/// <item><description>valueStack：语义值栈（Token 或 Reduce 的结果对象）</description></item>
+/// </list>
+/// 归约时通过产生式的 Reduce 回调构建 AST。
+/// </summary>
 internal sealed class LalrParser
 {
     private readonly LalrParseTable _table;
@@ -32,6 +42,7 @@ internal sealed class LalrParser
             switch (action.Kind)
             {
                 case ParseActionKind.Shift:
+                    // Shift：把当前 token 推入语义栈，状态转移到 action.Value。
                     valueStack.Push(lookahead);
                     stateStack.Push(action.Value);
                     index++;
@@ -40,6 +51,7 @@ internal sealed class LalrParser
 
                 case ParseActionKind.Reduce:
                 {
+                    // Reduce：弹出 RHS 长度的（状态、语义值），执行 Reduce 得到 LHS 语义值，再走 GOTO。
                     var production = _table.Productions[action.Value];
                     var rhsCount = production.Rhs.Length;
                     var rhsValues = new object?[rhsCount];
@@ -70,4 +82,3 @@ internal sealed class LalrParser
         }
     }
 }
-

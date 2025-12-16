@@ -1,5 +1,6 @@
 namespace Hermes.Sql;
 
+/// <summary>SQL 词法单元类型（Lexer 输出）。</summary>
 public enum SqlTokenKind
 {
     Eof = 0,
@@ -66,4 +67,3 @@ public enum SqlTokenKind
 
     NotKeyword = 400,
 }
-

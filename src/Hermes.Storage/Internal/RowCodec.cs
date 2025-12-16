@@ -2,6 +2,16 @@ using Hermes.Core;
 
 namespace Hermes.Storage;
 
+/// <summary>
+/// 行数据的二进制编解码（写入 WAL/快照用）。
+/// <para/>
+/// 编码格式：
+/// <list type="bullet">
+/// <item><description><c>count(i32)</c></description></item>
+/// <item><description><c>nullBitmapLen(i32) + nullBitmap(bytes)</c>，bitmap 的第 i 位为 1 表示该列为 NULL</description></item>
+/// <item><description>按列顺序写入非 NULL 的值（类型由 schema.Columns[i].Type 决定）</description></item>
+/// </list>
+/// </summary>
 internal static class RowCodec
 {
     public static byte[] Encode(TableSchema schema, DbValue[] values)
@@ -14,6 +24,7 @@ internal static class RowCodec
         using var ms = new MemoryStream();
         DbBinary.WriteInt32(ms, values.Length);
 
+        // NULL 位图：第 i 位为 1 表示 values[i] 为 NULL（便于解码时跳过具体类型读写）。
         var bitmapLen = (values.Length + 7) / 8;
         var bitmap = new byte[bitmapLen];
         for (var i = 0; i < values.Length; i++)
@@ -98,4 +109,3 @@ internal static class RowCodec
         return values;
     }
 }
-

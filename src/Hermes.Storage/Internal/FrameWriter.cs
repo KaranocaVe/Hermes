@@ -2,6 +2,15 @@ using System.Buffers.Binary;
 
 namespace Hermes.Storage;
 
+/// <summary>
+/// WAL 帧写入器：负责把（类型、表号、payload）追加写入到数据库文件末尾，并附带 CRC32 校验。
+/// <para/>
+/// 帧格式：
+/// <code>
+/// FrameLen(u32) | FrameType(u8) | TableId(u32) | Payload(...) | Crc32(u32)
+/// </code>
+/// 其中 CRC 覆盖 <c>FrameType + TableId + Payload</c>（不包含 FrameLen）。
+/// </summary>
 internal sealed class FrameWriter
 {
     private readonly Stream _stream;
@@ -31,6 +40,7 @@ internal sealed class FrameWriter
             _stream.Write(payload);
         }
 
+        // CRC 只覆盖 header(type+tableId) + payload，便于读取时做完整性校验并在尾部损坏时停止恢复。
         var crcData = new byte[headerLen + payload.Length];
         header.CopyTo(crcData.AsSpan(0, headerLen));
         if (!payload.IsEmpty)

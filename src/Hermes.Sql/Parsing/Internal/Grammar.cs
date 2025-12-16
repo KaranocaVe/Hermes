@@ -1,5 +1,10 @@
 namespace Hermes.Sql;
 
+/// <summary>
+/// 语法定义：由若干产生式（Production）组成，并记录开始符号（Start）。
+/// <para/>
+/// 该结构供 LALR(1) 表生成器使用（Compute FIRST / 构建项目集 / ACTION-GOTO）。
+/// </summary>
 internal sealed class Grammar
 {
     private readonly List<Production> _productions = new();
@@ -33,4 +38,3 @@ internal sealed class Grammar
 
     public IEnumerable<Symbol> Symbols => _productions.SelectMany(p => new[] { p.Lhs }.Concat(p.Rhs)).Distinct();
 }
-

@@ -4,6 +4,7 @@ using Hermes.Core;
 
 namespace Hermes.Protocol;
 
+/// <summary>DbValue 的 JSON 转换器（跨进程传输用）。</summary>
 public sealed class DbValueJsonConverter : JsonConverter<DbValue>
 {
     public override DbValue Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
@@ -138,4 +139,3 @@ public sealed class DbValueJsonConverter : JsonConverter<DbValue>
         };
     }
 }
-

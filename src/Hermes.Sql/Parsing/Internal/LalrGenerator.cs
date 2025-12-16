@@ -1,5 +1,17 @@
 namespace Hermes.Sql;
 
+/// <summary>
+/// LALR(1) 分析表生成器。
+/// <para/>
+/// 主要步骤：
+/// <list type="number">
+/// <item><description>构建增广文法</description></item>
+/// <item><description>计算 FIRST 集</description></item>
+/// <item><description>构建规范 LR(1) 项目集族</description></item>
+/// <item><description>按 LR(0) core 合并为 LALR 状态</description></item>
+/// <item><description>生成 ACTION/GOTO 表（冲突则抛异常）</description></item>
+/// </list>
+/// </summary>
 internal static class LalrGenerator
 {
     public static LalrParseTable Build(Grammar grammar)
@@ -18,7 +30,9 @@ internal static class LalrGenerator
 
         var first = ComputeFirstSets(augmented);
         var (lr1States, lr1Transitions) = BuildCanonicalCollection(augmented, first, augmentedProductionIndex);
+        // 合并 LR(1) 状态为 LALR(1) 状态：按 LR(0) core 相同进行合并，展望符集合求并集。
         var (lalrStates, lalrTransitions) = MergeLalrStates(lr1States, lr1Transitions);
+        // 生成 ACTION/GOTO 表；如果产生 shift/reduce 或 reduce/reduce 冲突，会抛异常。
         var table = BuildParseTable(augmented, lalrStates, lalrTransitions, augmentedProductionIndex);
 
         return new LalrParseTable

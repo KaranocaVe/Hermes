@@ -2,6 +2,12 @@ using System.Buffers.Binary;
 
 namespace Hermes.Storage;
 
+/// <summary>
+/// WAL 帧的顺序扫描器。
+/// <para/>
+/// 一旦遇到不完整/CRC 校验失败的帧就返回 <c>false</c>，让调用方把尾部当作“崩溃导致的半写入”并停止恢复
+/// （追加写日志常见的崩溃安全策略）。
+/// </summary>
 internal sealed class FrameScanner
 {
     private readonly Stream _stream;
@@ -31,6 +37,7 @@ internal sealed class FrameScanner
         var remaining = (long)frameLen;
         if (_stream.Length - _stream.Position < remaining)
         {
+            // 文件尾部长度不足 => 半写入。
             return false;
         }
 
@@ -69,6 +76,7 @@ internal sealed class FrameScanner
         var actualCrc = Crc32.Compute(crcData);
         if (actualCrc != expectedCrc)
         {
+            // CRC 不匹配 => 尾部损坏或半写入。
             return false;
         }
 

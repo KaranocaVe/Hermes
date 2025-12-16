@@ -3,6 +3,26 @@ using System.Text;
 
 namespace Hermes.Storage;
 
+/// <summary>
+/// 数据库文件头（固定 64 字节）。
+/// <para/>
+/// 用途：
+/// <list type="bullet">
+/// <item><description>校验文件是否为 HermesDB（Magic = <c>HDB1</c>）。</description></item>
+/// <item><description>记录最新快照偏移（用于加速恢复）。</description></item>
+/// <item><description>附带 CRC32 防止 header 被破坏。</description></item>
+/// </list>
+/// <para/>
+/// 布局（little-endian）：
+/// <code>
+/// 0..3   Magic "HDB1"
+/// 4..5   Version(u16)
+/// 6..7   HeaderSize(u16) = 64
+/// 8..15  CreatedAtUnixMs(i64)
+/// 16..23 LastSnapshotOffset(i64)
+/// 60..63 HeaderCrc32(u32)  // 覆盖 0..59
+/// </code>
+/// </summary>
 internal sealed class StorageFileHeader
 {
     public const int HeaderSize = 64;

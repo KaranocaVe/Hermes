@@ -3,10 +3,18 @@ using Hermes.Storage;
 
 namespace Hermes.Sql;
 
+/// <summary>
+/// SQL 执行器：将 AST 语句对接到底层 <see cref="IDatabase"/>（实验 3 的“语义/执行”落地）。
+/// </summary>
 public sealed class SqlExecutor
 {
     private readonly SqlParser _parser = new();
 
+    /// <summary>
+    /// 执行一段 SQL 脚本（可包含多条语句，以分号分隔）。
+    /// <para/>
+    /// 返回最后一条语句的执行结果（影响行数/结果集/消息）。
+    /// </summary>
     public SqlExecutionResult Execute(string sql, IDatabase database)
     {
         var statements = _parser.ParseScript(sql);
@@ -214,4 +222,3 @@ public sealed class SqlExecutor
         return db.FindPksByIndex(tableName, seek.Column, seek.Value);
     }
 }
-

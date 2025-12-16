@@ -4,6 +4,10 @@ using System.Text.Json;
 
 namespace Hermes.Protocol;
 
+/// <summary>
+/// 基于 Stream 的长度前缀 JSON 协议（4 字节 little-endian 长度 + UTF8 JSON payload）。
+/// 用于 NamedPipe 的消息边界处理。
+/// </summary>
 public static class LengthPrefixedJsonStream
 {
     public static async Task WriteAsync<T>(Stream stream, T message, CancellationToken cancellationToken = default)

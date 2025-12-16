@@ -1,5 +1,12 @@
 namespace Hermes.Storage;
 
+/// <summary>
+/// CRC32（IEEE）实现，用于：
+/// <list type="bullet">
+/// <item><description>文件头 CRC 校验</description></item>
+/// <item><description>WAL 帧 payload 校验（检测尾部损坏/半写入）</description></item>
+/// </list>
+/// </summary>
 internal static class Crc32
 {
     private static readonly uint[] Table = BuildTable();
@@ -33,4 +40,3 @@ internal static class Crc32
         return table;
     }
 }
-

@@ -2,6 +2,15 @@ using Hermes.Core;
 
 namespace Hermes.Sql;
 
+/// <summary>
+/// WHERE 表达式编译器：把 AST 表达式编译成可执行的委托（输入为一行 DbValue[]）。
+/// <para/>
+/// 这里使用 bool? 表示“三值逻辑”（true/false/unknown），与 SQL 的 NULL 语义更接近：
+/// <list type="bullet">
+/// <item><description>比较中任意一侧为 NULL => unknown</description></item>
+/// <item><description>AND/OR/NOT 按三值逻辑传播 unknown</description></item>
+/// </list>
+/// </summary>
 internal static class ExpressionCompiler
 {
     public static Func<DbValue[], bool?> Compile(TableSchema schema, SqlExpression expr)
@@ -183,4 +192,3 @@ internal static class ExpressionCompiler
         return false;
     }
 }
-

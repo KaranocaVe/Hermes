@@ -2,6 +2,11 @@ using Hermes.Core;
 
 namespace Hermes.Storage;
 
+/// <summary>
+/// TableSchema 的二进制编解码（写入 WAL/快照用）。
+/// <para/>
+/// 约定：字符串使用 UTF8，数值使用 little-endian。
+/// </summary>
 internal static class SchemaCodec
 {
     public static byte[] Encode(TableSchema schema)
@@ -56,4 +61,3 @@ internal static class SchemaCodec
         return new TableSchema(name, cols, pk, indexes);
     }
 }
-

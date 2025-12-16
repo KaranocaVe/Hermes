@@ -2,6 +2,11 @@ using Hermes.Core;
 
 namespace Hermes.Storage;
 
+/// <summary>
+/// 数据库的内存态：表名/表号 -> TableState 的映射。
+/// <para/>
+/// 注意：这只是内存视图；持久化由 FileDatabase 的 WAL/快照负责。
+/// </summary>
 internal sealed class DatabaseState
 {
     private readonly Dictionary<uint, TableState> _tablesById = new();
@@ -56,4 +61,3 @@ internal sealed class DatabaseState
         return table;
     }
 }
-

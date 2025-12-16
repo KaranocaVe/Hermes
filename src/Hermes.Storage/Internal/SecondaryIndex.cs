@@ -2,8 +2,14 @@ using Hermes.Core;
 
 namespace Hermes.Storage;
 
+/// <summary>
+/// 二级索引（列值 -> 主键集合）。
+/// <para/>
+/// unique 索引通过在 Add/HasUniqueConflict 中检查集合大小来保证唯一性。
+/// </summary>
 internal sealed class SecondaryIndex
 {
+    // value -> {pk1, pk2, ...}
     private readonly Dictionary<DbValue, HashSet<DbValue>> _map = new();
 
     public SecondaryIndex(IndexSchema schema, int columnIndex)
