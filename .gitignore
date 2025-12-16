@@ -1,4 +1,3 @@
-docs/
 # Build outputs
 bin/
 obj/
@@ -36,6 +35,11 @@ Thumbs.db
 ehthumbs.db
 *.log
 *.tmp
+
+# Frontend (web/)
+web/node_modules/
+web/dist/
+web/.vite/
 
 # NuGet packages
 *.nupkg
