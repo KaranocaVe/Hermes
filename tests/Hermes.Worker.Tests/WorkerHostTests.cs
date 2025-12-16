@@ -67,7 +67,7 @@ public sealed class WorkerHostTests
 
             Assert.True(File.Exists(logFile));
             var content = File.ReadAllText(logFile);
-            Assert.Contains("Hermes.DbWorker listening", content, StringComparison.Ordinal);
+            Assert.Contains("Hermes.DbWorker 已启动并监听", content, StringComparison.Ordinal);
         }
         finally
         {
@@ -131,7 +131,7 @@ public sealed class WorkerHostTests
         var p = Process.Start(psi);
         if (p is null)
         {
-            throw new InvalidOperationException("Failed to start worker process.");
+            throw new InvalidOperationException("启动 DbWorker 进程失败。");
         }
 
         return p;
