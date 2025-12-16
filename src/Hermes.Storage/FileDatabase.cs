@@ -1,12 +1,31 @@
 using System.Threading;
 using Hermes.Core;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Hermes.Storage;
 
+/// <summary>
+/// HermesDB 的单文件实现（实验 2：多表文件存储 + 多进程一致性）。
+/// <para/>
+/// 存储模型：
+/// <list type="bullet">
+/// <item><description>文件头（<c>HDB1</c>）记录最新快照偏移。</description></item>
+/// <item><description>追加写 WAL 帧：<c>FrameLen | FrameType | TableId | Payload | Crc32</c>。</description></item>
+/// <item><description>原子批提交：每次逻辑写入都包裹在 <c>BatchBegin</c> + frames + <c>BatchCommit</c> 中。</description></item>
+/// </list>
+/// <para/>
+/// 并发模型：
+/// <list type="bullet">
+/// <item><description>跨进程：通过独占 <c>.lock</c> 文件保证同一 DB 只能被一个进程写入（典型“多进程互斥”演示点）。</description></item>
+/// <item><description>进程内：通过 <see cref="ReaderWriterLockSlim"/> 保护内存态与文件追加写。</description></item>
+/// </list>
+/// </summary>
 public sealed class FileDatabase : IDatabase
 {
     private readonly string _dbPath;
     private readonly string _lockPath;
+    private readonly ILogger<FileDatabase> _logger;
     private FileStream _lockStream;
     private FileStream _dbStream;
     private StorageFileHeader _header;
@@ -18,8 +37,10 @@ public sealed class FileDatabase : IDatabase
     {
         _dbPath = options.DatabasePath ?? throw new ArgumentNullException(nameof(options));
         _lockPath = options.LockPath ?? (_dbPath + ".lock");
+        _logger = options.LoggerFactory?.CreateLogger<FileDatabase>() ?? NullLogger<FileDatabase>.Instance;
 
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(_dbPath)) ?? ".");
+        // 跨进程互斥：只有一个 DbWorker/进程能持有该锁（避免多进程同时写文件导致不一致）。
         _lockStream = new FileStream(_lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
 
         _dbStream = new FileStream(_dbPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
@@ -35,9 +56,16 @@ public sealed class FileDatabase : IDatabase
 
         _writer = new FrameWriter(_dbStream);
         _state = new DatabaseState();
+        _logger.LogInformation("Opening database {DatabasePath}", _dbPath);
         Recover();
+        _logger.LogInformation("Database ready {DatabasePath} (tables={TableCount}, sizeBytes={SizeBytes}, lastSnapshotOffset={LastSnapshotOffset})",
+            _dbPath,
+            _state.TablesByName.Count,
+            _dbStream.Length,
+            _header.LastSnapshotOffset);
     }
 
+    /// <inheritdoc />
     public IReadOnlyList<string> ListTables()
     {
         _rwLock.EnterReadLock();
@@ -51,6 +79,7 @@ public sealed class FileDatabase : IDatabase
         }
     }
 
+    /// <inheritdoc />
     public bool TableExists(string tableName)
     {
         _rwLock.EnterReadLock();
@@ -64,6 +93,7 @@ public sealed class FileDatabase : IDatabase
         }
     }
 
+    /// <inheritdoc />
     public TableSchema GetTableSchema(string tableName)
     {
         _rwLock.EnterReadLock();
@@ -77,6 +107,7 @@ public sealed class FileDatabase : IDatabase
         }
     }
 
+    /// <inheritdoc />
     public IReadOnlyList<IndexSchema> ListIndexes(string tableName)
     {
         _rwLock.EnterReadLock();
@@ -90,6 +121,7 @@ public sealed class FileDatabase : IDatabase
         }
     }
 
+    /// <inheritdoc />
     public void CreateTable(TableSchema schema)
     {
         _rwLock.EnterWriteLock();
@@ -101,6 +133,7 @@ public sealed class FileDatabase : IDatabase
             {
                 new FrameRecord(0, FrameType.CreateTable, table.TableId, EncodeBatchPayload(batchId, SchemaCodec.Encode(schema))),
             });
+            _logger.LogInformation("CreateTable {Table} (tableId={TableId})", schema.Name, table.TableId);
         }
         finally
         {
@@ -108,6 +141,7 @@ public sealed class FileDatabase : IDatabase
         }
     }
 
+    /// <inheritdoc />
     public void CreateIndex(string tableName, string columnName, string? indexName = null, bool unique = false)
     {
         _rwLock.EnterWriteLock();
@@ -133,6 +167,7 @@ public sealed class FileDatabase : IDatabase
             {
                 new FrameRecord(0, FrameType.CreateIndex, table.TableId, EncodeBatchPayload(batchId, ms.ToArray())),
             });
+            _logger.LogInformation("CreateIndex {IndexName} on {Table}({Column}) unique={Unique}", name, tableName, columnName, unique);
         }
         finally
         {
@@ -140,6 +175,7 @@ public sealed class FileDatabase : IDatabase
         }
     }
 
+    /// <inheritdoc />
     public int Upsert(string tableName, DbValue[] rowValues)
     {
         _rwLock.EnterWriteLock();
@@ -163,6 +199,7 @@ public sealed class FileDatabase : IDatabase
         }
     }
 
+    /// <inheritdoc />
     public int Update(string tableName, Func<DbValue[], bool>? predicate, IReadOnlyDictionary<string, DbValue> assignments)
     {
         _rwLock.EnterWriteLock();
@@ -217,6 +254,7 @@ public sealed class FileDatabase : IDatabase
         }
     }
 
+    /// <inheritdoc />
     public int Delete(string tableName, Func<DbValue[], bool>? predicate)
     {
         _rwLock.EnterWriteLock();
@@ -258,6 +296,7 @@ public sealed class FileDatabase : IDatabase
         }
     }
 
+    /// <inheritdoc />
     public bool TryGetByPk(string tableName, DbValue pk, out DbValue[] rowValues)
     {
         _rwLock.EnterReadLock();
@@ -280,6 +319,7 @@ public sealed class FileDatabase : IDatabase
         }
     }
 
+    /// <inheritdoc />
     public IReadOnlyCollection<DbValue> FindPksByIndex(string tableName, string columnName, DbValue value)
     {
         _rwLock.EnterReadLock();
@@ -293,6 +333,7 @@ public sealed class FileDatabase : IDatabase
         }
     }
 
+    /// <inheritdoc />
     public int UpdateByPks(string tableName, IReadOnlyCollection<DbValue> pks, Func<DbValue[], bool>? predicate, IReadOnlyDictionary<string, DbValue> assignments)
     {
         _rwLock.EnterWriteLock();
@@ -353,6 +394,7 @@ public sealed class FileDatabase : IDatabase
         }
     }
 
+    /// <inheritdoc />
     public int DeleteByPks(string tableName, IReadOnlyCollection<DbValue> pks, Func<DbValue[], bool>? predicate)
     {
         _rwLock.EnterWriteLock();
@@ -404,6 +446,7 @@ public sealed class FileDatabase : IDatabase
         }
     }
 
+    /// <inheritdoc />
     public QueryResult Select(
         string tableName,
         string[]? columns,
@@ -458,6 +501,7 @@ public sealed class FileDatabase : IDatabase
         }
     }
 
+    /// <inheritdoc />
     public QueryResult SelectByPks(
         string tableName,
         IReadOnlyCollection<DbValue> pks,
@@ -524,6 +568,7 @@ public sealed class FileDatabase : IDatabase
         }
     }
 
+    /// <inheritdoc />
     public long Snapshot()
     {
         _rwLock.EnterWriteLock();
@@ -538,6 +583,7 @@ public sealed class FileDatabase : IDatabase
 
             _header.LastSnapshotOffset = offsets.BeginOffset;
             _header.Write(_dbStream);
+            _logger.LogInformation("Snapshot created at offset {Offset}", offsets.BeginOffset);
             return offsets.BeginOffset;
         }
         finally
@@ -546,6 +592,7 @@ public sealed class FileDatabase : IDatabase
         }
     }
 
+    /// <inheritdoc />
     public long Vacuum()
     {
         _rwLock.EnterWriteLock();
@@ -600,6 +647,7 @@ public sealed class FileDatabase : IDatabase
             _writer = new FrameWriter(_dbStream);
             _state = new DatabaseState();
             Recover();
+            _logger.LogInformation("Vacuum completed (backup={BackupPath})", backup);
             return _header.LastSnapshotOffset;
         }
         finally
@@ -608,6 +656,7 @@ public sealed class FileDatabase : IDatabase
         }
     }
 
+    /// <inheritdoc />
     public IEnumerable<FrameInfo> DumpFrames()
     {
         _rwLock.EnterReadLock();
@@ -623,6 +672,7 @@ public sealed class FileDatabase : IDatabase
         }
     }
 
+    /// <inheritdoc />
     public void Dispose()
     {
         _rwLock.Dispose();
@@ -632,10 +682,12 @@ public sealed class FileDatabase : IDatabase
 
     private void Recover()
     {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
         _dbStream.Position = 0;
         _header = StorageFileHeader.Read(_dbStream);
 
         long startOffset = StorageFileHeader.HeaderSize;
+        // 有快照则从快照开始恢复，否则从 Header 后开始恢复。
         if (_header.LastSnapshotOffset >= StorageFileHeader.HeaderSize && _header.LastSnapshotOffset < _dbStream.Length)
         {
             startOffset = _header.LastSnapshotOffset;
@@ -643,10 +695,15 @@ public sealed class FileDatabase : IDatabase
 
         _dbStream.Position = startOffset;
         var scanner = new FrameScanner(_dbStream);
+        // 只回放已提交批次；尾部未提交内容自动忽略（崩溃安全）。
         var pending = new Dictionary<Guid, List<FrameRecord>>();
+        var framesRead = 0;
+        var batchesCommitted = 0;
+        var framesApplied = 0;
 
         while (scanner.TryReadNext(out var frame) && frame is not null)
         {
+            framesRead++;
             if (frame.Type == FrameType.BatchBegin)
             {
                 var batchId = DecodeGuid(frame.Payload.Span);
@@ -662,9 +719,11 @@ public sealed class FileDatabase : IDatabase
                     continue;
                 }
 
+                batchesCommitted++;
                 foreach (var item in frames)
                 {
                     ApplyFrame(item);
+                    framesApplied++;
                 }
 
                 pending.Remove(batchId);
@@ -676,6 +735,7 @@ public sealed class FileDatabase : IDatabase
                 continue;
             }
 
+            // 每个 payload 前 16 字节都是 batchId，用于把帧归属到对应的 BatchBegin。
             var id = DecodeGuid(frame.Payload.Span[..16]);
             if (!pending.TryGetValue(id, out var list))
             {
@@ -684,11 +744,20 @@ public sealed class FileDatabase : IDatabase
 
             list.Add(frame);
         }
+
+        sw.Stop();
+        _logger.LogInformation("Recover complete (startOffset={StartOffset}, framesRead={FramesRead}, batchesCommitted={BatchesCommitted}, framesApplied={FramesApplied}, elapsedMs={ElapsedMs})",
+            startOffset,
+            framesRead,
+            batchesCommitted,
+            framesApplied,
+            sw.ElapsedMilliseconds);
     }
 
     private BatchAppendResult AppendBatch(Guid batchId, IEnumerable<FrameRecord> frames)
     {
         _dbStream.Position = _dbStream.Length;
+        // BatchBegin/Commit 是恢复时识别原子性的最小边界（简易事务语义）。
         var beginPayload = EncodeGuid(batchId);
         var beginOffset = _writer.AppendFrame(FrameType.BatchBegin, 0, beginPayload);
 
@@ -709,15 +778,8 @@ public sealed class FileDatabase : IDatabase
 
     private void ApplyFrame(FrameRecord frame)
     {
-        var payload = frame.Payload.Span;
-        if (frame.Type != FrameType.Snapshot)
-        {
-            payload = payload[16..];
-        }
-        else
-        {
-            payload = payload[16..];
-        }
+        // 所有数据帧 payload 都包含 batchId 前缀（16 字节），这里统一剥离后再解码。
+        var payload = frame.Payload.Span[16..];
 
         switch (frame.Type)
         {
