@@ -2,59 +2,230 @@
   position: fixed;
   inset: 0;
   overflow: hidden;
+  background: #0b1020;
 }
 
 .hudLayer {
   position: absolute;
   inset: 0;
+  padding: 16px;
+  display: grid;
+  grid-template-columns: minmax(280px, 420px) 1fr minmax(280px, 420px);
+  grid-template-rows: auto 1fr auto;
+  gap: 12px;
   pointer-events: none;
 }
 
 .hudTopLeft {
-  position: absolute;
-  top: 16px;
-  left: 16px;
-  display: grid;
-  gap: 10px;
-  width: min(420px, calc(100vw - 32px));
+  grid-column: 1;
+  grid-row: 1;
+  align-self: start;
   pointer-events: auto;
 }
 
 .hudBottomCenter {
-  position: absolute;
-  left: 50%;
-  bottom: 16px;
-  transform: translateX(-50%);
-  width: min(620px, calc(100vw - 32px));
+  grid-column: 2;
+  grid-row: 3;
+  align-self: end;
+  justify-self: center;
+  width: min(860px, 100%);
   pointer-events: auto;
 }
 
 .panelLeft {
-  position: absolute;
-  top: 92px;
-  left: 16px;
-  bottom: 92px;
-  width: min(420px, calc(100vw - 32px));
+  grid-column: 1;
+  grid-row: 2;
+  align-self: stretch;
+  width: 100%;
   pointer-events: auto;
   overflow: auto;
 }
 
 .panelRight {
-  position: absolute;
-  top: 92px;
-  right: 16px;
-  bottom: 92px;
-  width: min(420px, calc(100vw - 32px));
+  grid-column: 3;
+  grid-row: 1 / span 3;
+  align-self: stretch;
+  width: 100%;
   pointer-events: auto;
   overflow: auto;
 }
 
 .timeline {
-  position: absolute;
-  left: 16px;
-  right: 16px;
-  bottom: 92px;
-  width: calc(100% - 32px);
+  grid-column: 1;
+  grid-row: 3;
+  align-self: end;
+  width: 100%;
   pointer-events: auto;
 }
 
+.missionCard {
+  width: 100%;
+}
+
+.missionHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.missionHeaderActions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.missionContent {
+  display: grid;
+  gap: 12px;
+}
+
+.statusRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.scenarioRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+}
+
+.togglesRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+}
+
+.panelToggles {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.switchLabel {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+}
+
+.controlsCard {
+  width: 100%;
+}
+
+.controlsContent {
+  display: grid;
+  gap: 10px;
+  align-items: center;
+  grid-template-columns: auto auto 1fr;
+}
+
+.controlsLeft {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.controlsRight {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.buttonLabel {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.subtitle {
+  font-size: 12px;
+  opacity: 0.9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  justify-self: end;
+  text-align: right;
+}
+
+.subtitleMuted {
+  font-size: 12px;
+  opacity: 0.6;
+  justify-self: end;
+  text-align: right;
+}
+
+.timelineHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.timelineContent {
+  display: grid;
+  gap: 6px;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.timelineRow {
+  display: flex;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.timelineTs {
+  opacity: 0.7;
+  min-width: 68px;
+}
+
+.timelineMsg {
+  opacity: 0.95;
+}
+
+.timelineEmpty {
+  opacity: 0.7;
+  font-size: 12px;
+}
+
+.timelineCollapsed {
+  grid-column: 1;
+  grid-row: 3;
+  align-self: end;
+  pointer-events: auto;
+}
+
+@media (max-width: 1100px) {
+  .hudLayer {
+    grid-template-columns: minmax(280px, 420px) 1fr;
+    grid-template-rows: auto 1fr auto auto;
+  }
+
+  .panelRight {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    max-height: 46vh;
+  }
+
+  .hudBottomCenter {
+    grid-column: 1 / -1;
+  }
+
+  .timeline {
+    display: none;
+  }
+
+  .timelineCollapsed {
+    grid-row: 2;
+    justify-self: start;
+  }
+}
