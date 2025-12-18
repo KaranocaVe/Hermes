@@ -96,6 +96,21 @@ internal static class ExpressionCompiler
                 return CompareNumeric(op, l, r);
             }
 
+            if (TryCoerceDateTime(left, right, out var ldt, out var rdt))
+            {
+                var dtCmp = ldt.CompareTo(rdt);
+                return op switch
+                {
+                    SqlBinaryOp.Eq => dtCmp == 0,
+                    SqlBinaryOp.Neq => dtCmp != 0,
+                    SqlBinaryOp.Lt => dtCmp < 0,
+                    SqlBinaryOp.Lte => dtCmp <= 0,
+                    SqlBinaryOp.Gt => dtCmp > 0,
+                    SqlBinaryOp.Gte => dtCmp >= 0,
+                    _ => throw new InvalidOperationException($"Invalid compare op {op}."),
+                };
+            }
+
             throw new InvalidOperationException($"Cannot compare {left.Kind} and {right.Kind}.");
         }
 
@@ -128,6 +143,28 @@ internal static class ExpressionCompiler
         {
             l = left.AsDouble();
             r = right.AsInt64();
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool TryCoerceDateTime(DbValue left, DbValue right, out DbValue l, out DbValue r)
+    {
+        l = DbValue.Null;
+        r = DbValue.Null;
+
+        if (left.Kind == DbValueKind.DateTime && right.Kind is DbValueKind.Int64 or DbValueKind.String)
+        {
+            l = left;
+            r = DbValueCoercion.ConvertTo(right, ColumnType.DateTime);
+            return true;
+        }
+
+        if (right.Kind == DbValueKind.DateTime && left.Kind is DbValueKind.Int64 or DbValueKind.String)
+        {
+            l = DbValueCoercion.ConvertTo(left, ColumnType.DateTime);
+            r = right;
             return true;
         }
 
