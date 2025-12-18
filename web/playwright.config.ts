@@ -17,7 +17,7 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     env: {
       VITE_MAP_STYLE_URL: '/styles/blank-style.json',
+      VITE_TERRAIN_TILEJSON_URL: 'off',
     },
   },
 })
-
