@@ -3,12 +3,12 @@ import { useEffect } from 'react'
 import type { SandboxSnapshotDto } from '@/shared/api/types'
 import { useSandboxStore } from '@/features/sandbox/sandboxStore'
 
-export function useSandboxStream(enabled: boolean) {
+export function useSandboxStream(scenarioId: number | null) {
   const setSnapshot = useSandboxStore((s) => s.setSnapshot)
   const setConnection = useSandboxStore((s) => s.setConnection)
 
   useEffect(() => {
-    if (!enabled) return
+    if (!scenarioId) return
 
     setConnection('connecting')
     const source = new EventSource('/api/sandbox/stream')
@@ -36,6 +36,5 @@ export function useSandboxStream(enabled: boolean) {
       source.close()
       setConnection('disconnected')
     }
-  }, [enabled, setConnection, setSnapshot])
+  }, [scenarioId, setConnection, setSnapshot])
 }
-
