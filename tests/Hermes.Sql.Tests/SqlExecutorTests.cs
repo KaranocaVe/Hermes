@@ -51,6 +51,41 @@ public sealed class SqlExecutorTests
     }
 
     [Fact]
+    public void Executor_CreateTable_IfNotExists_IsIdempotent()
+    {
+        using var tmp = new TempDb();
+        using var db = new FileDatabase(new DatabaseOptions { DatabasePath = tmp.DbPath });
+        var exec = new SqlExecutor();
+
+        exec.Execute("CREATE TABLE IF NOT EXISTS t (id INT NOT NULL, v STRING, PRIMARY KEY(id));", db);
+        exec.Execute("CREATE TABLE IF NOT EXISTS t (id INT NOT NULL, v STRING, PRIMARY KEY(id));", db);
+
+        exec.Execute("INSERT INTO t (id,v) VALUES (1,'a');", db);
+        var result = exec.Execute("SELECT v FROM t WHERE id=1;", db);
+        Assert.Equal("a", result.ResultSet!.Rows[0][0].AsString());
+    }
+
+    [Fact]
+    public void Executor_CreateIndex_IfNotExists_IsIdempotent()
+    {
+        using var tmp = new TempDb();
+        using var db = new FileDatabase(new DatabaseOptions { DatabasePath = tmp.DbPath });
+        var exec = new SqlExecutor();
+
+        exec.Execute("CREATE TABLE t (id INT NOT NULL, v STRING, PRIMARY KEY(id));", db);
+        exec.Execute("CREATE INDEX IF NOT EXISTS idx_t_v ON t (v);", db);
+        exec.Execute("CREATE INDEX IF NOT EXISTS idx_t_v ON t (v);", db);
+
+        exec.Execute("INSERT INTO t (id,v) VALUES (1,'x');", db);
+        exec.Execute("INSERT INTO t (id,v) VALUES (2,'x');", db);
+
+        var result = exec.Execute("SELECT id FROM t WHERE v='x' ORDER BY id DESC LIMIT 1;", db);
+        Assert.NotNull(result.ResultSet);
+        Assert.Single(result.ResultSet!.Rows);
+        Assert.Equal(2L, result.ResultSet.Rows[0][0].AsInt64());
+    }
+
+    [Fact]
     public void Executor_UniqueIndex_RejectsDuplicates()
     {
         using var tmp = new TempDb();

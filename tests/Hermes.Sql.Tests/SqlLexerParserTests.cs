@@ -37,6 +37,29 @@ public sealed class SqlLexerParserTests
         Assert.Equal(2, ct.Columns.Length);
         Assert.Equal(ColumnType.Int64, ct.Columns[0].Type);
         Assert.False(ct.Columns[0].Nullable);
+        Assert.False(ct.IfNotExists);
+    }
+
+    [Fact]
+    public void Parser_ParsesCreateTableIfNotExists()
+    {
+        var parser = new SqlParser();
+        var stmts = parser.ParseScript("CREATE TABLE IF NOT EXISTS t (id INT NOT NULL, v STRING, PRIMARY KEY(id));");
+        Assert.Single(stmts);
+
+        var ct = Assert.IsType<CreateTableStatement>(stmts[0]);
+        Assert.True(ct.IfNotExists);
+    }
+
+    [Fact]
+    public void Parser_ParsesCreateIndexIfNotExists()
+    {
+        var parser = new SqlParser();
+        var stmts = parser.ParseScript("CREATE INDEX IF NOT EXISTS idx_t_v ON t (v);");
+        Assert.Single(stmts);
+
+        var ci = Assert.IsType<CreateIndexStatement>(stmts[0]);
+        Assert.True(ci.IfNotExists);
     }
 
     [Fact]

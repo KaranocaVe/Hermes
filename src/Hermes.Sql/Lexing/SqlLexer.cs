@@ -36,6 +36,8 @@ public sealed class SqlLexer
         ["INDEX"] = SqlTokenKind.Index,
         ["ON"] = SqlTokenKind.On,
         ["UNIQUE"] = SqlTokenKind.Unique,
+        ["IF"] = SqlTokenKind.If,
+        ["EXISTS"] = SqlTokenKind.Exists,
         ["VACUUM"] = SqlTokenKind.Vacuum,
         ["SNAPSHOT"] = SqlTokenKind.Snapshot,
         ["AND"] = SqlTokenKind.And,

@@ -6,10 +6,10 @@ namespace Hermes.Sql;
 public abstract record SqlStatement;
 
 /// <summary>CREATE TABLE 语句。</summary>
-public sealed record CreateTableStatement(string TableName, SqlColumnDefinition[] Columns, string PrimaryKey) : SqlStatement;
+public sealed record CreateTableStatement(string TableName, SqlColumnDefinition[] Columns, string PrimaryKey, bool IfNotExists = false) : SqlStatement;
 
 /// <summary>CREATE INDEX / CREATE UNIQUE INDEX 语句。</summary>
-public sealed record CreateIndexStatement(string TableName, string ColumnName, string? IndexName, bool Unique) : SqlStatement;
+public sealed record CreateIndexStatement(string TableName, string ColumnName, string? IndexName, bool Unique, bool IfNotExists = false) : SqlStatement;
 
 /// <summary>INSERT 语句。</summary>
 public sealed record InsertStatement(string TableName, string[] Columns, SqlExpression[] Values) : SqlStatement;

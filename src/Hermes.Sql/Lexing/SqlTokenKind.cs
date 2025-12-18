@@ -44,6 +44,8 @@ public enum SqlTokenKind
     Index = 116,
     On = 117,
     Unique = 118,
+    If = 119,
+    Exists = 120,
 
     Vacuum = 130,
     Snapshot = 131,

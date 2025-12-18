@@ -31,6 +31,7 @@ public sealed class SqlParser
         var Statement = Symbol.N("Statement");
 
         var CreateTable = Symbol.N("CreateTable");
+        var IfNotExistsOpt = Symbol.N("IfNotExistsOpt");
         var ColumnDefList = Symbol.N("ColumnDefList");
         var ColumnDef = Symbol.N("ColumnDef");
         var NullabilityOpt = Symbol.N("NullabilityOpt");
@@ -115,19 +116,24 @@ public sealed class SqlParser
         g.Add(new Production(Statement, new[] { K(SqlTokenKind.Vacuum) }, _ => new VacuumStatement()));
         g.Add(new Production(Statement, new[] { K(SqlTokenKind.Snapshot) }, _ => new SnapshotStatement()));
 
-        g.Add(new Production(CreateTable, new[] { K(SqlTokenKind.Create), K(SqlTokenKind.Table), tId, tLParen, ColumnDefList, tComma, PrimaryKeyClause, tRParen }, rhs =>
+        g.Add(new Production(IfNotExistsOpt, Array.Empty<Symbol>(), _ => false));
+        g.Add(new Production(IfNotExistsOpt, new[] { K(SqlTokenKind.If), K(SqlTokenKind.Not), K(SqlTokenKind.Exists) }, _ => true));
+
+        g.Add(new Production(CreateTable, new[] { K(SqlTokenKind.Create), K(SqlTokenKind.Table), IfNotExistsOpt, tId, tLParen, ColumnDefList, tComma, PrimaryKeyClause, tRParen }, rhs =>
         {
-            var table = Tok(rhs[2]).Lexeme;
-            var cols = ((List<SqlColumnDefinition>)rhs[4]!).ToArray();
-            var pk = (string)rhs[6]!;
-            return new CreateTableStatement(table, cols, pk);
+            var ifNotExists = (bool)rhs[2]!;
+            var table = Tok(rhs[3]).Lexeme;
+            var cols = ((List<SqlColumnDefinition>)rhs[5]!).ToArray();
+            var pk = (string)rhs[7]!;
+            return new CreateTableStatement(table, cols, pk, ifNotExists);
         }));
-        g.Add(new Production(CreateTable, new[] { K(SqlTokenKind.Create), K(SqlTokenKind.Table), tId, tLParen, ColumnDefList, PrimaryKeyClause, tRParen }, rhs =>
+        g.Add(new Production(CreateTable, new[] { K(SqlTokenKind.Create), K(SqlTokenKind.Table), IfNotExistsOpt, tId, tLParen, ColumnDefList, PrimaryKeyClause, tRParen }, rhs =>
         {
-            var table = Tok(rhs[2]).Lexeme;
-            var cols = ((List<SqlColumnDefinition>)rhs[4]!).ToArray();
-            var pk = (string)rhs[5]!;
-            return new CreateTableStatement(table, cols, pk);
+            var ifNotExists = (bool)rhs[2]!;
+            var table = Tok(rhs[3]).Lexeme;
+            var cols = ((List<SqlColumnDefinition>)rhs[5]!).ToArray();
+            var pk = (string)rhs[6]!;
+            return new CreateTableStatement(table, cols, pk, ifNotExists);
         }));
 
         g.Add(new Production(PrimaryKeyClause, new[] { K(SqlTokenKind.Primary), K(SqlTokenKind.Key), tLParen, tId, tRParen }, rhs => Tok(rhs[3]).Lexeme));
@@ -157,13 +163,14 @@ public sealed class SqlParser
         g.Add(new Production(TypeName, new[] { K(SqlTokenKind.StringType) }, _ => ColumnType.String));
         g.Add(new Production(TypeName, new[] { K(SqlTokenKind.DateTime) }, _ => ColumnType.DateTime));
 
-        g.Add(new Production(CreateIndex, new[] { K(SqlTokenKind.Create), UniqueOpt, K(SqlTokenKind.Index), IndexNameOpt, K(SqlTokenKind.On), tId, tLParen, tId, tRParen }, rhs =>
+        g.Add(new Production(CreateIndex, new[] { K(SqlTokenKind.Create), UniqueOpt, K(SqlTokenKind.Index), IfNotExistsOpt, IndexNameOpt, K(SqlTokenKind.On), tId, tLParen, tId, tRParen }, rhs =>
         {
             var unique = (bool)rhs[1]!;
-            var indexName = rhs[3] as string;
-            var table = Tok(rhs[5]).Lexeme;
-            var column = Tok(rhs[7]).Lexeme;
-            return new CreateIndexStatement(table, column, indexName, unique);
+            var ifNotExists = (bool)rhs[3]!;
+            var indexName = rhs[4] as string;
+            var table = Tok(rhs[6]).Lexeme;
+            var column = Tok(rhs[8]).Lexeme;
+            return new CreateIndexStatement(table, column, indexName, unique, ifNotExists);
         }));
 
         g.Add(new Production(UniqueOpt, Array.Empty<Symbol>(), _ => false));

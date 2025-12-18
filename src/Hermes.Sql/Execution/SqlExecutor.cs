@@ -45,6 +45,11 @@ public sealed class SqlExecutor
 
     private static SqlExecutionResult ExecuteCreateTable(CreateTableStatement stmt, IDatabase db)
     {
+        if (stmt.IfNotExists && db.TableExists(stmt.TableName))
+        {
+            return new SqlExecutionResult(0, null, "OK");
+        }
+
         var columns = stmt.Columns.Select(c => new ColumnSchema(c.Name, c.Type, c.Nullable)).ToArray();
         var schema = new TableSchema(stmt.TableName, columns, stmt.PrimaryKey);
         db.CreateTable(schema);
@@ -53,6 +58,16 @@ public sealed class SqlExecutor
 
     private static SqlExecutionResult ExecuteCreateIndex(CreateIndexStatement stmt, IDatabase db)
     {
+        if (stmt.IfNotExists)
+        {
+            var name = string.IsNullOrWhiteSpace(stmt.IndexName) ? $"idx_{stmt.TableName}_{stmt.ColumnName}" : stmt.IndexName!;
+            var existing = db.ListIndexes(stmt.TableName);
+            if (existing.Any(i => string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase)))
+            {
+                return new SqlExecutionResult(0, null, "OK");
+            }
+        }
+
         db.CreateIndex(stmt.TableName, stmt.ColumnName, stmt.IndexName, stmt.Unique);
         return new SqlExecutionResult(0, null, "OK");
     }
