@@ -18,18 +18,19 @@ function eventChipColor(eventType: string) {
 
 export function EventsPanel({ enabled }: { enabled: boolean }) {
   const queryClient = useQueryClient()
+  const scenarioId = useSandboxStore((s) => s.scenarioId)
 
   const eventsQuery = useQuery({
-    queryKey: ['network-events'],
+    queryKey: ['network-events', scenarioId],
     queryFn: hermesApi.getNetworkEvents,
-    enabled,
+    enabled: enabled && !!scenarioId,
   })
 
   const triggerMutation = useMutation({
     mutationFn: ({ id, durationMs }: { id: number; durationMs?: number }) => hermesApi.triggerNetworkEvent(id, durationMs),
     onSuccess: (res) => {
       toast.success(`Triggered. affected=${res.affectedItemIds.length}, rerouted=${res.reroutedItemIds.length}`)
-      queryClient.invalidateQueries({ queryKey: ['network-events'] })
+      queryClient.invalidateQueries({ queryKey: ['network-events', scenarioId] })
     },
     onError: (e) => {
       const message = e instanceof ApiError ? e.message : String(e)
