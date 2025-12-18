@@ -34,6 +34,7 @@
   - 并发/进程类测试必须带超时与 CancellationToken，避免卡死。
 - API/端到端特性用 **少量集成测试** 覆盖关键链路（能跑通即可，避免脆弱 UI 测试泛滥）。
 - 前端测试保持克制：组件/工具函数用 `vitest`，关键链路用少量 `playwright` e2e（载入剧本→开始→触发事件→看到 reroute）。
+- e2e 用例优先覆盖“快照创建→制造变化→恢复快照”（时间旅行），保证演示稳定可复现。
 
 常用命令：
 - 跑 .NET 测试：`dotnet test Hermes.sln -c Release`
