@@ -4,34 +4,45 @@ import { Card, Button } from '@heroui/react'
 import { hermesApi } from '@/shared/api/hermesApi'
 import { ApiError } from '@/shared/api/http'
 import { useSandboxStore } from '@/features/sandbox/sandboxStore'
+import { HudCard } from '@/shared/ui/HudCard'
 
 export function EntitiesPanel({ enabled }: { enabled: boolean }) {
+  const scenarioId = useSandboxStore((s) => s.scenarioId)
   const selectItem = useSandboxStore((s) => s.selectItem)
   const selectVehicle = useSandboxStore((s) => s.selectVehicle)
+  const selectNode = useSandboxStore((s) => s.selectNode)
   const selectedItemId = useSandboxStore((s) => s.selectedItemId)
   const selectedVehicleId = useSandboxStore((s) => s.selectedVehicleId)
+  const selectedNodeId = useSandboxStore((s) => s.selectedNodeId)
 
   const itemsQuery = useQuery({
-    queryKey: ['items'],
+    queryKey: ['items', scenarioId],
     queryFn: hermesApi.getItems,
-    enabled,
+    enabled: enabled && !!scenarioId,
   })
 
   const vehiclesQuery = useQuery({
-    queryKey: ['vehicles'],
+    queryKey: ['vehicles', scenarioId],
     queryFn: hermesApi.getVehicles,
-    enabled,
+    enabled: enabled && !!scenarioId,
+  })
+
+  const nodesQuery = useQuery({
+    queryKey: ['nodes', scenarioId],
+    queryFn: hermesApi.getNodes,
+    enabled: enabled && !!scenarioId,
   })
 
   const itemsError = itemsQuery.error instanceof ApiError ? itemsQuery.error.message : itemsQuery.error ? String(itemsQuery.error) : null
   const vehiclesError =
     vehiclesQuery.error instanceof ApiError ? vehiclesQuery.error.message : vehiclesQuery.error ? String(vehiclesQuery.error) : null
+  const nodesError = nodesQuery.error instanceof ApiError ? nodesQuery.error.message : nodesQuery.error ? String(nodesQuery.error) : null
 
   return (
-    <Card>
+    <HudCard>
       <Card.Header>
         <Card.Title>Entities</Card.Title>
-        <Card.Description>Items / Vehicles (click to highlight on map).</Card.Description>
+        <Card.Description>Items / Vehicles / Nodes (click to highlight on map).</Card.Description>
       </Card.Header>
       <Card.Content style={{ display: 'grid', gap: 12 }}>
         <section>
@@ -80,11 +91,13 @@ export function EntitiesPanel({ enabled }: { enabled: boolean }) {
         <Button size="sm" variant="ghost" onPress={() => selectItem(null)}>
           Clear Item
         </Button>
+        <Button size="sm" variant="ghost" onPress={() => selectNode(null)}>
+          Clear Node
+        </Button>
         <Button size="sm" variant="ghost" onPress={() => selectVehicle(null)}>
           Clear Vehicle
         </Button>
       </Card.Footer>
-    </Card>
+    </HudCard>
   )
 }
-

@@ -5,6 +5,7 @@ import toast from 'react-hot-toast'
 import { useSandboxStore } from '@/features/sandbox/sandboxStore'
 import { hermesApi } from '@/shared/api/hermesApi'
 import { ApiError } from '@/shared/api/http'
+import { HudCard } from '@/shared/ui/HudCard'
 
 export function SnapshotsPanel({ enabled, scenarioId }: { enabled: boolean; scenarioId: number | null }) {
   const queryClient = useQueryClient()
@@ -56,7 +57,7 @@ export function SnapshotsPanel({ enabled, scenarioId }: { enabled: boolean; scen
     snapshotsQuery.error instanceof ApiError ? snapshotsQuery.error.message : snapshotsQuery.error ? String(snapshotsQuery.error) : null
 
   return (
-    <Card>
+    <HudCard>
       <Card.Header>
         <Card.Title>Snapshots</Card.Title>
         <Card.Description>Time travel: create → cause changes → restore.</Card.Description>
@@ -98,7 +99,6 @@ export function SnapshotsPanel({ enabled, scenarioId }: { enabled: boolean; scen
           {(snapshotsQuery.data ?? []).length === 0 && enabled ? <div style={{ opacity: 0.7, fontSize: 12 }}>No snapshots</div> : null}
         </div>
       </Card.Content>
-    </Card>
+    </HudCard>
   )
 }
-

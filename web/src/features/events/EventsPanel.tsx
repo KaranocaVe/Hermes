@@ -4,6 +4,8 @@ import toast from 'react-hot-toast'
 
 import { hermesApi } from '@/shared/api/hermesApi'
 import { ApiError } from '@/shared/api/http'
+import { HudCard } from '@/shared/ui/HudCard'
+import { useSandboxStore } from '@/features/sandbox/sandboxStore'
 
 function eventChipColor(eventType: string) {
   if (eventType === 'RoadClosure') return 'danger'
@@ -39,7 +41,7 @@ export function EventsPanel({ enabled }: { enabled: boolean }) {
     eventsQuery.error instanceof ApiError ? eventsQuery.error.message : eventsQuery.error ? String(eventsQuery.error) : null
 
   return (
-    <Card>
+    <HudCard>
       <Card.Header>
         <Card.Title>Event Cards</Card.Title>
         <Card.Description>Trigger scenarios (road closure / speed limit / no-fly / new orders).</Card.Description>
@@ -77,7 +79,6 @@ export function EventsPanel({ enabled }: { enabled: boolean }) {
         ))}
         {eventsQuery.isFetching ? <div style={{ opacity: 0.7, fontSize: 12 }}>loading…</div> : null}
       </Card.Content>
-    </Card>
+    </HudCard>
   )
 }
-

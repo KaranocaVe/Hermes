@@ -13,6 +13,7 @@ import { SqlDrawer } from '@/features/sql/SqlDrawer'
 import { hermesApi } from '@/shared/api/hermesApi'
 import { ApiError } from '@/shared/api/http'
 import { MapViewport } from '@/shared/map/MapViewport'
+import { HudCard } from '@/shared/ui/HudCard'
 
 function connectionChipColor(connection: string) {
   if (connection === 'connected') return 'success'
