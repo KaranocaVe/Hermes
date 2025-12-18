@@ -1,6 +1,8 @@
 # Hermes.Server（后端脚手架）
 
-这是 **ASP.NET Core Web API（.NET 8）** 的后端项目，目前阶段只提供基础设施能力，不包含任何具体业务接口。
+这是 **ASP.NET Core Web API（.NET 8）** 的后端项目。
+
+定位：作为“实验四主线”的业务后端，通过 `Hermes.Client.DbClient` 连接独立 `Hermes.DbWorker`，把 HermesDB（实验 2+3）的能力以 HTTP API 的形式对外提供，并承载沙盘仿真与事件注入。
 
 ## 已包含的脚手架能力
 
@@ -21,4 +23,7 @@
 
 ## 未来接入数据库（先占位）
 
-等我们开始做业务时，这里会通过 `Hermes.Client.DbClient` 连接独立 `Hermes.DbWorker`，把 HermesDB 的能力以 HTTP API 的形式对外提供（但当前不会做任何业务相关实现）。
+设计文档：
+- 后端开工顺序：`docs/后端开工清单.md`
+- 接口契约（Server ↔ Web）：`docs/接口契约.md`
+- 测试与演示：`docs/测试与演示.md`
