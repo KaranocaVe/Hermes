@@ -1,0 +1,90 @@
+import { useQuery } from '@tanstack/react-query'
+import { Card, Button } from '@heroui/react'
+
+import { hermesApi } from '@/shared/api/hermesApi'
+import { ApiError } from '@/shared/api/http'
+import { useSandboxStore } from '@/features/sandbox/sandboxStore'
+
+export function EntitiesPanel({ enabled }: { enabled: boolean }) {
+  const selectItem = useSandboxStore((s) => s.selectItem)
+  const selectVehicle = useSandboxStore((s) => s.selectVehicle)
+  const selectedItemId = useSandboxStore((s) => s.selectedItemId)
+  const selectedVehicleId = useSandboxStore((s) => s.selectedVehicleId)
+
+  const itemsQuery = useQuery({
+    queryKey: ['items'],
+    queryFn: hermesApi.getItems,
+    enabled,
+  })
+
+  const vehiclesQuery = useQuery({
+    queryKey: ['vehicles'],
+    queryFn: hermesApi.getVehicles,
+    enabled,
+  })
+
+  const itemsError = itemsQuery.error instanceof ApiError ? itemsQuery.error.message : itemsQuery.error ? String(itemsQuery.error) : null
+  const vehiclesError =
+    vehiclesQuery.error instanceof ApiError ? vehiclesQuery.error.message : vehiclesQuery.error ? String(vehiclesQuery.error) : null
+
+  return (
+    <Card>
+      <Card.Header>
+        <Card.Title>Entities</Card.Title>
+        <Card.Description>Items / Vehicles (click to highlight on map).</Card.Description>
+      </Card.Header>
+      <Card.Content style={{ display: 'grid', gap: 12 }}>
+        <section>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
+            <h3 style={{ margin: 0, fontSize: 14 }}>Items</h3>
+            <span style={{ opacity: 0.7, fontSize: 12 }}>{itemsQuery.isFetching ? 'loading…' : ''}</span>
+          </div>
+          {itemsError ? <div style={{ color: 'var(--danger)', fontSize: 12 }}>{itemsError}</div> : null}
+          <div style={{ display: 'grid', gap: 6, marginTop: 6 }}>
+            {(itemsQuery.data ?? []).slice(0, 12).map((item) => (
+              <Button
+                key={item.id}
+                size="sm"
+                variant={selectedItemId === item.id ? 'primary' : 'secondary'}
+                onPress={() => selectItem(item.id)}
+              >
+                #{item.id} {item.title}
+              </Button>
+            ))}
+            {(itemsQuery.data ?? []).length > 12 ? <div style={{ opacity: 0.7, fontSize: 12 }}>…more in SQL</div> : null}
+          </div>
+        </section>
+
+        <section>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
+            <h3 style={{ margin: 0, fontSize: 14 }}>Vehicles</h3>
+            <span style={{ opacity: 0.7, fontSize: 12 }}>{vehiclesQuery.isFetching ? 'loading…' : ''}</span>
+          </div>
+          {vehiclesError ? <div style={{ color: 'var(--danger)', fontSize: 12 }}>{vehiclesError}</div> : null}
+          <div style={{ display: 'grid', gap: 6, marginTop: 6 }}>
+            {(vehiclesQuery.data ?? []).slice(0, 12).map((v) => (
+              <Button
+                key={v.id}
+                size="sm"
+                variant={selectedVehicleId === v.id ? 'primary' : 'secondary'}
+                onPress={() => selectVehicle(v.id)}
+              >
+                #{v.id} {v.name} ({v.status})
+              </Button>
+            ))}
+            {(vehiclesQuery.data ?? []).length > 12 ? <div style={{ opacity: 0.7, fontSize: 12 }}>…more in SQL</div> : null}
+          </div>
+        </section>
+      </Card.Content>
+      <Card.Footer style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+        <Button size="sm" variant="ghost" onPress={() => selectItem(null)}>
+          Clear Item
+        </Button>
+        <Button size="sm" variant="ghost" onPress={() => selectVehicle(null)}>
+          Clear Vehicle
+        </Button>
+      </Card.Footer>
+    </Card>
+  )
+}
+

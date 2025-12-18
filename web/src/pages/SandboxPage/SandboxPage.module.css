@@ -1,0 +1,60 @@
+.root {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+.hudLayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.hudTopLeft {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  display: grid;
+  gap: 10px;
+  width: min(420px, calc(100vw - 32px));
+  pointer-events: auto;
+}
+
+.hudBottomCenter {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  width: min(620px, calc(100vw - 32px));
+  pointer-events: auto;
+}
+
+.panelLeft {
+  position: absolute;
+  top: 92px;
+  left: 16px;
+  bottom: 92px;
+  width: min(420px, calc(100vw - 32px));
+  pointer-events: auto;
+  overflow: auto;
+}
+
+.panelRight {
+  position: absolute;
+  top: 92px;
+  right: 16px;
+  bottom: 92px;
+  width: min(420px, calc(100vw - 32px));
+  pointer-events: auto;
+  overflow: auto;
+}
+
+.timeline {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 92px;
+  width: calc(100% - 32px);
+  pointer-events: auto;
+}
+

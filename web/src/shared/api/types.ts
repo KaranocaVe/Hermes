@@ -1,0 +1,184 @@
+export type LngLat = [lng: number, lat: number]
+export type Bbox = [south: number, west: number, north: number, east: number]
+
+export type ScenarioSummary = {
+  id: number
+  name: string
+  description: string
+}
+
+export type LoadScenarioResponse = {
+  scenarioId: number
+  bbox: Bbox
+  stats: {
+    nodes: number
+    vehicles: number
+    items: number
+    eventCards: number
+  }
+  message: string
+}
+
+export type NodeKind = 'warehouse' | 'hospital' | 'venue' | 'relief' | 'drone_pad' | string
+
+export type NodeDto = {
+  id: number
+  name: string
+  kind: NodeKind
+  lng: number
+  lat: number
+  enabled: boolean
+  metaJson: string | null
+  createdAtMs: number
+  updatedAtMs: number
+}
+
+export type VehicleStatus = 'idle' | 'to_pickup' | 'delivering' | 'stuck'
+
+export type VehicleDto = {
+  id: number
+  name: string
+  vehicleType: string
+  status: VehicleStatus
+  lng: number
+  lat: number
+  speedKmph: number
+  payloadKg: number
+  currentItemId: number | null
+  enabled: boolean
+  updatedAtMs: number
+}
+
+export type ItemStatus = 'created' | 'assigned' | 'in_transit' | 'delivered'
+export type PlanType = 'FASTEST' | 'CHEAPEST' | 'BEST' | 'AIR_ONLY' | string
+
+export type ItemRouteDto = {
+  polyline: LngLat[]
+}
+
+export type ItemDto = {
+  id: number
+  title: string
+  category: string
+  fromNodeId: number
+  toNodeId: number
+  allowAir: boolean
+  deadlineAtMs: number
+  weightKg: number
+  declaredValue: number
+  priority: number
+  planType: PlanType
+  status: ItemStatus
+  assignedVehicleId: number | null
+  route: ItemRouteDto | null
+  createdAtMs: number
+  updatedAtMs: number
+}
+
+export type NetworkEventType = 'RoadClosure' | 'SpeedLimit' | 'PriorityLane' | 'NoFlyZone' | 'NewOrders' | string
+
+export type NetworkEventScope = { type: 'bbox'; bbox: Bbox } | { type: string; [key: string]: unknown }
+
+export type NetworkEventDto = {
+  id: number
+  name: string
+  eventType: NetworkEventType
+  scope: NetworkEventScope
+  params: Record<string, unknown>
+  active: boolean
+  startTsMs: number | null
+  endTsMs: number | null
+  createdAtMs: number
+}
+
+export type TriggerNetworkEventResponse = {
+  affectedItemIds: number[]
+  reroutedItemIds: number[]
+  createdItemIds: number[]
+}
+
+export type ItemStatusEventDto = {
+  id: number
+  itemId: number
+  tsMs: number
+  eventType: string
+  lng: number
+  lat: number
+  detailJson: string
+}
+
+export type SandboxVehicleSnapshotDto = {
+  id: number
+  lng: number
+  lat: number
+  status: VehicleStatus
+  currentItemId: number | null
+}
+
+export type SandboxActiveRouteDto = {
+  itemId: number
+  planType: PlanType
+  polyline: LngLat[]
+}
+
+export type SandboxEventAreaDto = {
+  id: number
+  name: string
+  active: boolean
+  bbox: Bbox
+}
+
+export type SandboxLatestEventDto = {
+  tsMs: number
+  kind: string
+  message: string
+  itemId?: number
+  vehicleId?: number
+}
+
+export type SandboxSnapshotDto = {
+  running: boolean
+  simTimeMs: number
+  timeScale: number
+  vehicles: SandboxVehicleSnapshotDto[]
+  activeRoutes: SandboxActiveRouteDto[]
+  eventAreas: SandboxEventAreaDto[]
+  latestEvents: SandboxLatestEventDto[]
+}
+
+export type SandboxSnapshotMetaDto = {
+  id: string
+  scenarioId: number
+  simTimeMs: number
+  createdAtMs: number
+  name: string
+  kind: string
+}
+
+export type RestoreSnapshotRequest = {
+  resume?: boolean
+  resetLogs?: boolean
+}
+
+export type SqlResultCell = { kind: string; value: unknown }
+
+export type SqlResultSet = {
+  columns: string[]
+  rows: SqlResultCell[][]
+}
+
+export type SqlResponse = {
+  success: boolean
+  affectedRows: number
+  message: string | null
+  resultSet: SqlResultSet | null
+}
+
+export type ProblemDetails = {
+  type?: string
+  title?: string
+  status?: number
+  detail?: string
+  instance?: string
+}
+

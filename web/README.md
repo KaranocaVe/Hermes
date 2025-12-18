@@ -18,6 +18,21 @@
 - UI：HeroUI（`@heroui/react@beta` + `@heroui/styles@beta`）
 - e2e：Playwright（关键链路必测）
 
+## 开发命令
+
+在 `web/` 目录：
+
+- 安装依赖：`npm install`
+- 启动前端：`npm run dev`
+  - 默认把 `/api/*` 代理到 `http://localhost:5289`（后端 `Hermes.Server`）
+  - 可通过环境变量覆盖：`HERMES_BACKEND_URL=http://localhost:5289 npm run dev`
+- 单测：`npm test`
+- e2e：`npm run e2e:install`（首次安装浏览器）→ `npm run e2e`
+
+后端需要另起终端：
+- DbWorker：`dotnet run --project src/Hermes.DbWorker -- --db ./hermes.db --pipe hermesdb`
+- Server：`dotnet run --project src/Hermes.Server`
+
 ## 开发约定
 
 - RoadNet 仅作为参考实现（地图叠加/交互思路），不作为最终交付前端。
