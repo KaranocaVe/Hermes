@@ -7,9 +7,10 @@
 - `Hermes.sln`：主 .NET 解决方案（HermesDB + 后端 API）
 - `src/Hermes.*`：后端与底座（Storage/SQL/Protocol/Client/DbWorker/Server）
 - `tests/*`：xUnit 单元/集成测试（目前覆盖 Storage/SQL/Worker）
-- `web/`：前端 React（Hermes.Web，前后端分离）
+- `web/`：前端 React（Hermes.Web，前后端分离；沉浸式 HUD UI 形态）
 - `RoadNet/`：纯参考/验证项目（真实路网获取 + MapLibre 2D/3D；不作为最终交付，不要把它当成主前端）
 - `业务计划.md`：业务与前后端设计稿（实现前先更新这里）
+- `web/前端设计.md`：前端页面/组件/测试计划（实现前先更新这里）
 
 ## 2) 关键技术约束（避免走偏）
 
@@ -17,6 +18,8 @@
 - HermesDB 的 SQL 类型：`INT / DOUBLE / BOOL / STRING / DATETIME`（DATETIME=Unix 毫秒）。
 - “实验四”是主线：实验 1/2/3 作为底层模块集成，不做三个独立项目。
 - 前端 UI 组件与主题：优先使用 HeroUI（`@heroui/react@beta` + `@heroui/styles@beta`）。
+- 前端 UI 形态：全屏地图为主舞台，所有操作用浮动面板/抽屉/弹层（不做传统 Header/Nav）。
+- SQL 控制台：不做独立页面，作为 Drawer（抽屉）嵌在沙盘页中。
 
 ## 3) 开发习惯与代码风格
 
