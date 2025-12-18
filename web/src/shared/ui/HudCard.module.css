@@ -1,0 +1,6 @@
+.root {
+  background: rgba(11, 16, 32, 0.68);
+  border: 1px solid rgba(231, 236, 255, 0.12);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(14px) saturate(160%);
+}
