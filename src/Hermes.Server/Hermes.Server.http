@@ -10,6 +10,137 @@ Accept: application/json
 
 ###
 
+# Scenarios
+GET {{Hermes.Server_HostAddress}}/api/scenarios
+Accept: application/json
+
+###
+
+POST {{Hermes.Server_HostAddress}}/api/scenarios/load/1
+Accept: application/json
+
+###
+
+# Sandbox control
+POST {{Hermes.Server_HostAddress}}/api/sandbox/start
+Accept: application/json
+
+###
+
+POST {{Hermes.Server_HostAddress}}/api/sandbox/pause
+Accept: application/json
+
+###
+
+POST {{Hermes.Server_HostAddress}}/api/sandbox/step
+Accept: application/json
+
+###
+
+POST {{Hermes.Server_HostAddress}}/api/sandbox/speed
+Content-Type: application/json
+
+{ "timeScale": 4.0 }
+
+###
+
+GET {{Hermes.Server_HostAddress}}/api/sandbox/snapshot
+Accept: application/json
+
+###
+
+# Snapshots (persisted)
+POST {{Hermes.Server_HostAddress}}/api/sandbox/snapshots
+Content-Type: application/json
+
+{ "name": "manual-1", "kind": "manual" }
+
+###
+
+GET {{Hermes.Server_HostAddress}}/api/sandbox/snapshots?scenarioId=1&limit=20
+Accept: application/json
+
+###
+
+@SnapshotId = paste_snapshot_id_here
+GET {{Hermes.Server_HostAddress}}/api/sandbox/snapshots/{{SnapshotId}}
+Accept: application/json
+
+###
+
+DELETE {{Hermes.Server_HostAddress}}/api/sandbox/snapshots/{{SnapshotId}}
+
+###
+
+POST {{Hermes.Server_HostAddress}}/api/sandbox/snapshots/{{SnapshotId}}/restore
+Content-Type: application/json
+
+{ "resume": false, "resetLogs": true }
+
+###
+
+# Network events
+GET {{Hermes.Server_HostAddress}}/api/network-events
+Accept: application/json
+
+###
+
+POST {{Hermes.Server_HostAddress}}/api/network-events/2001/trigger
+Content-Type: application/json
+
+{ "durationMs": 600000 }
+
+###
+
+POST {{Hermes.Server_HostAddress}}/api/network-events/2005/trigger
+Content-Type: application/json
+
+{ "durationMs": 600000 }
+
+###
+
+POST {{Hermes.Server_HostAddress}}/api/network-events/2003/trigger
+Content-Type: application/json
+
+{ "durationMs": 600000 }
+
+###
+
+# Items / Nodes / Vehicles
+GET {{Hermes.Server_HostAddress}}/api/items
+Accept: application/json
+
+###
+
+GET {{Hermes.Server_HostAddress}}/api/items/1001/status
+Accept: application/json
+
+###
+
+GET {{Hermes.Server_HostAddress}}/api/nodes
+Accept: application/json
+
+###
+
+GET {{Hermes.Server_HostAddress}}/api/vehicles
+Accept: application/json
+
+###
+
+# Replay
+GET {{Hermes.Server_HostAddress}}/api/replay/vehicles/101/positions?scenarioId=1&limit=2000
+Accept: application/json
+
+###
+
+# SQL
+POST {{Hermes.Server_HostAddress}}/api/sql
+Content-Type: application/json
+
+{ "sql": "SELECT id,title,priority,status FROM items ORDER BY priority DESC LIMIT 5;" }
+
+###
+
 # Swagger/OpenAPI（仅在 Development 环境启用）
 GET {{Hermes.Server_HostAddress}}/swagger/v1/swagger.json
 Accept: application/json

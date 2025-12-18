@@ -1,4 +1,10 @@
 using System.Reflection;
+using System.Text.Json;
+using Hermes.Protocol;
+using Hermes.Server.Db;
+using Hermes.Server.Road;
+using Hermes.Server.Scenarios;
+using Hermes.Server.Sandbox;
 using Microsoft.OpenApi.Models;
 using Serilog;
 
@@ -25,7 +31,23 @@ public class Program
 
         // --- 服务注册（不包含任何业务 Service） ---
         builder.Services.AddProblemDetails();
-        builder.Services.AddControllers();
+        builder.Services.AddControllers().AddJsonOptions(options =>
+        {
+            options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+            options.JsonSerializerOptions.DictionaryKeyPolicy = JsonNamingPolicy.CamelCase;
+            options.JsonSerializerOptions.Converters.Add(new DbValueJsonConverter());
+        });
+        builder.Services.AddCors(options =>
+        {
+            options.AddDefaultPolicy(policy =>
+            {
+                policy
+                    .AllowAnyHeader()
+                    .AllowAnyMethod()
+                    .AllowCredentials()
+                    .SetIsOriginAllowed(_ => true);
+            });
+        });
         builder.Services.AddHealthChecks();
         builder.Services.AddEndpointsApiExplorer();
         builder.Services.AddSwaggerGen(options =>
@@ -44,6 +66,19 @@ public class Program
             }
         });
 
+        builder.Services.Configure<HermesDbOptions>(builder.Configuration.GetSection("HermesDb"));
+        builder.Services.AddSingleton<IHermesDbSession, HermesDbSession>();
+        builder.Services.AddSingleton<IScenarioCatalog, BuiltInScenarioCatalog>();
+        builder.Services.AddSingleton<ScenarioManager>();
+        builder.Services.AddSingleton<RoadGraphBuilder>();
+        builder.Services.AddSingleton<RoadGraphStore>();
+        builder.Services.AddSingleton<RoadRoutingService>();
+        builder.Services.AddSingleton<AirRouter>();
+        builder.Services.AddSingleton<SandboxStreamHub>();
+        builder.Services.AddSingleton<SandboxDbWriter>();
+        builder.Services.AddHostedService(sp => sp.GetRequiredService<SandboxDbWriter>());
+        builder.Services.AddSingleton<SandboxRuntime>();
+
         var app = builder.Build();
 
         // --- 中间件管线（基础设施） ---
@@ -59,6 +94,7 @@ public class Program
         }
 
         app.UseHttpsRedirection();
+        app.UseCors();
         app.UseAuthorization();
 
         // 基础探活：不属于业务，只用于部署/联调。
