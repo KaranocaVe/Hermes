@@ -1,0 +1,57 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: auto;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.sheet {
+  width: min(980px, calc(100vw - 24px));
+  max-height: min(72vh, calc(100vh - 24px));
+  pointer-events: auto;
+  overflow: auto;
+  padding: 12px;
+  margin: 12px;
+  border-radius: 16px;
+  border: 1px solid rgba(231, 236, 255, 0.12);
+  background: rgba(11, 16, 32, 0.92);
+  color: rgba(231, 236, 255, 0.92);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+}
+
+.row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.controlsRow {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.rangeRow {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.slider {
+  width: 100%;
+  accent-color: #6aa8ff;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+}
