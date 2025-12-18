@@ -1,3 +1,4 @@
+using System.IO;
 using Hermes.Client;
 using Hermes.Protocol;
 using Microsoft.Extensions.Options;
@@ -21,13 +22,31 @@ public sealed class HermesDbSession : IHermesDbSession, IAsyncDisposable
     public async Task<string> PingAsync(CancellationToken cancellationToken = default)
     {
         var client = await GetClientAsync(cancellationToken).ConfigureAwait(false);
-        return await client.PingAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await client.PingAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (IsBrokenPipe(ex))
+        {
+            await ResetClientAsync(client).ConfigureAwait(false);
+            client = await GetClientAsync(cancellationToken).ConfigureAwait(false);
+            return await client.PingAsync(cancellationToken).ConfigureAwait(false);
+        }
     }
 
     public async Task<ExecuteSqlResult> ExecuteSqlAsync(string sql, CancellationToken cancellationToken = default)
     {
         var client = await GetClientAsync(cancellationToken).ConfigureAwait(false);
-        return await client.ExecuteSqlAsync(sql, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await client.ExecuteSqlAsync(sql, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (IsBrokenPipe(ex))
+        {
+            await ResetClientAsync(client).ConfigureAwait(false);
+            client = await GetClientAsync(cancellationToken).ConfigureAwait(false);
+            return await client.ExecuteSqlAsync(sql, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     private async Task<DbClient> GetClientAsync(CancellationToken cancellationToken)
@@ -60,6 +79,35 @@ public sealed class HermesDbSession : IHermesDbSession, IAsyncDisposable
         }
     }
 
+    private async Task ResetClientAsync(DbClient client)
+    {
+        await _clientLock.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        try
+        {
+            if (_client != client)
+            {
+                return;
+            }
+
+            _client = null;
+        }
+        finally
+        {
+            _clientLock.Release();
+        }
+
+        try
+        {
+            await client.DisposeAsync().ConfigureAwait(false);
+        }
+        catch
+        {
+        }
+    }
+
+    private static bool IsBrokenPipe(Exception ex)
+        => ex is IOException or EndOfStreamException or ObjectDisposedException;
+
     public async ValueTask DisposeAsync()
     {
         if (_client is not null)
@@ -70,4 +118,3 @@ public sealed class HermesDbSession : IHermesDbSession, IAsyncDisposable
         _clientLock.Dispose();
     }
 }
-
