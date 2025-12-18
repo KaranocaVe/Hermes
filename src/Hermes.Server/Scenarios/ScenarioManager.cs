@@ -61,7 +61,7 @@ public sealed class ScenarioManager
     private async Task EnsureSchemaAsync(CancellationToken cancellationToken)
     {
         await CreateTableIfMissingAsync("""
-            CREATE TABLE scenarios (
+            CREATE TABLE IF NOT EXISTS scenarios (
               id INT NOT NULL,
               name STRING,
               description STRING,
@@ -73,7 +73,7 @@ public sealed class ScenarioManager
             """, cancellationToken).ConfigureAwait(false);
 
         await CreateTableIfMissingAsync("""
-            CREATE TABLE nodes (
+            CREATE TABLE IF NOT EXISTS nodes (
               id INT NOT NULL,
               name STRING,
               kind STRING,
@@ -88,7 +88,7 @@ public sealed class ScenarioManager
             """, cancellationToken).ConfigureAwait(false);
 
         await CreateTableIfMissingAsync("""
-            CREATE TABLE vehicles (
+            CREATE TABLE IF NOT EXISTS vehicles (
               id INT NOT NULL,
               name STRING,
               vehicle_type STRING,
@@ -105,7 +105,7 @@ public sealed class ScenarioManager
             """, cancellationToken).ConfigureAwait(false);
 
         await CreateTableIfMissingAsync("""
-            CREATE TABLE items (
+            CREATE TABLE IF NOT EXISTS items (
               id INT NOT NULL,
               title STRING,
               category STRING,
@@ -127,7 +127,7 @@ public sealed class ScenarioManager
             """, cancellationToken).ConfigureAwait(false);
 
         await CreateTableIfMissingAsync("""
-            CREATE TABLE network_events (
+            CREATE TABLE IF NOT EXISTS network_events (
               id INT NOT NULL,
               name STRING,
               event_type STRING,
@@ -142,7 +142,7 @@ public sealed class ScenarioManager
             """, cancellationToken).ConfigureAwait(false);
 
         await CreateTableIfMissingAsync("""
-            CREATE TABLE item_status_events (
+            CREATE TABLE IF NOT EXISTS item_status_events (
               id INT NOT NULL,
               item_id INT,
               ts_ms DATETIME,
@@ -155,7 +155,7 @@ public sealed class ScenarioManager
             """, cancellationToken).ConfigureAwait(false);
 
         await CreateTableIfMissingAsync("""
-            CREATE TABLE vehicle_position_events (
+            CREATE TABLE IF NOT EXISTS vehicle_position_events (
               id STRING NOT NULL,
               scenario_id INT,
               vehicle_id INT,
@@ -169,7 +169,7 @@ public sealed class ScenarioManager
             """, cancellationToken).ConfigureAwait(false);
 
         await CreateTableIfMissingAsync("""
-            CREATE TABLE sandbox_snapshots (
+            CREATE TABLE IF NOT EXISTS sandbox_snapshots (
               id STRING NOT NULL,
               scenario_id INT,
               sim_time_ms DATETIME,
@@ -181,12 +181,12 @@ public sealed class ScenarioManager
             );
             """, cancellationToken).ConfigureAwait(false);
 
-        await CreateIndexIfMissingAsync("CREATE INDEX idx_items_status ON items(status);", cancellationToken).ConfigureAwait(false);
-        await CreateIndexIfMissingAsync("CREATE INDEX idx_item_events_itemid ON item_status_events(item_id);", cancellationToken).ConfigureAwait(false);
-        await CreateIndexIfMissingAsync("CREATE INDEX idx_vehicle_status ON vehicles(status);", cancellationToken).ConfigureAwait(false);
-        await CreateIndexIfMissingAsync("CREATE INDEX idx_vpos_vehicle ON vehicle_position_events(vehicle_id);", cancellationToken).ConfigureAwait(false);
-        await CreateIndexIfMissingAsync("CREATE INDEX idx_vpos_ts ON vehicle_position_events(ts_ms);", cancellationToken).ConfigureAwait(false);
-        await CreateIndexIfMissingAsync("CREATE INDEX idx_snapshot_scenario ON sandbox_snapshots(scenario_id);", cancellationToken).ConfigureAwait(false);
+        await CreateIndexIfMissingAsync("CREATE INDEX IF NOT EXISTS idx_items_status ON items(status);", cancellationToken).ConfigureAwait(false);
+        await CreateIndexIfMissingAsync("CREATE INDEX IF NOT EXISTS idx_item_events_itemid ON item_status_events(item_id);", cancellationToken).ConfigureAwait(false);
+        await CreateIndexIfMissingAsync("CREATE INDEX IF NOT EXISTS idx_vehicle_status ON vehicles(status);", cancellationToken).ConfigureAwait(false);
+        await CreateIndexIfMissingAsync("CREATE INDEX IF NOT EXISTS idx_vpos_vehicle ON vehicle_position_events(vehicle_id);", cancellationToken).ConfigureAwait(false);
+        await CreateIndexIfMissingAsync("CREATE INDEX IF NOT EXISTS idx_vpos_ts ON vehicle_position_events(ts_ms);", cancellationToken).ConfigureAwait(false);
+        await CreateIndexIfMissingAsync("CREATE INDEX IF NOT EXISTS idx_snapshot_scenario ON sandbox_snapshots(scenario_id);", cancellationToken).ConfigureAwait(false);
     }
 
     private async Task ClearTablesAsync(CancellationToken cancellationToken)
