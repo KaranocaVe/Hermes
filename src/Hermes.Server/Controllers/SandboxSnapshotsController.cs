@@ -26,7 +26,7 @@ public sealed class SandboxSnapshotsController : ControllerBase
         }
         catch (InvalidOperationException ex)
         {
-            return Problem(title: "BadRequest", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            return Problem(title: "请求错误", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
         }
     }
 
@@ -71,11 +71,11 @@ public sealed class SandboxSnapshotsController : ControllerBase
         }
         catch (InvalidOperationException ex)
         {
-            return Problem(title: "BadRequest", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            return Problem(title: "请求错误", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
         }
         catch (ArgumentException ex)
         {
-            return Problem(title: "BadRequest", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            return Problem(title: "请求错误", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
         }
     }
 }

@@ -30,7 +30,7 @@ public sealed class ScenarioManager
         var scenario = _catalog.Get(scenarioId);
         if (scenario is null)
         {
-            throw new InvalidOperationException($"Scenario {scenarioId} does not exist.");
+            throw new InvalidOperationException($"场景不存在：{scenarioId}");
         }
 
         await _loadLock.WaitAsync(cancellationToken).ConfigureAwait(false);

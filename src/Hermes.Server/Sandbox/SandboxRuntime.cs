@@ -62,7 +62,7 @@ public sealed class SandboxRuntime
         {
             if (_state is null)
             {
-                throw new InvalidOperationException("Scenario not loaded.");
+                throw new InvalidOperationException("场景未加载。");
             }
 
             var id = Guid.NewGuid().ToString("N");
@@ -189,7 +189,7 @@ public sealed class SandboxRuntime
     {
         if (string.IsNullOrWhiteSpace(id))
         {
-            throw new ArgumentException("Snapshot id is required.", nameof(id));
+            throw new ArgumentException("必须提供快照 id。", nameof(id));
         }
 
         await _db.ExecuteSqlAsync($"DELETE FROM sandbox_snapshots WHERE id={Lit(id)};", cancellationToken).ConfigureAwait(false);
@@ -203,7 +203,7 @@ public sealed class SandboxRuntime
     {
         if (string.IsNullOrWhiteSpace(snapshotId))
         {
-            throw new ArgumentException("Snapshot id is required.", nameof(snapshotId));
+            throw new ArgumentException("必须提供快照 id。", nameof(snapshotId));
         }
 
         await PauseAsync(cancellationToken).ConfigureAwait(false);
@@ -212,7 +212,7 @@ public sealed class SandboxRuntime
         var record = await GetSnapshotRecordAsync(snapshotId, cancellationToken).ConfigureAwait(false);
         if (record is null)
         {
-            throw new InvalidOperationException($"Snapshot '{snapshotId}' does not exist.");
+            throw new InvalidOperationException($"快照不存在：{snapshotId}");
         }
 
         Dictionary<int, NodeModel> nodes;
@@ -221,12 +221,12 @@ public sealed class SandboxRuntime
         {
             if (_state is null)
             {
-                throw new InvalidOperationException("Scenario not loaded.");
+                throw new InvalidOperationException("场景未加载。");
             }
 
             if (_state.ScenarioId != record.Meta.ScenarioId)
             {
-                throw new InvalidOperationException($"Snapshot scenario mismatch (current={_state.ScenarioId}, snapshot={record.Meta.ScenarioId}). Load the same scenario first.");
+                throw new InvalidOperationException($"快照场景不一致（当前={_state.ScenarioId}，快照={record.Meta.ScenarioId}）。请先加载相同场景。");
             }
 
             nodes = _state.NodesById.ToDictionary(kv => kv.Key, kv => kv.Value);
@@ -244,7 +244,7 @@ public sealed class SandboxRuntime
         {
             _state = restored;
             _state.Running = resume;
-            PushUiLocked(_state, "event", $"Restored snapshot: {record.Meta.Name}");
+            PushUiLocked(_state, "event", $"已恢复快照：{record.Meta.Name}");
             if (_state.Running)
             {
                 EnsureLoopStartedLocked();
@@ -825,12 +825,12 @@ public sealed class SandboxRuntime
         {
             if (_state is null)
             {
-                throw new InvalidOperationException("Scenario not loaded.");
+                throw new InvalidOperationException("场景未加载。");
             }
 
             if (!_state.NetworkEventsById.TryGetValue(eventId, out ev))
             {
-                throw new InvalidOperationException($"Network event {eventId} does not exist.");
+                throw new InvalidOperationException($"事件不存在：{eventId}");
             }
 
             ev.Active = true;

@@ -28,7 +28,7 @@ public sealed class SqlController : ControllerBase
     {
         if (request is null || string.IsNullOrWhiteSpace(request.Sql))
         {
-            return Problem(title: "BadRequest", detail: "sql is required.", statusCode: StatusCodes.Status400BadRequest);
+            return Problem(title: "请求错误", detail: "必须提供 sql。", statusCode: StatusCodes.Status400BadRequest);
         }
 
         try

@@ -23,11 +23,10 @@ public static class HermesDbProblemDetails
 
         return new ProblemDetails
         {
-            Title = $"HermesDB error: {ex.Code}",
+            Title = $"HermesDB 错误：{ex.Code}",
             Status = status,
             Detail = ex.Details is null ? ex.Message : $"{ex.Message}\n{ex.Details}",
             Type = $"urn:hermesdb:{ex.Code}",
         };
     }
 }
-

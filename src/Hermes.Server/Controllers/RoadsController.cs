@@ -20,12 +20,12 @@ public sealed class RoadsController : ControllerBase
         var stats = _store.CurrentStats;
         if (stats is null || _store.CurrentScenarioId is null)
         {
-            return Problem(title: "BadRequest", detail: "Scenario not loaded.", statusCode: StatusCodes.Status400BadRequest);
+            return Problem(title: "请求错误", detail: "场景未加载。", statusCode: StatusCodes.Status400BadRequest);
         }
 
         if (!System.IO.File.Exists(stats.SourcePath))
         {
-            return Problem(title: "NotFound", detail: $"Road GeoJSON not found: {stats.SourcePath}", statusCode: StatusCodes.Status404NotFound);
+            return Problem(title: "未找到", detail: $"路网 GeoJSON 文件不存在：{stats.SourcePath}", statusCode: StatusCodes.Status404NotFound);
         }
 
         Response.Headers.CacheControl = "public, max-age=3600";
@@ -38,7 +38,7 @@ public sealed class RoadsController : ControllerBase
         var stats = _store.CurrentStats;
         if (stats is null || _store.CurrentScenarioId is null)
         {
-            return Problem(title: "BadRequest", detail: "Scenario not loaded.", statusCode: StatusCodes.Status400BadRequest);
+            return Problem(title: "请求错误", detail: "场景未加载。", statusCode: StatusCodes.Status400BadRequest);
         }
 
         return Ok(stats);
