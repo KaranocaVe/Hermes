@@ -10,7 +10,7 @@ function AppErrorFallback({ error, resetErrorBoundary }: { error: Error; resetEr
     <div style={{ padding: 24 }}>
       <Card>
         <Card.Header>
-          <Card.Title>Hermes.Web crashed</Card.Title>
+          <Card.Title>Hermes.Web 发生错误</Card.Title>
           <Card.Description>{error.message}</Card.Description>
         </Card.Header>
         <Card.Content>
@@ -18,7 +18,7 @@ function AppErrorFallback({ error, resetErrorBoundary }: { error: Error; resetEr
         </Card.Content>
         <Card.Footer>
           <Button variant="primary" onPress={resetErrorBoundary}>
-            Reload
+            重新加载
           </Button>
         </Card.Footer>
       </Card>

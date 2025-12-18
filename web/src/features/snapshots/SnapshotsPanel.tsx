@@ -20,7 +20,7 @@ export function SnapshotsPanel({ enabled, scenarioId }: { enabled: boolean; scen
   const createMutation = useMutation({
     mutationFn: () => hermesApi.createSnapshot(undefined, 'manual'),
     onSuccess: (meta) => {
-      toast.success(`Snapshot created: ${meta.name}`)
+      toast.success(`已创建快照：${meta.name}`)
       queryClient.invalidateQueries({ queryKey: ['snapshots', scenarioId] })
     },
     onError: (e) => {
@@ -33,7 +33,11 @@ export function SnapshotsPanel({ enabled, scenarioId }: { enabled: boolean; scen
     mutationFn: (id: string) => hermesApi.restoreSnapshot(id, { resume: false, resetLogs: true }),
     onSuccess: (snapshot) => {
       setSnapshot(snapshot)
-      toast.success('Snapshot restored')
+      toast.success('已恢复快照')
+      queryClient.invalidateQueries({ queryKey: ['items', scenarioId] })
+      queryClient.invalidateQueries({ queryKey: ['vehicles', scenarioId] })
+      queryClient.invalidateQueries({ queryKey: ['nodes', scenarioId] })
+      queryClient.invalidateQueries({ queryKey: ['network-events', scenarioId] })
     },
     onError: (e) => {
       const message = e instanceof ApiError ? e.message : String(e)
@@ -44,7 +48,7 @@ export function SnapshotsPanel({ enabled, scenarioId }: { enabled: boolean; scen
   const deleteMutation = useMutation({
     mutationFn: (id: string) => hermesApi.deleteSnapshot(id),
     onSuccess: () => {
-      toast.success('Snapshot deleted')
+      toast.success('已删除快照')
       queryClient.invalidateQueries({ queryKey: ['snapshots', scenarioId] })
     },
     onError: (e) => {
@@ -59,18 +63,28 @@ export function SnapshotsPanel({ enabled, scenarioId }: { enabled: boolean; scen
   return (
     <HudCard>
       <Card.Header>
-        <Card.Title>Snapshots</Card.Title>
-        <Card.Description>Time travel: create → cause changes → restore.</Card.Description>
+        <Card.Title>快照</Card.Title>
+        <Card.Description>时间旅行：创建 → 制造变化 → 恢复。</Card.Description>
       </Card.Header>
       <Card.Content style={{ display: 'grid', gap: 10 }}>
         {errorText ? <div style={{ color: 'var(--danger)', fontSize: 12 }}>{errorText}</div> : null}
-        <Button size="sm" variant="primary" onPress={() => createMutation.mutate()} isDisabled={!enabled || createMutation.isPending}>
-          {createMutation.isPending ? 'Creating…' : 'Create Snapshot'}
+        <Button
+          size="sm"
+          variant="primary"
+          onPress={() => createMutation.mutate()}
+          data-testid="snapshot-create"
+          isDisabled={!enabled || createMutation.isPending}
+        >
+          {createMutation.isPending ? '创建中…' : '创建快照'}
         </Button>
 
         <div style={{ display: 'grid', gap: 8 }}>
           {(snapshotsQuery.data ?? []).map((s) => (
-            <div key={s.id} style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8, alignItems: 'center' }}>
+            <div
+              key={s.id}
+              data-testid={`snapshot-row-${s.id}`}
+              style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8, alignItems: 'center' }}
+            >
               <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                 <strong style={{ fontSize: 13 }}>{s.name}</strong>
                 <span style={{ fontSize: 12, opacity: 0.7 }}>{s.id}</span>
@@ -80,23 +94,25 @@ export function SnapshotsPanel({ enabled, scenarioId }: { enabled: boolean; scen
                   size="sm"
                   variant="secondary"
                   onPress={() => restoreMutation.mutate(s.id)}
+                  data-testid={`snapshot-restore-${s.id}`}
                   isDisabled={!enabled || restoreMutation.isPending}
                 >
-                  Restore
+                  恢复
                 </Button>
                 <Button
                   size="sm"
                   variant="danger-soft"
                   onPress={() => deleteMutation.mutate(s.id)}
+                  data-testid={`snapshot-delete-${s.id}`}
                   isDisabled={!enabled || deleteMutation.isPending}
                 >
-                  Delete
+                  删除
                 </Button>
               </div>
             </div>
           ))}
-          {snapshotsQuery.isFetching ? <div style={{ opacity: 0.7, fontSize: 12 }}>loading…</div> : null}
-          {(snapshotsQuery.data ?? []).length === 0 && enabled ? <div style={{ opacity: 0.7, fontSize: 12 }}>No snapshots</div> : null}
+          {snapshotsQuery.isFetching ? <div style={{ opacity: 0.7, fontSize: 12 }}>加载中…</div> : null}
+          {(snapshotsQuery.data ?? []).length === 0 && enabled ? <div style={{ opacity: 0.7, fontSize: 12 }}>暂无快照</div> : null}
         </div>
       </Card.Content>
     </HudCard>

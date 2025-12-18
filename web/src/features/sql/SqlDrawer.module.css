@@ -1,7 +1,8 @@
 .backdrop {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: 2000;
+  pointer-events: auto;
   background: rgba(0, 0, 0, 0.55);
   backdrop-filter: blur(6px);
   display: flex;
@@ -11,6 +12,7 @@
 .drawer {
   height: 100%;
   width: min(560px, 92vw);
+  pointer-events: auto;
   background: rgba(11, 16, 32, 0.92);
   color: rgba(231, 236, 255, 0.92);
   overflow: auto;

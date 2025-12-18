@@ -99,10 +99,10 @@ public sealed class SandboxApiTests : IAsyncLifetime
         Assert.Equal(JsonValueKind.Array, rerouted.ValueKind);
         Assert.Contains(1001, rerouted.EnumerateArray().Select(x => x.GetInt32()));
 
-        // Item status should include Rerouted.
+        // Item status should include reroute marker.
         var status = await client.GetFromJsonAsync<JsonElement>("/api/items/1001/status");
         Assert.Equal(JsonValueKind.Array, status.ValueKind);
-        Assert.Contains(status.EnumerateArray(), e => e.TryGetProperty("eventType", out var t) && t.GetString() == "Rerouted");
+        Assert.Contains(status.EnumerateArray(), e => e.TryGetProperty("eventType", out var t) && t.GetString() == "已重算路线");
     }
 
     [Fact]
@@ -280,7 +280,7 @@ public sealed class SandboxApiTests : IAsyncLifetime
 
         var status = await client.GetFromJsonAsync<JsonElement>("/api/items/2001/status");
         Assert.Equal(JsonValueKind.Array, status.ValueKind);
-        Assert.Contains(status.EnumerateArray(), e => e.TryGetProperty("eventType", out var t) && t.GetString() == "Rerouted");
+        Assert.Contains(status.EnumerateArray(), e => e.TryGetProperty("eventType", out var t) && t.GetString() == "已重算路线");
     }
 
     private sealed class TestFactory : WebApplicationFactory<Hermes.Server.Program>

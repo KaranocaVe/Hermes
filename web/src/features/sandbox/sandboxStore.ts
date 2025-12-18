@@ -5,11 +5,19 @@ import type { MapMode } from '@/shared/map/MapViewport'
 
 export type SandboxConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error'
 
+export type ScenarioStats = {
+  nodes: number
+  vehicles: number
+  items: number
+  eventCards: number
+}
+
 type SandboxState = {
   scenarioId: number | null
   bbox: Bbox | null
   snapshot: SandboxSnapshotDto | null
   connection: SandboxConnectionStatus
+  scenarioStats: ScenarioStats | null
 
   selectedItemId: number | null
   selectedVehicleId: number | null
@@ -17,8 +25,9 @@ type SandboxState = {
 
   mapMode: MapMode
   followSelectedVehicle: boolean
+  showRoads: boolean
 
-  setScenario: (scenarioId: number, bbox: Bbox) => void
+  setScenario: (scenarioId: number, bbox: Bbox, stats?: ScenarioStats) => void
   setSnapshot: (snapshot: SandboxSnapshotDto) => void
   setConnection: (connection: SandboxConnectionStatus) => void
 
@@ -28,6 +37,7 @@ type SandboxState = {
 
   setMapMode: (mode: MapMode) => void
   setFollowSelectedVehicle: (enabled: boolean) => void
+  setShowRoads: (enabled: boolean) => void
 }
 
 export const useSandboxStore = create<SandboxState>((set) => ({
@@ -35,6 +45,7 @@ export const useSandboxStore = create<SandboxState>((set) => ({
   bbox: null,
   snapshot: null,
   connection: 'disconnected',
+  scenarioStats: null,
 
   selectedItemId: null,
   selectedVehicleId: null,
@@ -42,8 +53,9 @@ export const useSandboxStore = create<SandboxState>((set) => ({
 
   mapMode: '3d',
   followSelectedVehicle: false,
+  showRoads: true,
 
-  setScenario: (scenarioId, bbox) =>
+  setScenario: (scenarioId, bbox, stats) =>
     set({
       scenarioId,
       bbox,
@@ -52,6 +64,7 @@ export const useSandboxStore = create<SandboxState>((set) => ({
       selectedVehicleId: null,
       selectedNodeId: null,
       followSelectedVehicle: false,
+      scenarioStats: stats ?? null,
     }),
   setSnapshot: (snapshot) => set({ snapshot }),
   setConnection: (connection) => set({ connection }),
@@ -71,4 +84,5 @@ export const useSandboxStore = create<SandboxState>((set) => ({
     set((state) => ({
       followSelectedVehicle: enabled && !!state.selectedVehicleId,
     })),
+  setShowRoads: (enabled) => set({ showRoads: enabled }),
 }))

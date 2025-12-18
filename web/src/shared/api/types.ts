@@ -182,3 +182,13 @@ export type ProblemDetails = {
   instance?: string
 }
 
+export type VehiclePositionEventDto = {
+  id: string
+  scenarioId: number
+  vehicleId: number
+  tsMs: number
+  lng: number
+  lat: number
+  status: string
+  currentItemId: number | null
+}

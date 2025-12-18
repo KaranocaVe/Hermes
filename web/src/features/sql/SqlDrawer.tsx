@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useMutation } from '@tanstack/react-query'
 import { Button, Card } from '@heroui/react'
 
@@ -9,11 +10,11 @@ import styles from '@/features/sql/SqlDrawer.module.css'
 
 function SqlResultView({ response }: { response: SqlResponse }) {
   if (!response.success) {
-    return <div>SQL failed.</div>
+    return <div>SQL 执行失败。</div>
   }
 
   if (!response.resultSet) {
-    return <div>Affected rows: {response.affectedRows}</div>
+    return <div>影响行数：{response.affectedRows}</div>
   }
 
   return (
@@ -73,19 +74,21 @@ export function SqlDrawer({ open, onOpenChange }: { open: boolean; onOpenChange:
 
   if (!open) return null
 
-  return (
-    <div className={styles.backdrop} role="presentation" onClick={() => onOpenChange(false)}>
+  const body = typeof document !== 'undefined' ? document.body : null
+  const content = (
+    <div className={styles.backdrop} role="presentation" onClick={() => onOpenChange(false)} data-testid="sql-drawer-backdrop">
       <div
         className={styles.drawer}
         role="dialog"
         aria-modal="true"
-        aria-label="SQL Console"
+        aria-label="SQL 控制台"
         onClick={(e) => e.stopPropagation()}
+        data-testid="sql-drawer"
       >
         <Card>
           <Card.Header>
-            <Card.Title>SQL Console</Card.Title>
-            <Card.Description>Runs against HermesDB via `/api/sql`.</Card.Description>
+            <Card.Title>SQL 控制台</Card.Title>
+            <Card.Description>通过 `/api/sql` 对 HermesDB 执行 SQL。</Card.Description>
           </Card.Header>
         </Card>
 
@@ -93,14 +96,15 @@ export function SqlDrawer({ open, onOpenChange }: { open: boolean; onOpenChange:
 
         <Card>
           <Card.Header>
-            <Card.Title>Query</Card.Title>
-            <Card.Description>Directly execute HermesDB SQL (DDL/DML/SELECT).</Card.Description>
+            <Card.Title>SQL</Card.Title>
+            <Card.Description>支持 DDL / DML / SELECT（直接对 HermesDB 执行）。</Card.Description>
           </Card.Header>
           <Card.Content>
             <textarea
               value={sql}
               onChange={(e) => setSql(e.target.value)}
               spellCheck={false}
+              data-testid="sql-input"
               style={{
                 width: '100%',
                 minHeight: 160,
@@ -115,11 +119,11 @@ export function SqlDrawer({ open, onOpenChange }: { open: boolean; onOpenChange:
             />
           </Card.Content>
           <Card.Footer style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-            <Button variant="secondary" onPress={() => onOpenChange(false)}>
-              Close
+            <Button variant="secondary" onPress={() => onOpenChange(false)} data-testid="sql-close">
+              关闭
             </Button>
-            <Button variant="primary" onPress={() => runMutation.mutate()} isDisabled={runMutation.isPending}>
-              {runMutation.isPending ? 'Running…' : 'Run'}
+            <Button variant="primary" onPress={() => runMutation.mutate()} isDisabled={runMutation.isPending} data-testid="sql-run">
+              {runMutation.isPending ? '执行中…' : '执行'}
             </Button>
           </Card.Footer>
         </Card>
@@ -128,8 +132,8 @@ export function SqlDrawer({ open, onOpenChange }: { open: boolean; onOpenChange:
 
         <Card>
           <Card.Header>
-            <Card.Title>Result</Card.Title>
-            <Card.Description>{lastError ? 'Error' : lastResponse ? 'Success' : 'Run a query to see output.'}</Card.Description>
+            <Card.Title>结果</Card.Title>
+            <Card.Description>{lastError ? '错误' : lastResponse ? '成功' : '执行后在此查看输出。'}</Card.Description>
           </Card.Header>
           <Card.Content>
             {lastError ? <div style={{ color: 'var(--danger)', whiteSpace: 'pre-wrap' }}>{lastError}</div> : null}
@@ -139,4 +143,6 @@ export function SqlDrawer({ open, onOpenChange }: { open: boolean; onOpenChange:
       </div>
     </div>
   )
+
+  return body ? createPortal(content, body) : content
 }

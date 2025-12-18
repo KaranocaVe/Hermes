@@ -12,6 +12,7 @@ import type {
   TriggerNetworkEventResponse,
   VehicleDto,
   NodeDto,
+  VehiclePositionEventDto,
 } from '@/shared/api/types'
 
 export const hermesApi = {
@@ -59,4 +60,17 @@ export const hermesApi = {
       method: 'POST',
       body: JSON.stringify(request ?? {}),
     }),
+
+  getVehicleReplayPositions: (
+    vehicleId: number,
+    options?: { scenarioId?: number; fromMs?: number; toMs?: number; limit?: number },
+  ) => {
+    const params = new URLSearchParams()
+    if (options?.scenarioId) params.set('scenarioId', String(options.scenarioId))
+    if (options?.fromMs) params.set('fromMs', String(options.fromMs))
+    if (options?.toMs) params.set('toMs', String(options.toMs))
+    if (options?.limit) params.set('limit', String(options.limit))
+    const qs = params.size ? `?${params.toString()}` : ''
+    return apiFetch<VehiclePositionEventDto[]>(`/api/replay/vehicles/${vehicleId}/positions${qs}`)
+  },
 }

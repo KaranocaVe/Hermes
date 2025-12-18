@@ -27,7 +27,12 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     headers.set('Content-Type', 'application/json')
   }
 
-  const response = await fetch(url, { ...init, headers })
+  let response: Response
+  try {
+    response = await fetch(url, { ...init, headers })
+  } catch {
+    throw new ApiError('无法连接到后端（网络错误）', 0)
+  }
   if (response.status === 204) return undefined as T
 
   const contentType = response.headers.get('content-type') ?? ''
@@ -36,12 +41,12 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   if (!response.ok) {
     if (isJson) {
       const problem = (await response.json().catch(() => undefined)) as ProblemDetails | undefined
-      const message = problem?.title ?? problem?.detail ?? `HTTP ${response.status}`
+      const message = problem?.detail ?? problem?.title ?? `请求失败（HTTP ${response.status}）`
       throw new ApiError(message, response.status, problem)
     }
 
     const text = await response.text().catch(() => '')
-    throw new ApiError(text || `HTTP ${response.status}`, response.status)
+    throw new ApiError(text || `请求失败（HTTP ${response.status}）`, response.status)
   }
 
   if (isJson) return (await response.json()) as T
@@ -49,4 +54,3 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   const text = await response.text()
   return text as T
 }
-

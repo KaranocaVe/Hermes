@@ -1,7 +1,7 @@
 .backdrop {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: 2000;
   pointer-events: auto;
   background: rgba(0, 0, 0, 0.55);
   backdrop-filter: blur(6px);
@@ -47,6 +47,34 @@
   align-items: center;
 }
 
+.dropdownTrigger {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(231, 236, 255, 0.12);
+  background: rgba(11, 16, 32, 0.4);
+  color: rgba(231, 236, 255, 0.92);
+  font-size: 13px;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.dropdownTrigger:hover {
+  background: rgba(11, 16, 32, 0.6);
+}
+
+.dropdownTrigger[data-disabled='true'],
+.dropdownTrigger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .slider {
   width: 100%;
   accent-color: #6aa8ff;
@@ -55,3 +83,4 @@
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
 }
+

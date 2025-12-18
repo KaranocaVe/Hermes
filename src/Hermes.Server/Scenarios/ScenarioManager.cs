@@ -50,7 +50,7 @@ public sealed class ScenarioManager
                     Vehicles: scenario.Vehicles.Count,
                     Items: scenario.Items.Count,
                     EventCards: scenario.NetworkEvents.Count),
-                "Scenario loaded");
+                "场景加载完成");
         }
         finally
         {

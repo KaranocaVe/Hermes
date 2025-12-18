@@ -1,5 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Button, Card, Dropdown, Switch } from '@heroui/react'
 import { Clapperboard, Pause, Play, X } from 'lucide-react'
@@ -10,6 +11,7 @@ import styles from '@/features/replay/ReplayDrawer.module.css'
 import { hermesApi } from '@/shared/api/hermesApi'
 import { ApiError } from '@/shared/api/http'
 import type { SandboxSnapshotDto, VehiclePositionEventDto } from '@/shared/api/types'
+import { vehicleStatusLabel, vehicleTypeLabel } from '@/shared/i18n/labels'
 
 type ReplayOverlayState = {
   enabled: boolean
@@ -111,7 +113,7 @@ export function ReplayDrawer({
     onSuccess: ({ snap, positions }, vehicleId) => {
       onSnapshotUpdate(snap)
       if (positions.length === 0) {
-        toast.error('No replay events yet. Start the sandbox to generate position logs.')
+        toast.error('暂无回放数据：请先运行沙盘以生成车辆轨迹日志。')
         onOverlayChange({ enabled: false, vehicleId, positions: null, cursorMs: null, follow: true })
         return
       }
@@ -170,7 +172,7 @@ export function ReplayDrawer({
       rafRef.current = null
       lastRef.current = null
     }
-  }, [isPlaying, onOverlayChange, overlay.cursorMs, overlay.enabled, overlay.positions, playSpeed, timeBounds])
+  }, [isPlaying, onOverlayChange, overlay.enabled, overlay.positions, playSpeed, timeBounds])
 
   useEffect(() => {
     if (!open) return
@@ -190,13 +192,14 @@ export function ReplayDrawer({
         ? String(enterReplayMutation.error)
         : null
 
-  return (
+  const body = typeof document !== 'undefined' ? document.body : null
+  const content = (
     <div className={styles.backdrop} role="presentation" onClick={() => onOpenChange(false)} data-testid="replay-backdrop">
       <div
         className={styles.sheet}
         role="dialog"
         aria-modal="true"
-        aria-label="Replay"
+        aria-label="回放"
         onClick={(e) => e.stopPropagation()}
         data-testid="replay-drawer"
       >
@@ -204,17 +207,10 @@ export function ReplayDrawer({
           <Card.Header>
             <div className={styles.row}>
               <div style={{ display: 'grid', gap: 2 }}>
-                <Card.Title>Replay</Card.Title>
-                <Card.Description>Vehicle position events → timeline playback (pauses live simulation).</Card.Description>
+                <Card.Title>回放</Card.Title>
+                <Card.Description>车辆轨迹日志 → 时间轴播放（会暂停实时仿真）。</Card.Description>
               </div>
-              <Button
-                size="sm"
-                variant="secondary"
-                isIconOnly
-                onPress={() => onOpenChange(false)}
-                aria-label="Close replay"
-                data-testid="replay-close"
-              >
+              <Button size="sm" variant="secondary" isIconOnly onPress={() => onOpenChange(false)} aria-label="关闭回放" data-testid="replay-close">
                 <X size={16} />
               </Button>
             </div>
@@ -225,21 +221,24 @@ export function ReplayDrawer({
 
         <Card>
           <Card.Header>
-            <Card.Title>Load</Card.Title>
-            <Card.Description>Select vehicle + range, then load into replay mode.</Card.Description>
+            <Card.Title>载入</Card.Title>
+            <Card.Description>选择车辆与时间范围，然后进入回放模式。</Card.Description>
           </Card.Header>
           <Card.Content style={{ display: 'grid', gap: 12 }}>
             {errorText ? <div style={{ color: 'var(--danger)', fontSize: 12 }}>{errorText}</div> : null}
 
             <div className={styles.controlsRow}>
               <Dropdown>
-                <Dropdown.Trigger>
-                  <Button size="sm" variant="secondary" isDisabled={!scenarioId || vehiclesQuery.isFetching}>
-                    {overlay.vehicleId ? `Vehicle #${overlay.vehicleId}` : vehiclesQuery.isFetching ? 'Loading vehicles…' : 'Select vehicle'}
-                  </Button>
+                <Dropdown.Trigger
+                  className={styles.dropdownTrigger}
+                  isDisabled={!scenarioId || vehiclesQuery.isFetching}
+                  aria-label="选择车辆"
+                >
+                  {overlay.vehicleId ? `车辆 #${overlay.vehicleId}` : vehiclesQuery.isFetching ? '加载车辆中…' : '选择车辆'}
                 </Dropdown.Trigger>
                 <Dropdown.Popover placement="top start">
                   <Dropdown.Menu
+                    aria-label="选择车辆"
                     onAction={(key) => {
                       const id = Number(key)
                       if (!Number.isFinite(id)) return
@@ -253,7 +252,7 @@ export function ReplayDrawer({
                             #{v.id} {v.name}
                           </strong>
                           <span style={{ opacity: 0.7, fontSize: 12 }}>
-                            {v.vehicleType} · {v.status}
+                            {vehicleTypeLabel(v.vehicleType)} · {vehicleStatusLabel(v.status)}
                           </span>
                         </div>
                       </Dropdown.Item>
@@ -265,11 +264,12 @@ export function ReplayDrawer({
               <div className={styles.rangeRow}>
                 {[5, 15, 30, 60].map((m) => (
                   <Button key={m} size="sm" variant={rangeMinutes === m ? 'primary' : 'secondary'} onPress={() => setRangeMinutes(m)}>
-                    {m}m
+                    {m} 分钟
                   </Button>
                 ))}
-                <span style={{ opacity: 0.7, fontSize: 12 }}>limit</span>
+                <span style={{ opacity: 0.7, fontSize: 12 }}>上限</span>
                 <input
+                  aria-label="回放采样点上限"
                   type="number"
                   min={100}
                   max={20000}
@@ -295,7 +295,7 @@ export function ReplayDrawer({
                 isDisabled={!scenarioId || !overlay.vehicleId || enterReplayMutation.isPending}
               >
                 <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
-                  <Clapperboard size={16} /> {enterReplayMutation.isPending ? 'Loading…' : 'Enter Replay'}
+                  <Clapperboard size={16} /> {enterReplayMutation.isPending ? '加载中…' : '进入回放'}
                 </span>
               </Button>
             </div>
@@ -306,15 +306,14 @@ export function ReplayDrawer({
 
         <Card>
           <Card.Header>
-            <Card.Title>Timeline</Card.Title>
+            <Card.Title>时间轴</Card.Title>
             <Card.Description>
               {overlay.enabled && timeBounds ? (
                 <span className={styles.mono}>
-                  {dayjs(timeBounds.fromMs).format('HH:mm:ss')} → {dayjs(timeBounds.toMs).format('HH:mm:ss')} · {overlay.positions?.length ?? 0}{' '}
-                  pts
+                  {dayjs(timeBounds.fromMs).format('HH:mm:ss')} → {dayjs(timeBounds.toMs).format('HH:mm:ss')} · {overlay.positions?.length ?? 0} 点
                 </span>
               ) : (
-                'Load a vehicle first.'
+                '请先载入一辆车。'
               )}
             </Card.Description>
           </Card.Header>
@@ -328,7 +327,7 @@ export function ReplayDrawer({
                   isDisabled={!overlay.enabled || !overlay.positions || overlay.positions.length === 0}
                 >
                   <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
-                    {isPlaying ? <Pause size={16} /> : <Play size={16} />} {isPlaying ? 'Pause' : 'Play'}
+                    {isPlaying ? <Pause size={16} /> : <Play size={16} />} {isPlaying ? '暂停' : '播放'}
                   </span>
                 </Button>
                 {[1, 2, 4, 8].map((s) => (
@@ -339,12 +338,8 @@ export function ReplayDrawer({
               </div>
 
               <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                <Switch
-                  isSelected={overlay.follow}
-                  onChange={(v) => onOverlayChange({ ...overlay, follow: v })}
-                  aria-label="Follow replay marker"
-                >
-                  <span style={{ fontSize: 12, opacity: 0.85 }}>Follow camera</span>
+                <Switch isSelected={overlay.follow} onChange={(v) => onOverlayChange({ ...overlay, follow: v })} aria-label="跟随回放标记">
+                  <span style={{ fontSize: 12, opacity: 0.85 }}>跟随镜头</span>
                 </Switch>
                 <Button
                   size="sm"
@@ -355,13 +350,14 @@ export function ReplayDrawer({
                   }}
                   isDisabled={!overlay.enabled}
                 >
-                  Exit
+                  退出
                 </Button>
               </div>
             </div>
 
             <input
               className={styles.slider}
+              aria-label="回放时间轴"
               type="range"
               min={0}
               max={overlay.positions ? Math.max(0, overlay.positions.length - 1) : 0}
@@ -378,14 +374,10 @@ export function ReplayDrawer({
             />
 
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 12, opacity: 0.9 }}>
+              <span className={styles.mono}>{currentPosition ? dayjs(currentPosition.tsMs).format('HH:mm:ss') : '--:--:--'}</span>
+              <span className={styles.mono}>{currentPosition ? `${currentPosition.lng.toFixed(5)}, ${currentPosition.lat.toFixed(5)}` : ''}</span>
               <span className={styles.mono}>
-                {currentPosition ? dayjs(currentPosition.tsMs).format('HH:mm:ss') : '--:--:--'}
-              </span>
-              <span className={styles.mono}>
-                {currentPosition ? `${currentPosition.lng.toFixed(5)}, ${currentPosition.lat.toFixed(5)}` : ''}
-              </span>
-              <span className={styles.mono}>
-                {selectedVehicle ? `${selectedVehicle.name} · ${currentPosition?.status ?? ''}` : ''}
+                {selectedVehicle ? `${selectedVehicle.name} · ${currentPosition ? vehicleStatusLabel(currentPosition.status) : ''}` : ''}
               </span>
             </div>
           </Card.Content>
@@ -393,4 +385,7 @@ export function ReplayDrawer({
       </div>
     </div>
   )
+
+  return body ? createPortal(content, body) : content
 }
+

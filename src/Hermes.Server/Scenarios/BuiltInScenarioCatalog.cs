@@ -46,16 +46,16 @@ public sealed class BuiltInScenarioCatalog : IScenarioCatalog
 
         var vehicles = new List<VehicleSeed>
         {
-            new(101, "Van-01", "van", "idle", nodes[0].Lng, nodes[0].Lat, 38, 80, null, true),
-            new(102, "Van-02", "van", "idle", nodes[0].Lng, nodes[0].Lat, 36, 80, null, true),
-            new(103, "Van-03", "van", "idle", nodes[1].Lng, nodes[1].Lat, 40, 80, null, true),
-            new(104, "Van-04", "van", "idle", nodes[1].Lng, nodes[1].Lat, 35, 80, null, true),
-            new(201, "Truck-01", "truck", "idle", nodes[10 - 1].Lng, nodes[10 - 1].Lat, 32, 500, null, true),
-            new(202, "Truck-02", "truck", "idle", nodes[10 - 1].Lng, nodes[10 - 1].Lat, 30, 500, null, true),
-            new(301, "Bike-01", "bike", "idle", nodes[3].Lng, nodes[3].Lat, 18, 15, null, true),
-            new(302, "Bike-02", "bike", "idle", nodes[3].Lng, nodes[3].Lat, 16, 15, null, true),
-            new(401, "Drone-01", "drone", "idle", nodes[7].Lng, nodes[7].Lat, 55, 5, null, true),
-            new(402, "Drone-02", "drone", "idle", nodes[8].Lng, nodes[8].Lat, 55, 5, null, true),
+            new(101, "面包车-01", "van", "idle", nodes[0].Lng, nodes[0].Lat, 38, 80, null, true),
+            new(102, "面包车-02", "van", "idle", nodes[0].Lng, nodes[0].Lat, 36, 80, null, true),
+            new(103, "面包车-03", "van", "idle", nodes[1].Lng, nodes[1].Lat, 40, 80, null, true),
+            new(104, "面包车-04", "van", "idle", nodes[1].Lng, nodes[1].Lat, 35, 80, null, true),
+            new(201, "卡车-01", "truck", "idle", nodes[10 - 1].Lng, nodes[10 - 1].Lat, 32, 500, null, true),
+            new(202, "卡车-02", "truck", "idle", nodes[10 - 1].Lng, nodes[10 - 1].Lat, 30, 500, null, true),
+            new(301, "骑手-01", "bike", "idle", nodes[3].Lng, nodes[3].Lat, 18, 15, null, true),
+            new(302, "骑手-02", "bike", "idle", nodes[3].Lng, nodes[3].Lat, 16, 15, null, true),
+            new(401, "无人机-01", "drone", "idle", nodes[7].Lng, nodes[7].Lat, 55, 5, null, true),
+            new(402, "无人机-02", "drone", "idle", nodes[8].Lng, nodes[8].Lat, 55, 5, null, true),
         };
 
         // 生成一些初始订单（固定随机种子，保证可复现）。
