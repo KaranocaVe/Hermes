@@ -16,3 +16,26 @@ body {
 * {
   box-sizing: border-box;
 }
+
+.maplibregl-ctrl-group {
+  background: rgba(11, 16, 32, 0.68);
+  border: 1px solid rgba(231, 236, 255, 0.12);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(12px) saturate(160%);
+}
+
+.maplibregl-ctrl-group button.maplibregl-ctrl-icon {
+  filter: invert(1);
+}
+
+.maplibregl-ctrl.maplibregl-ctrl-attrib {
+  background: rgba(11, 16, 32, 0.68);
+  border: 1px solid rgba(231, 236, 255, 0.12);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(12px) saturate(160%);
+  color: rgba(231, 236, 255, 0.85);
+}
+
+.maplibregl-ctrl-attrib a {
+  color: rgba(231, 236, 255, 0.9);
+}

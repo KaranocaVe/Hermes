@@ -3,6 +3,7 @@
   inset: 0;
   z-index: 60;
   background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(6px);
   display: flex;
   justify-content: flex-end;
 }
@@ -10,10 +11,10 @@
 .drawer {
   height: 100%;
   width: min(560px, 92vw);
-  background: var(--overlay);
-  color: var(--overlay-foreground);
+  background: rgba(11, 16, 32, 0.92);
+  color: rgba(231, 236, 255, 0.92);
   overflow: auto;
   padding: 12px;
+  border-left: 1px solid rgba(231, 236, 255, 0.12);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 }
-
