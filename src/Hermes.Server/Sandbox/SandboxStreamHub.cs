@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Threading.Channels;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 
 namespace Hermes.Server.Sandbox;
 
@@ -8,6 +10,17 @@ namespace Hermes.Server.Sandbox;
 public sealed class SandboxStreamHub
 {
     private readonly ConcurrentDictionary<Guid, Channel<string>> _subs = new();
+    private readonly JsonSerializerOptions _jsonOptions;
+
+    public SandboxStreamHub(IOptions<JsonOptions> jsonOptions)
+    {
+        if (jsonOptions is null)
+        {
+            throw new ArgumentNullException(nameof(jsonOptions));
+        }
+
+        _jsonOptions = jsonOptions.Value.JsonSerializerOptions;
+    }
 
     public SandboxSubscription Subscribe(CancellationToken cancellationToken)
     {
@@ -31,18 +44,26 @@ public sealed class SandboxStreamHub
         return new SandboxSubscription(id, channel.Reader);
     }
 
+    public string FormatSnapshotEvent(SandboxSnapshotDto snapshot)
+    {
+        var json = JsonSerializer.Serialize(snapshot, _jsonOptions);
+        return $"event: snapshot\ndata: {json}\n\n";
+    }
+
+    public string FormatPingEvent(long tsMs)
+    {
+        var json = JsonSerializer.Serialize(new { tsMs }, _jsonOptions);
+        return $"event: ping\ndata: {json}\n\n";
+    }
+
     public void PublishSnapshot(SandboxSnapshotDto snapshot)
     {
-        var json = JsonSerializer.Serialize(snapshot);
-        var payload = $"event: snapshot\ndata: {json}\n\n";
-        PublishRaw(payload);
+        PublishRaw(FormatSnapshotEvent(snapshot));
     }
 
     public void PublishPing(long tsMs)
     {
-        var json = JsonSerializer.Serialize(new { tsMs });
-        var payload = $"event: ping\ndata: {json}\n\n";
-        PublishRaw(payload);
+        PublishRaw(FormatPingEvent(tsMs));
     }
 
     private void PublishRaw(string ssePayload)

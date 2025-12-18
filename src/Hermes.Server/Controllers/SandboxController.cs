@@ -70,8 +70,7 @@ public sealed class SandboxController : ControllerBase
         var sub = _stream.Subscribe(token);
 
         // initial snapshot
-        var snapJson = JsonSerializer.Serialize(_sandbox.GetSnapshot());
-        await Response.WriteAsync($"event: snapshot\ndata: {snapJson}\n\n", token).ConfigureAwait(false);
+        await Response.WriteAsync(_stream.FormatSnapshotEvent(_sandbox.GetSnapshot()), token).ConfigureAwait(false);
         await Response.Body.FlushAsync(token).ConfigureAwait(false);
 
         try
@@ -91,4 +90,3 @@ public sealed class SandboxController : ControllerBase
         }
     }
 }
-
