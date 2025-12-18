@@ -68,6 +68,22 @@ export function EntitiesPanel({ enabled }: { enabled: boolean }) {
 
         <section>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
+            <h3 style={{ margin: 0, fontSize: 14 }}>Nodes</h3>
+            <span style={{ opacity: 0.7, fontSize: 12 }}>{nodesQuery.isFetching ? 'loading…' : ''}</span>
+          </div>
+          {nodesError ? <div style={{ color: 'var(--danger)', fontSize: 12 }}>{nodesError}</div> : null}
+          <div style={{ display: 'grid', gap: 6, marginTop: 6 }}>
+            {(nodesQuery.data ?? []).slice(0, 14).map((n) => (
+              <Button key={n.id} size="sm" variant={selectedNodeId === n.id ? 'primary' : 'secondary'} onPress={() => selectNode(n.id)}>
+                #{n.id} {n.name} ({n.kind})
+              </Button>
+            ))}
+            {(nodesQuery.data ?? []).length > 14 ? <div style={{ opacity: 0.7, fontSize: 12 }}>…more in SQL</div> : null}
+          </div>
+        </section>
+
+        <section>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
             <h3 style={{ margin: 0, fontSize: 14 }}>Vehicles</h3>
             <span style={{ opacity: 0.7, fontSize: 12 }}>{vehiclesQuery.isFetching ? 'loading…' : ''}</span>
           </div>

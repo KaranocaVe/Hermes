@@ -1,6 +1,7 @@
 import { apiFetch } from '@/shared/api/http'
 import type {
   ItemDto,
+  ItemStatusEventDto,
   LoadScenarioResponse,
   NetworkEventDto,
   RestoreSnapshotRequest,
@@ -30,6 +31,7 @@ export const hermesApi = {
   getNodes: () => apiFetch<NodeDto[]>('/api/nodes'),
   getVehicles: () => apiFetch<VehicleDto[]>('/api/vehicles'),
   getItems: () => apiFetch<ItemDto[]>('/api/items'),
+  getItemStatus: (itemId: number) => apiFetch<ItemStatusEventDto[]>(`/api/items/${itemId}/status`),
 
   getNetworkEvents: () => apiFetch<NetworkEventDto[]>('/api/network-events'),
   triggerNetworkEvent: (id: number, durationMs?: number) =>
@@ -58,4 +60,3 @@ export const hermesApi = {
       body: JSON.stringify(request ?? {}),
     }),
 }
-
