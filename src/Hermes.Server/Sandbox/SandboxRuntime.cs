@@ -24,8 +24,6 @@ public sealed class SandboxRuntime
     private CancellationTokenSource? _loopCts;
     private Task? _loopTask;
 
-    private long _lastPublishRealMs;
-
     public SandboxRuntime(
         IHermesDbSession db,
         SandboxDbWriter writer,
@@ -343,7 +341,7 @@ public sealed class SandboxRuntime
         {
             ScenarioId = record.Meta.ScenarioId,
             SimTimeMs = record.Snapshot.SimTimeMs,
-            TimeScale = Math.Clamp(record.Snapshot.TimeScale, 0.25, 32.0),
+            TimeScale = Math.Clamp(record.Snapshot.TimeScale, 0.25, 64.0),
             Running = false,
             NodesById = nodes,
             VehiclesById = vehicles,
@@ -643,7 +641,7 @@ public sealed class SandboxRuntime
             {
                 ScenarioId = scenario.Id,
                 SimTimeMs = scenario.BaseTimeMs,
-                TimeScale = 1.0,
+                TimeScale = 32.0,
                 Running = false,
                 NodesById = scenario.Nodes.ToDictionary(n => n.Id, n =>
                     new NodeModel(n.Id, n.Name, n.Kind, new GeoPoint(n.Lng, n.Lat), n.Enabled, n.MetaJson)),
@@ -693,7 +691,7 @@ public sealed class SandboxRuntime
         {
             if (_state is null)
             {
-                throw new InvalidOperationException("Scenario not loaded.");
+                throw new InvalidOperationException("场景未加载。");
             }
 
             if (_state.Running)
@@ -703,6 +701,7 @@ public sealed class SandboxRuntime
 
             _state.Running = true;
             EnsureLoopStartedLocked();
+            PushUiLocked(_state, "event", $"沙盘开始运行（×{_state.TimeScale:0.##}）");
             snap = BuildSnapshotLocked(_state);
         }
 
@@ -721,6 +720,7 @@ public sealed class SandboxRuntime
             }
 
             _state.Running = false;
+            PushUiLocked(_state, "event", "沙盘已暂停");
             if (_loopCts is not null)
             {
                 _loopCts.Cancel();
@@ -764,6 +764,7 @@ public sealed class SandboxRuntime
             }
 
             TickLocked(_state, deltaSimMs: 1_000);
+            PushUiLocked(_state, "event", "已单步推进 1 秒");
             return Task.FromResult(BuildSnapshotLocked(_state));
         }
     }
@@ -782,7 +783,8 @@ public sealed class SandboxRuntime
                 return Task.FromResult(EmptySnapshot());
             }
 
-            _state.TimeScale = Math.Clamp(timeScale, 0.25, 32.0);
+            _state.TimeScale = Math.Clamp(timeScale, 0.25, 64.0);
+            PushUiLocked(_state, "event", $"已设置倍速（×{_state.TimeScale:0.##}）");
             return Task.FromResult(BuildSnapshotLocked(_state));
         }
     }
@@ -854,7 +856,7 @@ public sealed class SandboxRuntime
                 rerouted = RerouteAffectedLocked(_state, affected, reason: $"{ev.EventType}#{ev.Id}");
             }
 
-            PushUiLocked(_state, "event", $"{ev.Name} triggered", itemId: null, vehicleId: null);
+            PushUiLocked(_state, "event", $"已触发：{ev.Name}", itemId: null, vehicleId: null);
             snap = BuildSnapshotLocked(_state);
         }
 
@@ -1010,6 +1012,7 @@ public sealed class SandboxRuntime
     {
         var sw = Stopwatch.StartNew();
         var lastReal = sw.ElapsedMilliseconds;
+        var lastPublishRealMs = 0L;
         var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(100));
 
         try
@@ -1033,9 +1036,9 @@ public sealed class SandboxRuntime
                     var deltaSim = (long)Math.Round(deltaReal * _state.TimeScale);
                     TickLocked(_state, deltaSim);
 
-                    if (nowReal - _lastPublishRealMs >= 250)
+                    if (nowReal - lastPublishRealMs >= 250)
                     {
-                        _lastPublishRealMs = nowReal;
+                        lastPublishRealMs = nowReal;
                         snap = BuildSnapshotLocked(_state);
                     }
 
@@ -1087,7 +1090,7 @@ public sealed class SandboxRuntime
 
             ev.Active = false;
             _writer.TryEnqueue($"""UPDATE network_events SET active=FALSE, end_ts_ms={ev.EndTsMs.Value} WHERE id={ev.Id};""");
-            PushUiLocked(state, "event", $"{ev.Name} ended");
+            PushUiLocked(state, "event", $"{ev.Name} 已结束");
         }
     }
 
@@ -1147,8 +1150,8 @@ public sealed class SandboxRuntime
                 """);
             EnqueueVehiclePositionEventLocked(state, vehicle);
 
-            AppendItemStatusLocked(state, item.Id, "Assigned", vehicle.Position, detailJson: null);
-            PushUiLocked(state, "item", $"{item.Id} assigned → {vehicle.Name}", item.Id, vehicle.Id);
+            AppendItemStatusLocked(state, item.Id, "已分配", vehicle.Position, detailJson: null);
+            PushUiLocked(state, "item", $"物品 {item.Id} 已分配 → {vehicle.Name}", item.Id, vehicle.Id);
 
             idleVehicles = idleVehicles.Where(v => v.Id != vehicle.Id).ToArray();
             if (idleVehicles.Length == 0)
@@ -1365,7 +1368,7 @@ public sealed class SandboxRuntime
             // 无法继续算路：保留任务与车辆占用，等待人工处理（前端可做“手动重算/取消”）。
             v.Status = "stuck";
             v.RouteProgress = null;
-            PushUiLocked(state, "item", $"{item.Id} cannot route to dropoff", item.Id, v.Id);
+            PushUiLocked(state, "item", $"物品 {item.Id} 无法规划到目的地", item.Id, v.Id);
             return;
         }
 
@@ -1388,8 +1391,8 @@ public sealed class SandboxRuntime
             """);
         EnqueueVehiclePositionEventLocked(state, v);
 
-        AppendItemStatusLocked(state, item.Id, "PickedUp", v.Position, detailJson: null);
-        PushUiLocked(state, "item", $"{item.Id} picked up", item.Id, v.Id);
+        AppendItemStatusLocked(state, item.Id, "已取货", v.Position, detailJson: null);
+        PushUiLocked(state, "item", $"物品 {item.Id} 已取货", item.Id, v.Id);
     }
 
     private void CompleteDeliveryLocked(SandboxState state, VehicleModel v, ItemModel item)
@@ -1412,8 +1415,8 @@ public sealed class SandboxRuntime
             """);
         EnqueueVehiclePositionEventLocked(state, v);
 
-        AppendItemStatusLocked(state, item.Id, "Delivered", v.Position, detailJson: null);
-        PushUiLocked(state, "item", $"{item.Id} delivered", item.Id, v.Id);
+        AppendItemStatusLocked(state, item.Id, "已送达", v.Position, detailJson: null);
+        PushUiLocked(state, "item", $"物品 {item.Id} 已送达", item.Id, v.Id);
     }
 
     private static void AdvanceAlongRoute(VehicleModel v, double metersToMove)
@@ -1547,8 +1550,8 @@ public sealed class SandboxRuntime
                 """);
             EnqueueVehiclePositionEventLocked(state, v);
 
-            AppendItemStatusLocked(state, item.Id, "Rerouted", v.Position, detailJson: LitJson(new { reason }));
-            PushUiLocked(state, "item", $"{item.Id} rerouted", item.Id, v.Id);
+            AppendItemStatusLocked(state, item.Id, "已重算路线", v.Position, detailJson: LitJson(new { reason }));
+            PushUiLocked(state, "item", $"物品 {item.Id} 已重算路线", item.Id, v.Id);
         }
 
         return rerouted.ToArray();
@@ -1601,7 +1604,7 @@ public sealed class SandboxRuntime
                 """);
         }
 
-        PushUiLocked(state, "event", $"NewOrders created: {created.Count}");
+        PushUiLocked(state, "event", $"已创建新订单：{created.Count}");
         return created.ToArray();
     }
 
