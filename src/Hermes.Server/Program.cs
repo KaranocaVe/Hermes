@@ -6,6 +6,7 @@ using Hermes.Server.Road;
 using Hermes.Server.Scenarios;
 using Hermes.Server.Sandbox;
 using Microsoft.OpenApi.Models;
+using Microsoft.AspNetCore.ResponseCompression;
 using Serilog;
 
 namespace Hermes.Server;
@@ -49,6 +50,11 @@ public class Program
             });
         });
         builder.Services.AddHealthChecks();
+        builder.Services.AddResponseCompression(options =>
+        {
+            options.EnableForHttps = true;
+            options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(new[] { "application/geo+json" });
+        });
         builder.Services.AddEndpointsApiExplorer();
         builder.Services.AddSwaggerGen(options =>
         {
@@ -86,6 +92,7 @@ public class Program
 
         // 统一异常输出为 RFC7807 Problem Details。
         app.UseExceptionHandler();
+        app.UseResponseCompression();
 
         if (app.Environment.IsDevelopment())
         {
@@ -93,7 +100,10 @@ public class Program
             app.UseSwaggerUI();
         }
 
-        app.UseHttpsRedirection();
+        if (!app.Environment.IsDevelopment())
+        {
+            app.UseHttpsRedirection();
+        }
         app.UseCors();
         app.UseAuthorization();
 

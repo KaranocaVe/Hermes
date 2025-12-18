@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Hermes.Server.Sandbox;
 using Microsoft.AspNetCore.Mvc;
 
