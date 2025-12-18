@@ -27,9 +27,13 @@
 
 - 项目总体方案：`项目计划.md`
 - 数据库详细方案：`数据库实现方案.md`
+- 业务与沙盘设计：`业务计划.md`
+- 后端开工顺序：`docs/后端开工清单.md`
+- 接口契约（前后端对齐）：`docs/接口契约.md`
+- 测试与演示：`docs/测试与演示.md`
 - 代码导读（HermesDB）：`docs/代码导读.md`
 
 ## 前后端（脚手架/预留）
 
 - 后端：`src/Hermes.Server/README.md`
-- 前端：`web/README.md`
+- 前端：`web/README.md`、`web/前端设计.md`
