@@ -11,12 +11,12 @@ public sealed class RoadGraphBuilder
     {
         if (string.IsNullOrWhiteSpace(geoJsonPath))
         {
-            throw new ArgumentException("GeoJSON path is required.", nameof(geoJsonPath));
+            throw new ArgumentException("必须提供 GeoJSON 路网文件路径。", nameof(geoJsonPath));
         }
 
         if (!File.Exists(geoJsonPath))
         {
-            throw new FileNotFoundException($"GeoJSON not found: {geoJsonPath}", geoJsonPath);
+            throw new FileNotFoundException($"GeoJSON 文件不存在：{geoJsonPath}", geoJsonPath);
         }
 
         var nodeByKey = new Dictionary<long, int>();
@@ -31,7 +31,7 @@ public sealed class RoadGraphBuilder
         using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
         if (!doc.RootElement.TryGetProperty("features", out var features) || features.ValueKind != JsonValueKind.Array)
         {
-            throw new InvalidDataException("Invalid GeoJSON: missing features array.");
+            throw new InvalidDataException("GeoJSON 非法：缺少 features 数组。");
         }
 
         foreach (var feature in features.EnumerateArray())
@@ -298,4 +298,3 @@ public sealed class RoadGraphBuilder
         };
     }
 }
-

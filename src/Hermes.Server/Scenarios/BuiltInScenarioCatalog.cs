@@ -25,8 +25,8 @@ public sealed class BuiltInScenarioCatalog : IScenarioCatalog
         // BBox: [south, west, north, east]（WGS84）
         var bbox = new[] { 30.62, 104.01, 30.71, 104.11 };
 
-        // 复用 RoadNet 导出的 GeoJSON（参考实现；后续可迁移到独立 data 目录）。
-        var roadGeoJsonPath = "RoadNet/public/data/chengdu_roads_wgs84.geojson";
+        // 说明：RoadNet 仅作为参考目录，最终交付不依赖它；因此这里读取仓库内的 data 文件。
+        var roadGeoJsonPath = "data/roads/chengdu_roads_wgs84.geojson";
 
         var nodes = new List<NodeSeed>
         {

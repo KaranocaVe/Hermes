@@ -85,7 +85,6 @@ public sealed class RoadGraphStore
             dir = dir.Parent;
         }
 
-        throw new FileNotFoundException($"Cannot resolve path: {path} (cwd={cwd})");
+        throw new FileNotFoundException($"无法解析路网文件路径：{path}（当前工作目录={cwd}）");
     }
 }
-
