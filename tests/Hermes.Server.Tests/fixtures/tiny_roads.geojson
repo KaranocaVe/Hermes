@@ -1,0 +1,31 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [104.0000, 30.0000],
+          [104.0010, 30.0000],
+          [104.0020, 30.0000]
+        ]
+      },
+      "properties": { "osm_id": 1, "highway": "primary", "oneway": "no" }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [104.0000, 30.0000],
+          [104.0000, 30.0010],
+          [104.0020, 30.0010],
+          [104.0020, 30.0000]
+        ]
+      },
+      "properties": { "osm_id": 2, "highway": "residential", "oneway": "no" }
+    }
+  ]
+}
+
