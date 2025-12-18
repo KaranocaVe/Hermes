@@ -1,0 +1,302 @@
+using System.Text.Json;
+
+namespace Hermes.Server.Road;
+
+public sealed class RoadRouter
+{
+    private readonly RoadGraph _graph;
+
+    public RoadRouter(RoadGraph graph)
+    {
+        _graph = graph ?? throw new ArgumentNullException(nameof(graph));
+    }
+
+    public RouteResult? TryRoute(in GeoPoint start, in GeoPoint end, RoutePlanType planType, IReadOnlyList<RoadAreaEffect>? effects = null, string? itemCategory = null)
+    {
+        var startNode = _graph.FindNearestNode(start);
+        var endNode = _graph.FindNearestNode(end);
+        if (startNode < 0 || endNode < 0)
+        {
+            return null;
+        }
+
+        var dist = new double[_graph.NodeCount];
+        var prev = new int[_graph.NodeCount];
+        Array.Fill(dist, double.PositiveInfinity);
+        Array.Fill(prev, -1);
+        dist[startNode] = 0;
+
+        var pq = new PriorityQueue<int, double>();
+        pq.Enqueue(startNode, 0);
+
+        while (pq.TryDequeue(out var node, out var d))
+        {
+            if (d > dist[node])
+            {
+                continue;
+            }
+
+            if (node == endNode)
+            {
+                break;
+            }
+
+            foreach (var edge in _graph.GetOutgoingEdges(node))
+            {
+                if (!IsEdgeAllowed(edge, effects, itemCategory))
+                {
+                    continue;
+                }
+
+                var w = GetEdgeWeight(edge, planType, effects, itemCategory);
+                if (!double.IsFinite(w))
+                {
+                    continue;
+                }
+
+                var alt = d + w;
+                if (alt < dist[edge.To])
+                {
+                    dist[edge.To] = alt;
+                    prev[edge.To] = node;
+                    pq.Enqueue(edge.To, alt);
+                }
+            }
+        }
+
+        if (startNode != endNode && prev[endNode] == -1)
+        {
+            return null;
+        }
+
+        var path = new List<int>();
+        var cur = endNode;
+        path.Add(cur);
+        while (cur != startNode && cur >= 0)
+        {
+            cur = prev[cur];
+            if (cur < 0)
+            {
+                break;
+            }
+            path.Add(cur);
+        }
+        path.Reverse();
+
+        var points = new List<GeoPoint>(path.Count + 2);
+        points.Add(start);
+        foreach (var id in path)
+        {
+            points.Add(_graph.GetNode(id));
+        }
+        points.Add(end);
+
+        // 统计距离/时间：优先用 edge 的统计（更稳定），首尾吸附段用测地距离估算。
+        var totalMeters = 0.0;
+        var totalSeconds = 0.0;
+
+        if (path.Count >= 2)
+        {
+            // start -> first snapped node
+            var headMeters = GeoUtils.HaversineDistanceMeters(start, _graph.GetNode(path[0]));
+            totalMeters += headMeters;
+            totalSeconds += headMeters / 10.0;
+
+            for (var i = 0; i < path.Count - 1; i++)
+            {
+                var u = path[i];
+                var v = path[i + 1];
+                if (TryGetEdge(u, v, out var edge))
+                {
+                    totalMeters += edge.LengthMeters;
+                    totalSeconds += edge.BaseTravelTimeSeconds * GetTimeFactor(edge, effects, itemCategory);
+                }
+                else
+                {
+                    var a = _graph.GetNode(u);
+                    var b = _graph.GetNode(v);
+                    var dMeters = GeoUtils.HaversineDistanceMeters(a, b);
+                    totalMeters += dMeters;
+                    totalSeconds += dMeters / Math.Max(0.1, 30 * (1000.0 / 3600.0));
+                }
+            }
+
+            // last snapped node -> end
+            var lastSnapped = _graph.GetNode(path[^1]);
+            var tailMeters = GeoUtils.HaversineDistanceMeters(lastSnapped, end);
+            totalMeters += tailMeters;
+            totalSeconds += tailMeters / 10.0;
+        }
+        else
+        {
+            var d = GeoUtils.HaversineDistanceMeters(start, end);
+            totalMeters = d;
+            totalSeconds = d / Math.Max(0.1, 30 * (1000.0 / 3600.0));
+        }
+
+        return new RouteResult(points, totalMeters, totalSeconds);
+    }
+
+    public static string ToRouteJson(RouteResult route)
+    {
+        var polyline = route.Points.Select(p => new[] { p.Lng, p.Lat }).ToArray();
+        return JsonSerializer.Serialize(new { polyline });
+    }
+
+    private static bool IsEdgeAllowed(in RoadEdge edge, IReadOnlyList<RoadAreaEffect>? effects, string? itemCategory)
+    {
+        if (effects is null)
+        {
+            return true;
+        }
+
+        foreach (var e in effects)
+        {
+            if (!e.Active)
+            {
+                continue;
+            }
+
+            if (!GeoUtils.BboxContains(e.Bbox, edge.MidLng, edge.MidLat))
+            {
+                continue;
+            }
+
+            if (string.Equals(e.EventType, "RoadClosure", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            if (string.Equals(e.EventType, "NoFlyZone", StringComparison.OrdinalIgnoreCase))
+            {
+                // NoFlyZone 对路网不生效（给无人机用）。
+                continue;
+            }
+
+            if (string.Equals(e.EventType, "PriorityLane", StringComparison.OrdinalIgnoreCase) && e.ForCategory is not null)
+            {
+                // PriorityLane 只对特定类别生效（例如 medical）。
+                if (!string.Equals(itemCategory, e.ForCategory, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private static double GetEdgeWeight(in RoadEdge edge, RoutePlanType planType, IReadOnlyList<RoadAreaEffect>? effects, string? itemCategory)
+    {
+        var baseWeight = planType switch
+        {
+            RoutePlanType.Fastest => edge.BaseTravelTimeSeconds,
+            RoutePlanType.Cheapest => edge.LengthMeters,
+            _ => edge.BaseTravelTimeSeconds,
+        };
+
+        if (effects is null)
+        {
+            return baseWeight;
+        }
+
+        var timeFactor = 1.0;
+        var costFactor = 1.0;
+
+        foreach (var e in effects)
+        {
+            if (!e.Active)
+            {
+                continue;
+            }
+
+            if (!GeoUtils.BboxContains(e.Bbox, edge.MidLng, edge.MidLat))
+            {
+                continue;
+            }
+
+            if (string.Equals(e.EventType, "RoadClosure", StringComparison.OrdinalIgnoreCase))
+            {
+                return double.PositiveInfinity;
+            }
+
+            if (string.Equals(e.EventType, "SpeedLimit", StringComparison.OrdinalIgnoreCase))
+            {
+                timeFactor *= Math.Max(0.1, e.TimeFactor);
+                continue;
+            }
+
+            if (string.Equals(e.EventType, "PriorityLane", StringComparison.OrdinalIgnoreCase))
+            {
+                if (e.ForCategory is null || string.Equals(itemCategory, e.ForCategory, StringComparison.OrdinalIgnoreCase))
+                {
+                    timeFactor *= Math.Max(0.1, e.TimeFactor);
+                }
+                continue;
+            }
+
+            // 其他事件：先不影响路网权重。
+            costFactor *= Math.Max(0.1, e.CostFactor);
+        }
+
+        return planType switch
+        {
+            RoutePlanType.Fastest => baseWeight * timeFactor,
+            RoutePlanType.Cheapest => baseWeight * costFactor,
+            _ => baseWeight,
+        };
+    }
+
+    private bool TryGetEdge(int from, int to, out RoadEdge edge)
+    {
+        foreach (var e in _graph.GetOutgoingEdges(from))
+        {
+            if (e.To == to)
+            {
+                edge = e;
+                return true;
+            }
+        }
+
+        edge = default;
+        return false;
+    }
+
+    private static double GetTimeFactor(in RoadEdge edge, IReadOnlyList<RoadAreaEffect>? effects, string? itemCategory)
+    {
+        if (effects is null)
+        {
+            return 1.0;
+        }
+
+        var timeFactor = 1.0;
+        foreach (var e in effects)
+        {
+            if (!e.Active)
+            {
+                continue;
+            }
+
+            if (!GeoUtils.BboxContains(e.Bbox, edge.MidLng, edge.MidLat))
+            {
+                continue;
+            }
+
+            if (string.Equals(e.EventType, "SpeedLimit", StringComparison.OrdinalIgnoreCase))
+            {
+                timeFactor *= Math.Max(0.1, e.TimeFactor);
+                continue;
+            }
+
+            if (string.Equals(e.EventType, "PriorityLane", StringComparison.OrdinalIgnoreCase))
+            {
+                if (e.ForCategory is null || string.Equals(itemCategory, e.ForCategory, StringComparison.OrdinalIgnoreCase))
+                {
+                    timeFactor *= Math.Max(0.1, e.TimeFactor);
+                }
+            }
+        }
+
+        return timeFactor;
+    }
+}
