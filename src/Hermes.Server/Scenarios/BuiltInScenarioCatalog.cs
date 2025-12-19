@@ -25,7 +25,8 @@ public sealed class BuiltInScenarioCatalog : IScenarioCatalog
         // BBox: [south, west, north, east]（WGS84）
         var bbox = new[] { 30.62, 104.01, 30.71, 104.11 };
 
-        // 说明：RoadNet 仅作为参考目录，最终交付不依赖它；因此这里读取仓库内的 data 文件。
+        // 说明：RoadNet 仅作为参考目录，最终交付不依赖它；路网优先使用 data/roads（本机可替换为真实路网），
+        // 若不存在则自动回退到 src/Hermes.Server/Assets/roads 下的同名小路网（保证开箱即用与测试稳定）。
         var roadGeoJsonPath = "data/roads/chengdu_roads_wgs84.geojson";
 
         var nodes = new List<NodeSeed>

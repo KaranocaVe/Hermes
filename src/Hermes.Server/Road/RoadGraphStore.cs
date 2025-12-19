@@ -35,7 +35,7 @@ public sealed class RoadGraphStore
                 return CurrentStats;
             }
 
-            var path = ResolvePath(scenario.RoadGeoJsonPath);
+            var path = ResolvePathWithFallback(scenario.RoadGeoJsonPath);
             _logger.LogInformation("Building road graph (scenario={ScenarioId}, path={Path})", scenario.Id, path);
 
             var result = await _builder.BuildFromGeoJsonAsync(path, scenario.Bbox, cancellationToken).ConfigureAwait(false);
@@ -49,6 +49,25 @@ public sealed class RoadGraphStore
         finally
         {
             _lock.Release();
+        }
+    }
+
+    private static string ResolvePathWithFallback(string path)
+    {
+        try
+        {
+            return ResolvePath(path);
+        }
+        catch (FileNotFoundException)
+        {
+            var fileName = Path.GetFileName(path);
+            if (string.IsNullOrWhiteSpace(fileName))
+            {
+                throw;
+            }
+
+            var fallback = Path.Combine("src", "Hermes.Server", "Assets", "roads", fileName);
+            return ResolvePath(fallback);
         }
     }
 
