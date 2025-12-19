@@ -245,10 +245,46 @@ test('time travel: snapshot → trigger event → restore', async ({ page }) => 
   await triggerEvent.click()
   await expect(page.getByTestId('event-card-2001')).toHaveAttribute('data-active', 'true', { timeout: 10_000 })
 
+  await expect
+    .poll(
+      async () =>
+        await page.evaluate(() => {
+          const map = (window as any).__hermes_map as any
+          if (!map || typeof map.isStyleLoaded !== 'function') return false
+          if (!map.isStyleLoaded()) return false
+          try {
+            const areas = map.queryRenderedFeatures({ layers: ['eventAreas-fill'] }) as Array<{ properties?: Record<string, unknown> }>
+            return areas.some((f) => Number(f.properties?.id) === 2001 && !!f.properties?.active)
+          } catch {
+            return false
+          }
+        }),
+      { timeout: 15_000, intervals: [250, 500, 900] },
+    )
+    .toBe(true)
+
   await page.getByTestId('actions-tab-snapshots').click()
   await page.getByTestId(`snapshot-restore-${snapshotId}`).click()
   await page.getByTestId('actions-tab-events').click()
   await expect(page.getByTestId('event-card-2001')).toHaveAttribute('data-active', 'false', { timeout: 10_000 })
+
+  await expect
+    .poll(
+      async () =>
+        await page.evaluate(() => {
+          const map = (window as any).__hermes_map as any
+          if (!map || typeof map.isStyleLoaded !== 'function') return false
+          if (!map.isStyleLoaded()) return false
+          try {
+            const areas = map.queryRenderedFeatures({ layers: ['eventAreas-fill'] }) as Array<{ properties?: Record<string, unknown> }>
+            return areas.some((f) => Number(f.properties?.id) === 2001 && !f.properties?.active)
+          } catch {
+            return false
+          }
+        }),
+      { timeout: 15_000, intervals: [250, 500, 900] },
+    )
+    .toBe(true)
 
   expect(getProblems()).toEqual([])
 })
