@@ -1001,6 +1001,313 @@ public sealed class SandboxRuntime
         return new TriggerEventResult(affected, rerouted, created);
     }
 
+    public async Task<TriggerEventResult> DeactivateNetworkEventAsync(int eventId, CancellationToken cancellationToken = default)
+    {
+        NetworkEventModel? ev;
+        SandboxSnapshotDto? snap = null;
+        int[] affected;
+        int[] rerouted;
+
+        lock (_gate)
+        {
+            if (_state is null)
+            {
+                throw new InvalidOperationException("场景未加载。");
+            }
+
+            if (!_state.NetworkEventsById.TryGetValue(eventId, out ev))
+            {
+                throw new InvalidOperationException($"事件不存在：{eventId}");
+            }
+
+            if (!ev.Active)
+            {
+                return new TriggerEventResult(Array.Empty<int>(), Array.Empty<int>(), Array.Empty<int>());
+            }
+
+            affected = GetAffectedItemsLocked(_state, ev);
+            ev.Active = false;
+            ev.EndTsMs = _state.SimTimeMs;
+
+            _writer.TryEnqueue($"""
+                UPDATE network_events SET active=FALSE, end_ts_ms={_state.SimTimeMs} WHERE id={ev.Id};
+                """);
+
+            rerouted = ev.IsRoadEffect || ev.IsDroneEffect
+                ? RerouteAffectedLocked(_state, affected, reason: $"{ev.EventType}#{ev.Id}:deactivate")
+                : Array.Empty<int>();
+
+            PushUiLocked(_state, "event", $"{ev.Name} 已结束", itemId: null, vehicleId: null);
+            snap = BuildSnapshotLocked(_state);
+        }
+
+        if (snap is not null)
+        {
+            _stream.PublishSnapshot(snap);
+        }
+
+        await Task.CompletedTask.ConfigureAwait(false);
+        return new TriggerEventResult(affected, rerouted, Array.Empty<int>());
+    }
+
+    public Task<SandboxSnapshotDto> CancelItemAsync(int itemId, CancellationToken cancellationToken = default)
+    {
+        SandboxSnapshotDto? snap = null;
+
+        lock (_gate)
+        {
+            if (_state is null)
+            {
+                throw new InvalidOperationException("场景未加载。");
+            }
+
+            if (!_state.ItemsById.TryGetValue(itemId, out var item))
+            {
+                throw new InvalidOperationException($"物品不存在：{itemId}");
+            }
+
+            if (string.Equals(item.Status, "delivered", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException($"物品 {itemId} 已送达，无法取消。");
+            }
+
+            if (string.Equals(item.Status, "cancelled", StringComparison.OrdinalIgnoreCase))
+            {
+                return Task.FromResult(BuildSnapshotLocked(_state));
+            }
+
+            VehicleModel? vehicle = null;
+            if (item.AssignedVehicleId is not null && _state.VehiclesById.TryGetValue(item.AssignedVehicleId.Value, out var v))
+            {
+                vehicle = v;
+            }
+
+            var pos = vehicle?.Position ?? _state.NodesById[item.FromNodeId].Position;
+
+            item.Status = "cancelled";
+            item.AssignedVehicleId = null;
+            item.RoutePoints = null;
+
+            _writer.TryEnqueue($"""
+                UPDATE items SET status='cancelled', assigned_vehicle_id=NULL, route_json=NULL, updated_at_ms={_state.SimTimeMs} WHERE id={item.Id};
+                """);
+
+            if (vehicle is not null && vehicle.CurrentItemId == item.Id)
+            {
+                vehicle.Status = "idle";
+                vehicle.CurrentItemId = null;
+                vehicle.RouteProgress = null;
+                _writer.TryEnqueue($"""
+                    UPDATE vehicles SET status='idle', current_item_id=NULL, updated_at_ms={_state.SimTimeMs} WHERE id={vehicle.Id};
+                    """);
+                EnqueueVehiclePositionEventLocked(_state, vehicle);
+            }
+
+            AppendItemStatusLocked(_state, item.Id, "已取消", pos, detailJson: null);
+            PushUiLocked(_state, "item", $"物品 {item.Id} 已取消", item.Id, vehicle?.Id);
+            snap = BuildSnapshotLocked(_state);
+        }
+
+        if (snap is not null)
+        {
+            _stream.PublishSnapshot(snap);
+        }
+
+        return Task.FromResult(snap ?? EmptySnapshot());
+    }
+
+    public Task<SandboxSnapshotDto> RerouteItemAsync(int itemId, string? planType = null, CancellationToken cancellationToken = default)
+    {
+        SandboxSnapshotDto? snap = null;
+
+        lock (_gate)
+        {
+            if (_state is null)
+            {
+                throw new InvalidOperationException("场景未加载。");
+            }
+
+            if (!_state.ItemsById.TryGetValue(itemId, out var item))
+            {
+                throw new InvalidOperationException($"物品不存在：{itemId}");
+            }
+
+            if (string.Equals(item.Status, "delivered", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException($"物品 {itemId} 已送达，无需重算。");
+            }
+
+            if (item.AssignedVehicleId is null || !_state.VehiclesById.TryGetValue(item.AssignedVehicleId.Value, out var vehicle))
+            {
+                throw new InvalidOperationException($"物品 {itemId} 尚未分配车辆。");
+            }
+
+            var targetKind = string.Equals(item.Status, "assigned", StringComparison.OrdinalIgnoreCase) ? "pickup"
+                : string.Equals(item.Status, "in_transit", StringComparison.OrdinalIgnoreCase) ? "dropoff"
+                : string.Equals(vehicle.Status, "to_pickup", StringComparison.OrdinalIgnoreCase) ? "pickup"
+                : "dropoff";
+
+            var targetNodeId = string.Equals(targetKind, "pickup", StringComparison.OrdinalIgnoreCase) ? item.FromNodeId : item.ToNodeId;
+            var targetPos = _state.NodesById[targetNodeId].Position;
+            var isDrone = string.Equals(vehicle.VehicleType, "drone", StringComparison.OrdinalIgnoreCase);
+
+            var roadEffects = GetActiveRoadEffectsLocked(_state);
+            var noFlyBboxes = GetActiveNoFlyBboxesLocked(_state);
+
+            RouteResult? route;
+            if (isDrone)
+            {
+                route = _air.TryRoute(vehicle.Position, targetPos, noFlyBboxes, vehicle.SpeedKmph);
+            }
+            else
+            {
+                var plan = string.Equals(targetKind, "pickup", StringComparison.OrdinalIgnoreCase)
+                    ? RoutePlanType.Fastest
+                    : ParsePlanType(string.IsNullOrWhiteSpace(planType) ? item.PlanType : planType.Trim());
+                route = _routing.TryRoute(vehicle.Position, targetPos, plan, roadEffects, item.Category);
+            }
+
+            if (route is null)
+            {
+                vehicle.Status = "stuck";
+                vehicle.RouteProgress = null;
+                _writer.TryEnqueue($"""
+                    UPDATE vehicles SET status='stuck', updated_at_ms={_state.SimTimeMs} WHERE id={vehicle.Id};
+                    """);
+                EnqueueVehiclePositionEventLocked(_state, vehicle);
+                AppendItemStatusLocked(_state, item.Id, "规划失败", vehicle.Position, detailJson: LitJson(new { reason = "manual" }));
+                PushUiLocked(_state, "item", $"物品 {item.Id} 仍无法规划路线", item.Id, vehicle.Id);
+                snap = BuildSnapshotLocked(_state);
+            }
+            else
+            {
+                item.RoutePoints = route.Points.ToArray();
+                vehicle.RouteProgress = new VehicleRouteProgress
+                {
+                    ItemId = item.Id,
+                    Points = item.RoutePoints,
+                    TargetNodeId = targetNodeId,
+                    TargetKind = targetKind,
+                    SegmentIndex = 0,
+                    SegmentOffsetMeters = 0,
+                };
+
+                if (string.Equals(targetKind, "pickup", StringComparison.OrdinalIgnoreCase))
+                {
+                    item.Status = "assigned";
+                    vehicle.Status = "to_pickup";
+                }
+                else
+                {
+                    item.Status = "in_transit";
+                    vehicle.Status = "delivering";
+                }
+
+                _writer.TryEnqueue($"""
+                    UPDATE items SET status={Lit(item.Status)}, route_json={Lit(RoadRouter.ToRouteJson(route))}, updated_at_ms={_state.SimTimeMs} WHERE id={item.Id};
+                    """);
+                _writer.TryEnqueue($"""
+                    UPDATE vehicles SET status={Lit(vehicle.Status)}, updated_at_ms={_state.SimTimeMs} WHERE id={vehicle.Id};
+                    """);
+
+                EnqueueVehiclePositionEventLocked(_state, vehicle);
+                AppendItemStatusLocked(_state, item.Id, "已重算路线", vehicle.Position, detailJson: LitJson(new { reason = "manual" }));
+                PushUiLocked(_state, "item", $"物品 {item.Id} 已手动重算路线", item.Id, vehicle.Id);
+                snap = BuildSnapshotLocked(_state);
+            }
+        }
+
+        if (snap is not null)
+        {
+            _stream.PublishSnapshot(snap);
+        }
+
+        return Task.FromResult(snap ?? EmptySnapshot());
+    }
+
+    public Task<SandboxSnapshotDto> SetVehicleFaultAsync(int vehicleId, string? reason = null, CancellationToken cancellationToken = default)
+    {
+        SandboxSnapshotDto? snap = null;
+
+        lock (_gate)
+        {
+            if (_state is null)
+            {
+                throw new InvalidOperationException("场景未加载。");
+            }
+
+            if (!_state.VehiclesById.TryGetValue(vehicleId, out var v))
+            {
+                throw new InvalidOperationException($"车辆不存在：{vehicleId}");
+            }
+
+            v.Status = "faulted";
+            _writer.TryEnqueue($"""
+                UPDATE vehicles SET status='faulted', updated_at_ms={_state.SimTimeMs} WHERE id={v.Id};
+                """);
+            EnqueueVehiclePositionEventLocked(_state, v);
+            PushUiLocked(_state, "event", $"{v.Name} 故障{(string.IsNullOrWhiteSpace(reason) ? string.Empty : $"：{reason.Trim()}")}", itemId: v.CurrentItemId, vehicleId: v.Id);
+            snap = BuildSnapshotLocked(_state);
+        }
+
+        if (snap is not null)
+        {
+            _stream.PublishSnapshot(snap);
+        }
+
+        return Task.FromResult(snap ?? EmptySnapshot());
+    }
+
+    public Task<SandboxSnapshotDto> RecoverVehicleAsync(int vehicleId, CancellationToken cancellationToken = default)
+    {
+        SandboxSnapshotDto? snap = null;
+
+        lock (_gate)
+        {
+            if (_state is null)
+            {
+                throw new InvalidOperationException("场景未加载。");
+            }
+
+            if (!_state.VehiclesById.TryGetValue(vehicleId, out var v))
+            {
+                throw new InvalidOperationException($"车辆不存在：{vehicleId}");
+            }
+
+            if (!string.Equals(v.Status, "faulted", StringComparison.OrdinalIgnoreCase))
+            {
+                return Task.FromResult(BuildSnapshotLocked(_state));
+            }
+
+            if (v.CurrentItemId is null)
+            {
+                v.Status = "idle";
+            }
+            else if (v.RouteProgress is not null)
+            {
+                v.Status = string.Equals(v.RouteProgress.TargetKind, "pickup", StringComparison.OrdinalIgnoreCase) ? "to_pickup" : "delivering";
+            }
+            else
+            {
+                v.Status = "stuck";
+            }
+
+            _writer.TryEnqueue($"""
+                UPDATE vehicles SET status={Lit(v.Status)}, updated_at_ms={_state.SimTimeMs} WHERE id={v.Id};
+                """);
+            EnqueueVehiclePositionEventLocked(_state, v);
+            PushUiLocked(_state, "event", $"{v.Name} 已恢复", itemId: v.CurrentItemId, vehicleId: v.Id);
+            snap = BuildSnapshotLocked(_state);
+        }
+
+        if (snap is not null)
+        {
+            _stream.PublishSnapshot(snap);
+        }
+
+        return Task.FromResult(snap ?? EmptySnapshot());
+    }
+
     public Task<IReadOnlyList<ItemDto>> ListItemsAsync()
     {
         lock (_gate)
