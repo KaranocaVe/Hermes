@@ -1,7 +1,8 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Card, Button } from '@heroui/react'
 import dayjs from 'dayjs'
 import { useMemo } from 'react'
+import toast from 'react-hot-toast'
 
 import { hermesApi } from '@/shared/api/hermesApi'
 import { ApiError } from '@/shared/api/http'
@@ -19,7 +20,9 @@ import {
 } from '@/shared/i18n/labels'
 
 export function EntitiesPanel({ enabled }: { enabled: boolean }) {
+  const queryClient = useQueryClient()
   const scenarioId = useSandboxStore((s) => s.scenarioId)
+  const setSnapshot = useSandboxStore((s) => s.setSnapshot)
   const selectItem = useSandboxStore((s) => s.selectItem)
   const selectVehicle = useSandboxStore((s) => s.selectVehicle)
   const selectNode = useSandboxStore((s) => s.selectNode)
@@ -65,6 +68,48 @@ export function EntitiesPanel({ enabled }: { enabled: boolean }) {
     () => (nodesQuery.data ?? []).find((n) => n.id === selectedNodeId) ?? null,
     [nodesQuery.data, selectedNodeId],
   )
+
+  const cancelItemMutation = useMutation({
+    mutationFn: (itemId: number) => hermesApi.cancelItem(itemId),
+    onSuccess: (snapshot) => {
+      setSnapshot(snapshot)
+      toast.success('已取消运单')
+      queryClient.invalidateQueries({ queryKey: ['items', scenarioId] })
+      queryClient.invalidateQueries({ queryKey: ['vehicles', scenarioId] })
+    },
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : String(e)),
+  })
+
+  const rerouteItemMutation = useMutation({
+    mutationFn: (itemId: number) => hermesApi.rerouteItem(itemId),
+    onSuccess: (snapshot) => {
+      setSnapshot(snapshot)
+      toast.success('已手动重算路线')
+      queryClient.invalidateQueries({ queryKey: ['items', scenarioId] })
+      queryClient.invalidateQueries({ queryKey: ['vehicles', scenarioId] })
+    },
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : String(e)),
+  })
+
+  const faultVehicleMutation = useMutation({
+    mutationFn: (vehicleId: number) => hermesApi.faultVehicle(vehicleId),
+    onSuccess: (snapshot) => {
+      setSnapshot(snapshot)
+      toast.success('已标记车辆故障')
+      queryClient.invalidateQueries({ queryKey: ['vehicles', scenarioId] })
+    },
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : String(e)),
+  })
+
+  const recoverVehicleMutation = useMutation({
+    mutationFn: (vehicleId: number) => hermesApi.recoverVehicle(vehicleId),
+    onSuccess: (snapshot) => {
+      setSnapshot(snapshot)
+      toast.success('车辆已恢复')
+      queryClient.invalidateQueries({ queryKey: ['vehicles', scenarioId] })
+    },
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : String(e)),
+  })
 
   return (
     <HudCard>
@@ -169,18 +214,77 @@ export function EntitiesPanel({ enabled }: { enabled: boolean }) {
               ) : null}
             </div>
 
-            {selectedVehicle ? (
-              <div className={styles.inspectorActions}>
-                <Button
-                  size="sm"
-                  variant={followSelectedVehicle ? 'primary' : 'secondary'}
-                  onPress={() => setFollowSelectedVehicle(!followSelectedVehicle)}
-                  data-testid="entity-follow"
-                >
-                  {followSelectedVehicle ? '已跟随' : '跟随车辆'}
-                </Button>
-              </div>
-            ) : null}
+            <div className={styles.inspectorActions}>
+              {selectedItem ? (
+                <>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onPress={() => rerouteItemMutation.mutate(selectedItem.id)}
+                    isDisabled={
+                      !enabled ||
+                      rerouteItemMutation.isPending ||
+                      cancelItemMutation.isPending ||
+                      selectedItem.status === 'delivered' ||
+                      selectedItem.status === 'cancelled' ||
+                      !selectedItem.assignedVehicleId
+                    }
+                    data-testid="item-reroute"
+                  >
+                    手动重算
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="danger-soft"
+                    onPress={() => cancelItemMutation.mutate(selectedItem.id)}
+                    isDisabled={
+                      !enabled ||
+                      cancelItemMutation.isPending ||
+                      rerouteItemMutation.isPending ||
+                      selectedItem.status === 'delivered' ||
+                      selectedItem.status === 'cancelled'
+                    }
+                    data-testid="item-cancel"
+                  >
+                    取消运单
+                  </Button>
+                </>
+              ) : null}
+
+              {selectedVehicle ? (
+                <>
+                  <Button
+                    size="sm"
+                    variant={followSelectedVehicle ? 'primary' : 'secondary'}
+                    onPress={() => setFollowSelectedVehicle(!followSelectedVehicle)}
+                    data-testid="entity-follow"
+                  >
+                    {followSelectedVehicle ? '已跟随' : '跟随车辆'}
+                  </Button>
+                  {selectedVehicle.status === 'faulted' ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onPress={() => recoverVehicleMutation.mutate(selectedVehicle.id)}
+                      isDisabled={!enabled || recoverVehicleMutation.isPending || faultVehicleMutation.isPending}
+                      data-testid="vehicle-recover"
+                    >
+                      恢复
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="danger-soft"
+                      onPress={() => faultVehicleMutation.mutate(selectedVehicle.id)}
+                      isDisabled={!enabled || faultVehicleMutation.isPending || recoverVehicleMutation.isPending}
+                      data-testid="vehicle-fault"
+                    >
+                      设为故障
+                    </Button>
+                  )}
+                </>
+              ) : null}
+            </div>
           </div>
         ) : null}
 
