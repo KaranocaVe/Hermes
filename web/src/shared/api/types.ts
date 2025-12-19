@@ -19,6 +19,50 @@ export type LoadScenarioResponse = {
   message: string
 }
 
+export type DemoStatusDto = {
+  running: boolean
+  scenarioId: number
+  scriptName: string
+  stage: string
+  startedAtMs: number | null
+  lastActionAtMs: number | null
+  baselineSnapshotId: string | null
+  lastSnapshotId: string | null
+  lastError: string | null
+}
+
+export type DemoStartResult = {
+  scenarioId: number
+  bbox: Bbox
+  stats: LoadScenarioResponse['stats']
+  status: DemoStatusDto
+  message: string
+}
+
+export type SandboxKpiDto = {
+  scenarioId: number
+  running: boolean
+  simTimeMs: number
+  timeScale: number
+  itemsTotal: number
+  itemsCreated: number
+  itemsAssigned: number
+  itemsInTransit: number
+  itemsDelivered: number
+  itemsCancelled: number
+  itemsOverdue: number
+  itemsStuck: number
+  deliveredOnTime: number
+  deliveredLate: number
+  rerouteCount: number
+  activeEventCount: number
+  vehiclesTotal: number
+  vehiclesIdle: number
+  vehiclesBusy: number
+  vehiclesStuck: number
+  vehiclesFaulted: number
+}
+
 export type NodeKind = 'warehouse' | 'hospital' | 'venue' | 'relief' | 'drone_pad' | string
 
 export type NodeDto = {
@@ -33,7 +77,7 @@ export type NodeDto = {
   updatedAtMs: number
 }
 
-export type VehicleStatus = 'idle' | 'to_pickup' | 'delivering' | 'stuck'
+export type VehicleStatus = 'idle' | 'to_pickup' | 'delivering' | 'stuck' | 'faulted'
 
 export type VehicleDto = {
   id: number
@@ -49,7 +93,7 @@ export type VehicleDto = {
   updatedAtMs: number
 }
 
-export type ItemStatus = 'created' | 'assigned' | 'in_transit' | 'delivered'
+export type ItemStatus = 'created' | 'assigned' | 'in_transit' | 'delivered' | 'cancelled'
 export type PlanType = 'FASTEST' | 'CHEAPEST' | 'BEST' | 'AIR_ONLY' | string
 
 export type ItemRouteDto = {
@@ -137,6 +181,7 @@ export type SandboxLatestEventDto = {
 }
 
 export type SandboxSnapshotDto = {
+  seq: number
   running: boolean
   simTimeMs: number
   timeScale: number
