@@ -17,4 +17,3 @@ public sealed record SandboxRouteDto(int ItemId, string PlanType, double[][] Pol
 public sealed record SandboxEventAreaDto(int Id, string Name, bool Active, double[] Bbox);
 
 public sealed record SandboxUiEventDto(long TsMs, string Kind, string Message, int? ItemId = null, int? VehicleId = null);
-
