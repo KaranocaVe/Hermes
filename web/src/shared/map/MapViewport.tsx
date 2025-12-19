@@ -46,39 +46,26 @@ function getDefaultStyleUrl() {
   return 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json'
 }
 
-function tryAddSky(map: MapLibreMap) {
-  if (map.getLayer('hermes-sky')) return
-  try {
-    map.addLayer({
-      id: 'hermes-sky',
-      type: 'sky',
-      paint: {
-        'sky-type': 'atmosphere',
-        'sky-atmosphere-sun': [0.0, 0.0],
-        'sky-atmosphere-sun-intensity': 15,
-      },
-    } as never)
-  } catch {
-    // ignore - style may not support sky on some renderers
-  }
-}
-
 function ensureTerrain(map: MapLibreMap) {
   const terrainTileJsonUrl = (import.meta.env.VITE_TERRAIN_TILEJSON_URL as string | undefined) ?? undefined
   if (terrainTileJsonUrl === 'off') return
 
-  if (!map.getSource('hermes-dem')) {
-    map.addSource('hermes-dem', {
-      type: 'raster-dem',
-      url: terrainTileJsonUrl || 'https://demotiles.maplibre.org/terrain-tiles/tiles.json',
-      tileSize: 256,
-    })
-  }
-
   try {
-    map.setTerrain({ source: 'hermes-dem', exaggeration: 1.15 })
+    if (!map.getSource('hermes-dem')) {
+      map.addSource('hermes-dem', {
+        type: 'raster-dem',
+        url: terrainTileJsonUrl || 'https://demotiles.maplibre.org/terrain-tiles/tiles.json',
+        tileSize: 256,
+      })
+    }
+
+    try {
+      map.setTerrain({ source: 'hermes-dem', exaggeration: 1.15 })
+    } catch {
+      // ignore if terrain unsupported
+    }
   } catch {
-    // ignore if terrain unsupported
+    // ignore if raster-dem unsupported
   }
 }
 
@@ -135,7 +122,6 @@ function enable3d(map: MapLibreMap) {
   map.setMaxPitch(85)
   map.easeTo({ pitch: 60, bearing: -20, duration: 650 })
   ensureTerrain(map)
-  tryAddSky(map)
   tryAdd3dBuildings(map)
 }
 
@@ -148,13 +134,6 @@ function disable3d(map: MapLibreMap) {
   if (map.getLayer('hermes-3d-buildings')) {
     try {
       map.removeLayer('hermes-3d-buildings')
-    } catch {
-      // ignore
-    }
-  }
-  if (map.getLayer('hermes-sky')) {
-    try {
-      map.removeLayer('hermes-sky')
     } catch {
       // ignore
     }
@@ -269,11 +248,21 @@ export function MapViewport({
       attributionControl: false,
     })
 
+    if (typeof window !== 'undefined' && (import.meta.env.DEV || import.meta.env.MODE === 'test')) {
+      ;(window as any).__hermes_map = map
+    }
+
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right')
     map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right')
 
     map.on('load', () => {
-      if (mapModeRef.current === '3d') enable3d(map)
+      if (mapModeRef.current === '3d') {
+        try {
+          enable3d(map)
+        } catch {
+          // ignore 3D init failures (terrain/sky/buildings should not block core overlays)
+        }
+      }
 
       map.addSource('roads', { type: 'geojson', data: emptyFc() as never })
       map.addSource('replayPath', { type: 'geojson', data: emptyFc() as never })
