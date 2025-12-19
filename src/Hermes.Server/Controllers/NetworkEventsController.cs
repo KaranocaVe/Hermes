@@ -35,4 +35,18 @@ public sealed class NetworkEventsController : ControllerBase
             return Problem(title: "请求错误", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
         }
     }
+
+    [HttpPost("{id:int}/deactivate")]
+    public async Task<ActionResult<TriggerResponse>> Deactivate([FromRoute] int id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await _sandbox.DeactivateNetworkEventAsync(id, cancellationToken).ConfigureAwait(false);
+            return Ok(new TriggerResponse(result.AffectedItemIds, result.ReroutedItemIds, result.CreatedItemIds));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Problem(title: "请求错误", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
+        }
+    }
 }
