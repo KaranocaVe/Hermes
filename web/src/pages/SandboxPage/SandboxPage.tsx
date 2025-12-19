@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Button, Card, Chip, Dropdown, NumberField, Switch, Tooltip } from '@heroui/react'
+import { Button, Card, Chip, NumberField, Switch, Tooltip } from '@heroui/react'
 import {
   ChevronUp,
   Clapperboard,
@@ -24,6 +24,7 @@ import styles from '@/pages/SandboxPage/SandboxPage.module.css'
 import { EntitiesPanel } from '@/features/entities/EntitiesPanel'
 import { EventsPanel } from '@/features/events/EventsPanel'
 import { ReplayDrawer } from '@/features/replay/ReplayDrawer'
+import { ScenarioPicker } from '@/features/scenarios/ScenarioPicker'
 import { SnapshotsPanel } from '@/features/snapshots/SnapshotsPanel'
 import { useSandboxStore } from '@/features/sandbox/sandboxStore'
 import { useSandboxStream } from '@/features/sandbox/useSandboxStream'
@@ -68,6 +69,7 @@ export function SandboxPage() {
   const [actionsOpen, setActionsOpen] = useState(false)
   const [timelineOpen, setTimelineOpen] = useState(false)
   const [replayOpen, setReplayOpen] = useState(false)
+  const [scenarioPickerOpen, setScenarioPickerOpen] = useState(false)
   const [replayOverlay, setReplayOverlay] = useState({
     enabled: false,
     vehicleId: null as number | null,
@@ -114,11 +116,13 @@ export function SandboxPage() {
   const loadScenarioMutation = useMutation({
     mutationFn: (id: number) => hermesApi.loadScenario(id),
     onSuccess: (res) => {
+      setScenarioPickerOpen(false)
       setScenario(res.scenarioId, res.bbox, res.stats)
       setReplayOverlay({ enabled: false, vehicleId: null, positions: null, cursorMs: null, follow: true })
       toast.success(res.message)
     },
     onError: (e) => {
+      setScenarioPickerOpen(false)
       const message = e instanceof ApiError ? e.message : String(e)
       toast.error(message)
     },
@@ -164,6 +168,9 @@ export function SandboxPage() {
   const isRunning = snapshot?.running ?? false
   const simTimeMs = snapshot?.simTimeMs ?? null
   const apiConnection = scenariosQuery.isFetching ? 'connecting' : scenariosQuery.error ? 'error' : 'connected'
+  const scenarioPickerError = scenariosQuery.error
+    ? '后端不可用：请先启动 Hermes.Server（默认：http://localhost:5289），或设置 HERMES_BACKEND_URL。'
+    : null
   const lastEvent = useMemo(() => {
     if (latestEvents.length === 0) return null
     for (let i = latestEvents.length - 1; i >= 0; i--) {
@@ -280,13 +287,14 @@ export function SandboxPage() {
               </div>
 
               <div className={styles.scenarioRow}>
-                <Dropdown>
-                  <Dropdown.Trigger
-                    className={styles.dropdownTrigger}
-                    isDisabled={replayOverlay.enabled || scenariosQuery.isFetching || loadScenarioMutation.isPending}
-                    aria-label="选择场景"
-                    data-testid="scenario-trigger"
-                  >
+                <button
+                  type="button"
+                  className={styles.dropdownTrigger}
+                  disabled={replayOverlay.enabled || scenariosQuery.isFetching || loadScenarioMutation.isPending}
+                  aria-label="选择场景"
+                  data-testid="scenario-trigger"
+                  onClick={() => setScenarioPickerOpen(true)}
+                >
                     {scenarioId
                       ? `场景：${scenarioName}`
                       : scenariosQuery.isFetching
@@ -294,49 +302,7 @@ export function SandboxPage() {
                         : scenariosQuery.error
                           ? '后端未连接'
                           : '选择场景'}
-                  </Dropdown.Trigger>
-                  <Dropdown.Popover placement="bottom start">
-                    <Dropdown.Menu aria-label="选择场景"
-                      onAction={(key) => {
-                        if (key === 'retry') {
-                          void scenariosQuery.refetch()
-                          return
-                        }
-                        const id = Number(key)
-                        if (!Number.isFinite(id)) return
-                        loadScenarioMutation.mutate(id)
-                      }}
-                    >
-                      {scenariosQuery.isFetching ? (
-                        <Dropdown.Item key="loading" id="loading" textValue="加载中" isDisabled>
-                          加载中…
-                        </Dropdown.Item>
-                      ) : scenariosQuery.error ? (
-                        <>
-                          <Dropdown.Item key="error" id="error" textValue="后端不可用" isDisabled>
-                            后端不可用：请先启动 Hermes.Server（默认：http://localhost:5289），或设置 HERMES_BACKEND_URL。
-                          </Dropdown.Item>
-                          <Dropdown.Item key="retry" id="retry" textValue="重试">
-                            重试
-                          </Dropdown.Item>
-                        </>
-                      ) : (scenariosQuery.data ?? []).length === 0 ? (
-                        <Dropdown.Item key="empty" id="empty" textValue="暂无场景" isDisabled>
-                          暂无可用场景
-                        </Dropdown.Item>
-                      ) : (
-                        (scenariosQuery.data ?? []).map((s) => (
-                          <Dropdown.Item key={String(s.id)} id={String(s.id)} textValue={s.name}>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                              <strong style={{ fontSize: 13 }}>{s.name}</strong>
-                              <span style={{ opacity: 0.7, fontSize: 12 }}>{s.description}</span>
-                            </div>
-                          </Dropdown.Item>
-                        ))
-                      )}
-                    </Dropdown.Menu>
-                  </Dropdown.Popover>
-                </Dropdown>
+                </button>
 
                 <Switch isSelected={mapMode === '3d'} onChange={(v) => setMapMode(v ? '3d' : '2d')} aria-label="切换 3D 视角">
                   <span className={styles.switchLabel}>
@@ -597,6 +563,16 @@ export function SandboxPage() {
         />
 
         <SqlDrawer open={sqlOpen} onOpenChange={setSqlOpen} />
+
+        <ScenarioPicker
+          open={scenarioPickerOpen}
+          onOpenChange={setScenarioPickerOpen}
+          scenarios={scenariosQuery.data ?? []}
+          loading={scenariosQuery.isFetching || loadScenarioMutation.isPending}
+          error={scenarioPickerError}
+          onRetry={() => scenariosQuery.refetch()}
+          onSelect={(id) => loadScenarioMutation.mutate(id)}
+        />
       </div>
     </div>
   )

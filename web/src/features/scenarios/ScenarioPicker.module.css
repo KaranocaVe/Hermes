@@ -1,0 +1,55 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2100;
+  pointer-events: auto;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 72px 16px 16px;
+}
+
+.panel {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 96px);
+  overflow: auto;
+  pointer-events: auto;
+  background: rgba(11, 16, 32, 0.92);
+  color: rgba(231, 236, 255, 0.92);
+  border: 1px solid rgba(231, 236, 255, 0.12);
+  border-radius: 16px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  padding: 12px;
+}
+
+.headerRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.list {
+  display: grid;
+  gap: 8px;
+}
+
+.scenarioButton {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.scenarioMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.scenarioDesc {
+  opacity: 0.7;
+  font-size: 12px;
+}
+
