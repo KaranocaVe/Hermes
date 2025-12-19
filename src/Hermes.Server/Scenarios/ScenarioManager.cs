@@ -14,6 +14,7 @@ public sealed class ScenarioManager
     private readonly RoadGraphStore _roadGraph;
     private readonly ILogger<ScenarioManager> _logger;
     private readonly SemaphoreSlim _loadLock = new(1, 1);
+    private bool _schemaEnsured;
 
     public ScenarioManager(IHermesDbSession db, IScenarioCatalog catalog, RoadGraphStore roadGraph, ILogger<ScenarioManager> logger)
     {
@@ -60,6 +61,11 @@ public sealed class ScenarioManager
 
     private async Task EnsureSchemaAsync(CancellationToken cancellationToken)
     {
+        if (_schemaEnsured)
+        {
+            return;
+        }
+
         await CreateTableIfMissingAsync("""
             CREATE TABLE IF NOT EXISTS scenarios (
               id INT NOT NULL,
@@ -187,6 +193,8 @@ public sealed class ScenarioManager
         await CreateIndexIfMissingAsync("CREATE INDEX IF NOT EXISTS idx_vpos_vehicle ON vehicle_position_events(vehicle_id);", cancellationToken).ConfigureAwait(false);
         await CreateIndexIfMissingAsync("CREATE INDEX IF NOT EXISTS idx_vpos_ts ON vehicle_position_events(ts_ms);", cancellationToken).ConfigureAwait(false);
         await CreateIndexIfMissingAsync("CREATE INDEX IF NOT EXISTS idx_snapshot_scenario ON sandbox_snapshots(scenario_id);", cancellationToken).ConfigureAwait(false);
+
+        _schemaEnsured = true;
     }
 
     private async Task ClearTablesAsync(CancellationToken cancellationToken)
