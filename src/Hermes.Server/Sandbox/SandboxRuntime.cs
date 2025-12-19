@@ -1743,6 +1743,16 @@ public sealed class SandboxRuntime
 
         foreach (var v in state.VehiclesById.Values)
         {
+            if (!v.Enabled)
+            {
+                continue;
+            }
+
+            if (string.Equals(v.Status, "faulted", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             if (v.RouteProgress is null || v.CurrentItemId is null)
             {
                 continue;
