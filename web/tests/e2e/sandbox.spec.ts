@@ -146,7 +146,8 @@ test('happy path (requires backend running)', async ({ page }) => {
           try {
             const vehicles = map.queryRenderedFeatures({ layers: ['vehicles-circle'] }).length as number
             const routes = map.queryRenderedFeatures({ layers: ['routes-line'] }).length as number
-            return vehicles > 0 && routes > 0
+            const areas = map.queryRenderedFeatures({ layers: ['eventAreas-fill'] }).length as number
+            return vehicles > 0 && routes > 0 && areas > 0
           } catch {
             return false
           }
