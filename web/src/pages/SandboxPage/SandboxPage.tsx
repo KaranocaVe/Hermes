@@ -336,7 +336,11 @@ export function SandboxPage() {
                         size="sm"
                         variant={entitiesOpen ? 'primary' : 'secondary'}
                         isIconOnly
-                        onPress={() => setEntitiesOpen((v) => !v)}
+                        onPress={() => {
+                          const next = !entitiesOpen
+                          setEntitiesOpen(next)
+                          if (next) setActionsOpen(false)
+                        }}
                         aria-label="切换实体面板"
                         data-testid="toggle-entities"
                       >
@@ -351,7 +355,11 @@ export function SandboxPage() {
                         size="sm"
                         variant={actionsOpen ? 'primary' : 'secondary'}
                         isIconOnly
-                        onPress={() => setActionsOpen((v) => !v)}
+                        onPress={() => {
+                          const next = !actionsOpen
+                          setActionsOpen(next)
+                          if (next) setEntitiesOpen(false)
+                        }}
                         aria-label="切换事件/快照面板"
                         data-testid="toggle-actions"
                       >
