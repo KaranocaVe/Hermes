@@ -4,8 +4,12 @@ test.describe.configure({ mode: 'serial' })
 
 function installConsoleGuard(page: Page) {
   const problems: string[] = []
+  page.on('pageerror', (e) => {
+    problems.push(`pageerror: ${e.message}`)
+  })
   page.on('console', (m) => {
     const text = m.text()
+    if (m.type() === 'error') problems.push(`console.error: ${text}`)
     if (text.includes('If you do not provide a visible label')) problems.push(text)
     if (text.includes('cannot be a descendant')) problems.push(text)
     if (text.includes('hydration error')) problems.push(text)
@@ -60,6 +64,32 @@ test('happy path (requires backend running)', async ({ page }) => {
 
   await loadChengduScenarioOrSkip(page)
 
+  await expect
+    .poll(
+      async () =>
+        await page.evaluate(() => {
+          const map = (window as any).__hermes_map as any
+          if (!map || typeof map.isStyleLoaded !== 'function') return 0
+          if (!map.isStyleLoaded()) return 0
+          try {
+            return map.queryRenderedFeatures({ layers: ['nodes-circle'] }).length as number
+          } catch {
+            return 0
+          }
+        }),
+      { timeout: 15_000, intervals: [200, 400, 800] },
+    )
+    .toBeGreaterThan(0)
+
+  await expect(page.getByTestId('kpi-row')).toBeVisible({ timeout: 20_000 })
+
+  const beforePositions = await page.evaluate(async () => {
+    const res = await fetch('/api/vehicles')
+    if (!res.ok) return null
+    const list = (await res.json()) as Array<{ id: number; lng: number; lat: number }>
+    return list.map((v) => ({ id: v.id, lng: v.lng, lat: v.lat }))
+  })
+
   await page.getByTestId('btn-start-pause').click()
   await expect(page.getByTestId('sandbox-run-state')).toHaveAttribute('data-state', 'running', { timeout: 10_000 })
 
@@ -71,6 +101,50 @@ test('happy path (requires backend running)', async ({ page }) => {
     .not.toBe(before)
 
   await expect(page.getByTestId('last-event')).toContainText('沙盘开始运行')
+
+  if (beforePositions) {
+    await expect
+      .poll(
+        async () => {
+          const after = await page.evaluate(async () => {
+            const res = await fetch('/api/vehicles')
+            if (!res.ok) return null
+            const list = (await res.json()) as Array<{ id: number; lng: number; lat: number }>
+            return list.map((v) => ({ id: v.id, lng: v.lng, lat: v.lat }))
+          })
+          if (!after) return false
+
+          const map = new Map(beforePositions.map((v) => [v.id, v]))
+          return after.some((v) => {
+            const b = map.get(v.id)
+            if (!b) return false
+            const d = Math.abs(v.lng - b.lng) + Math.abs(v.lat - b.lat)
+            return d > 1e-5
+          })
+        },
+        { timeout: 15_000, intervals: [300, 600, 900] },
+      )
+      .toBe(true)
+  }
+
+  await expect
+    .poll(
+      async () =>
+        await page.evaluate(() => {
+          const map = (window as any).__hermes_map as any
+          if (!map || typeof map.isStyleLoaded !== 'function') return false
+          if (!map.isStyleLoaded()) return false
+          try {
+            const vehicles = map.queryRenderedFeatures({ layers: ['vehicles-circle'] }).length as number
+            const routes = map.queryRenderedFeatures({ layers: ['routes-line'] }).length as number
+            return vehicles > 0 && routes > 0
+          } catch {
+            return false
+          }
+        }),
+      { timeout: 15_000, intervals: [250, 500, 900] },
+    )
+    .toBe(true)
 
   expect(getProblems()).toEqual([])
 })
@@ -86,7 +160,9 @@ test('time travel: snapshot → trigger event → restore', async ({ page }) => 
   await expect(page.getByTestId('sandbox-run-state')).toHaveAttribute('data-state', 'running', { timeout: 10_000 })
 
   await page.getByTestId('toggle-actions').click()
+  await expect(page.getByTestId('actions-tabs')).toBeVisible({ timeout: 10_000 })
 
+  await page.getByTestId('actions-tab-snapshots').click()
   await page.getByTestId('snapshot-create').click()
   const snapshotRow = page.locator('[data-testid^="snapshot-row-"]').first()
   await expect(snapshotRow).toBeVisible({ timeout: 10_000 })
@@ -94,12 +170,15 @@ test('time travel: snapshot → trigger event → restore', async ({ page }) => 
   if (!snapshotTestId) test.fail(true, 'Snapshot row missing data-testid')
   const snapshotId = snapshotTestId.replace('snapshot-row-', '')
 
+  await page.getByTestId('actions-tab-events').click()
   const triggerEvent = page.getByTestId('event-trigger-2001')
   await expect(triggerEvent).toBeEnabled({ timeout: 10_000 })
   await triggerEvent.click()
   await expect(page.getByTestId('event-card-2001')).toHaveAttribute('data-active', 'true', { timeout: 10_000 })
 
+  await page.getByTestId('actions-tab-snapshots').click()
   await page.getByTestId(`snapshot-restore-${snapshotId}`).click()
+  await page.getByTestId('actions-tab-events').click()
   await expect(page.getByTestId('event-card-2001')).toHaveAttribute('data-active', 'false', { timeout: 10_000 })
 
   expect(getProblems()).toEqual([])
@@ -112,20 +191,78 @@ test('entities panel: select item and follow vehicle', async ({ page }) => {
 
   await loadChengduScenarioOrSkip(page)
 
+  await page.getByTestId('btn-step').click()
+
+  let assignedVehicleId: number | null = null
+  await expect
+    .poll(
+      async () => {
+        const item = await page.evaluate(async () => {
+          const res = await fetch('/api/items/1001')
+          if (!res.ok) return null
+          return (await res.json()) as { assignedVehicleId: number | null }
+        })
+        assignedVehicleId = item?.assignedVehicleId ?? null
+        return assignedVehicleId
+      },
+      { timeout: 15_000, intervals: [300, 600, 900] },
+    )
+    .not.toBeNull()
+
   await page.getByTestId('toggle-entities').click()
   await expect(page.getByTestId('entity-item-1001')).toBeVisible({ timeout: 10_000 })
+
+  if (typeof assignedVehicleId === 'number') {
+    await page.getByTestId(`entity-vehicle-${assignedVehicleId}`).click()
+    await expect(page.getByTestId('entity-inspector')).toContainText(`车辆 #${assignedVehicleId}`)
+
+    await page.getByTestId('vehicle-fault').click()
+    await expect(page.getByTestId('last-event')).toContainText('故障', { timeout: 10_000 })
+
+    await expect(page.getByTestId('vehicle-recover')).toBeVisible({ timeout: 10_000 })
+    await page.getByTestId('vehicle-recover').click()
+    await expect(page.getByTestId('last-event')).toContainText('已恢复', { timeout: 10_000 })
+  }
 
   await page.getByTestId('entity-item-1001').click()
   await expect(page.getByTestId('entity-inspector')).toContainText('物品 #1001')
 
-  await page.getByTestId('entity-vehicle-101').click()
-  await expect(page.getByTestId('entity-inspector')).toContainText('车辆 #101')
+  await expect(page.getByTestId('item-reroute')).toBeEnabled({ timeout: 10_000 })
+  await page.getByTestId('item-reroute').click()
+  await expect(page.getByText('已手动重算路线')).toBeVisible({ timeout: 10_000 })
 
-  await page.getByTestId('entity-follow').click()
-  await expect(page.getByTestId('entity-follow')).toContainText('已跟随')
+  await page.getByTestId('item-cancel').click()
+  await expect(page.getByText('已取消运单')).toBeVisible({ timeout: 10_000 })
 
   await page.getByTestId('entity-clear').click()
   await expect(page.locator('[data-testid="entity-inspector"]')).toHaveCount(0)
+
+  expect(getProblems()).toEqual([])
+})
+
+test('demo director: start and stop', async ({ page }) => {
+  test.setTimeout(180_000)
+  const getProblems = installConsoleGuard(page)
+  await page.goto('/sandbox')
+
+  const scenarioTrigger = page.getByTestId('scenario-trigger')
+  try {
+    await expect(scenarioTrigger).toBeEnabled({ timeout: 5_000 })
+  } catch {
+    test.skip(true, 'Backend not running or /api unavailable')
+  }
+
+  await page.getByTestId('toggle-actions').click()
+  await expect(page.getByTestId('actions-tabs')).toBeVisible({ timeout: 10_000 })
+
+  await page.getByTestId('actions-tab-demo').click()
+  await expect(page.getByTestId('demo-start')).toBeVisible({ timeout: 10_000 })
+
+  await page.getByTestId('demo-start').click()
+  await expect(page.getByTestId('demo-running-chip')).toContainText('运行中', { timeout: 60_000 })
+
+  await page.getByTestId('demo-stop').click()
+  await expect(page.getByTestId('demo-running-chip')).not.toContainText('运行中', { timeout: 30_000 })
 
   expect(getProblems()).toEqual([])
 })
@@ -171,6 +308,71 @@ test('replay: loads vehicle positions', async ({ page }) => {
 
   const max = await page.getByTestId('replay-slider').getAttribute('max')
   expect(Number(max ?? '0')).toBeGreaterThan(0)
+
+  expect(getProblems()).toEqual([])
+})
+
+test('events: trigger and deactivate works', async ({ page }) => {
+  test.setTimeout(120_000)
+  const getProblems = installConsoleGuard(page)
+  await page.goto('/sandbox')
+
+  await loadChengduScenarioOrSkip(page)
+
+  await page.getByTestId('toggle-actions').click()
+  await page.getByTestId('actions-tab-events').click()
+
+  await page.getByTestId('event-duration-2002-120000').click()
+  await page.getByTestId('event-trigger-2002').click()
+  await expect(page.getByTestId('event-card-2002')).toHaveAttribute('data-active', 'true', { timeout: 10_000 })
+
+  await page.getByTestId('event-deactivate-2002').click()
+  await expect(page.getByTestId('event-card-2002')).toHaveAttribute('data-active', 'false', { timeout: 10_000 })
+
+  expect(getProblems()).toEqual([])
+})
+
+test('keyboard shortcuts: space/mod keys + speed apply', async ({ page }) => {
+  test.setTimeout(120_000)
+  const getProblems = installConsoleGuard(page)
+  await page.goto('/sandbox')
+
+  await loadChengduScenarioOrSkip(page)
+
+  await page.keyboard.press('Space')
+  await expect(page.getByTestId('sandbox-run-state')).toHaveAttribute('data-state', 'running', { timeout: 10_000 })
+
+  await page.keyboard.press('Space')
+  await expect(page.getByTestId('sandbox-run-state')).toHaveAttribute('data-state', 'paused', { timeout: 10_000 })
+
+  await page.getByTestId('time-scale-input').fill('2')
+  await page.getByTestId('btn-apply-speed').click()
+  await expect(page.getByTestId('last-event')).toContainText('已设置倍速', { timeout: 10_000 })
+
+  await page.keyboard.press('Control+L')
+  await expect(page.getByTestId('sql-drawer')).toBeVisible({ timeout: 10_000 })
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-testid="sql-drawer"]')).toHaveCount(0)
+
+  await page.keyboard.press('Control+R')
+  await expect(page.getByTestId('replay-drawer')).toBeVisible({ timeout: 10_000 })
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-testid="replay-drawer"]')).toHaveCount(0)
+
+  await page.keyboard.press('Control+K')
+  await expect(page.getByTestId('scenario-picker')).toBeVisible({ timeout: 10_000 })
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-testid="scenario-picker"]')).toHaveCount(0)
+
+  await page.keyboard.press('Control+A')
+  await expect(page.getByTestId('actions-tabs')).toBeVisible({ timeout: 10_000 })
+  await page.keyboard.press('Control+A')
+  await expect(page.locator('[data-testid="actions-tabs"]')).toHaveCount(0)
+
+  await page.keyboard.press('Control+E')
+  await expect(page.getByTestId('entity-item-1001')).toBeVisible({ timeout: 10_000 })
+  await page.keyboard.press('Control+E')
+  await expect(page.locator('[data-testid="entity-item-1001"]')).toHaveCount(0)
 
   expect(getProblems()).toEqual([])
 })

@@ -106,6 +106,32 @@ public sealed class SandboxApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Event_Deactivate_Works()
+    {
+        var client = _client ?? throw new InvalidOperationException("Client not ready.");
+
+        var load = await client.PostAsync("/api/scenarios/load/1", content: null);
+        Assert.True(load.IsSuccessStatusCode);
+
+        var step = await client.PostAsync("/api/sandbox/step", content: null);
+        Assert.True(step.IsSuccessStatusCode);
+
+        var trigger = await client.PostAsJsonAsync("/api/network-events/2001/trigger", new { durationMs = 600_000 });
+        Assert.True(trigger.IsSuccessStatusCode);
+
+        var events1 = await client.GetFromJsonAsync<JsonElement>("/api/network-events");
+        Assert.Equal(JsonValueKind.Array, events1.ValueKind);
+        Assert.Contains(events1.EnumerateArray(), e => e.GetProperty("id").GetInt32() == 2001 && e.GetProperty("active").GetBoolean());
+
+        var deactivate = await client.PostAsync("/api/network-events/2001/deactivate", content: null);
+        Assert.True(deactivate.IsSuccessStatusCode);
+
+        var events2 = await client.GetFromJsonAsync<JsonElement>("/api/network-events");
+        Assert.Equal(JsonValueKind.Array, events2.ValueKind);
+        Assert.Contains(events2.EnumerateArray(), e => e.GetProperty("id").GetInt32() == 2001 && !e.GetProperty("active").GetBoolean());
+    }
+
+    [Fact]
     public async Task SqlEndpoint_Works()
     {
         var client = _client ?? throw new InvalidOperationException("Client not ready.");
@@ -248,6 +274,98 @@ public sealed class SandboxApiTests : IAsyncLifetime
         var afterRestore = await client.GetFromJsonAsync<JsonElement>("/api/items/1001");
         var restoredPolylineJson = afterRestore.GetProperty("route").GetProperty("polyline").GetRawText();
         Assert.Equal(snapPolylineJson, restoredPolylineJson);
+    }
+
+    [Fact]
+    public async Task Kpis_Works()
+    {
+        var client = _client ?? throw new InvalidOperationException("Client not ready.");
+
+        var load = await client.PostAsync("/api/scenarios/load/1", content: null);
+        Assert.True(load.IsSuccessStatusCode);
+
+        var kpis1 = await client.GetFromJsonAsync<JsonElement>("/api/kpis");
+        Assert.Equal(1, kpis1.GetProperty("scenarioId").GetInt32());
+        Assert.False(kpis1.GetProperty("running").GetBoolean());
+        Assert.True(kpis1.GetProperty("itemsTotal").GetInt32() > 0);
+
+        var start = await client.PostAsync("/api/sandbox/start", content: null);
+        Assert.True(start.IsSuccessStatusCode);
+
+        var kpis2 = await client.GetFromJsonAsync<JsonElement>("/api/kpis");
+        Assert.Equal(1, kpis2.GetProperty("scenarioId").GetInt32());
+        Assert.True(kpis2.GetProperty("running").GetBoolean());
+    }
+
+    [Fact]
+    public async Task ManualIntervention_Cancel_And_Reroute_Works()
+    {
+        var client = _client ?? throw new InvalidOperationException("Client not ready.");
+
+        var load = await client.PostAsync("/api/scenarios/load/1", content: null);
+        Assert.True(load.IsSuccessStatusCode);
+
+        var step = await client.PostAsync("/api/sandbox/step", content: null);
+        Assert.True(step.IsSuccessStatusCode);
+
+        var reroute = await client.PostAsJsonAsync("/api/items/1001/reroute", new { planType = "FASTEST" });
+        Assert.True(reroute.IsSuccessStatusCode);
+
+        var status1 = await client.GetFromJsonAsync<JsonElement>("/api/items/1001/status");
+        Assert.Equal(JsonValueKind.Array, status1.ValueKind);
+        Assert.Contains(status1.EnumerateArray(), e => e.TryGetProperty("eventType", out var t) && t.GetString() == "已重算路线");
+
+        var cancel = await client.PostAsync("/api/items/1001/cancel", content: null);
+        Assert.True(cancel.IsSuccessStatusCode);
+
+        var item = await client.GetFromJsonAsync<JsonElement>("/api/items/1001");
+        Assert.Equal("cancelled", item.GetProperty("status").GetString());
+
+        var status2 = await client.GetFromJsonAsync<JsonElement>("/api/items/1001/status");
+        Assert.Contains(status2.EnumerateArray(), e => e.TryGetProperty("eventType", out var t) && t.GetString() == "已取消");
+    }
+
+    [Fact]
+    public async Task ManualIntervention_VehicleFault_And_Recover_Works()
+    {
+        var client = _client ?? throw new InvalidOperationException("Client not ready.");
+
+        var load = await client.PostAsync("/api/scenarios/load/1", content: null);
+        Assert.True(load.IsSuccessStatusCode);
+
+        var step = await client.PostAsync("/api/sandbox/step", content: null);
+        Assert.True(step.IsSuccessStatusCode);
+
+        var fault = await client.PostAsJsonAsync("/api/vehicles/101/fault", new { reason = "test" });
+        Assert.True(fault.IsSuccessStatusCode);
+
+        var vehicles1 = await client.GetFromJsonAsync<JsonElement>("/api/vehicles");
+        Assert.Equal(JsonValueKind.Array, vehicles1.ValueKind);
+        Assert.Contains(vehicles1.EnumerateArray(), v => v.GetProperty("id").GetInt32() == 101 && v.GetProperty("status").GetString() == "faulted");
+
+        var recover = await client.PostAsync("/api/vehicles/101/recover", content: null);
+        Assert.True(recover.IsSuccessStatusCode);
+
+        var vehicles2 = await client.GetFromJsonAsync<JsonElement>("/api/vehicles");
+        Assert.Contains(vehicles2.EnumerateArray(), v => v.GetProperty("id").GetInt32() == 101 && v.GetProperty("status").GetString() != "faulted");
+    }
+
+    [Fact]
+    public async Task DemoDirector_Start_Stop_Works()
+    {
+        var client = _client ?? throw new InvalidOperationException("Client not ready.");
+
+        var start = await client.PostAsJsonAsync("/api/demo/start", new { scenarioId = 1 });
+        Assert.True(start.IsSuccessStatusCode);
+
+        var status1 = await client.GetFromJsonAsync<JsonElement>("/api/demo/status");
+        Assert.True(status1.GetProperty("running").GetBoolean());
+
+        var stop = await client.PostAsync("/api/demo/stop", content: null);
+        Assert.True(stop.IsSuccessStatusCode);
+
+        var status2 = await client.GetFromJsonAsync<JsonElement>("/api/demo/status");
+        Assert.False(status2.GetProperty("running").GetBoolean());
     }
 
     [Fact]
