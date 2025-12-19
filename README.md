@@ -11,8 +11,18 @@
 ## 快速开始
 
 - 运行 DbWorker：`dotnet run --project src/Hermes.DbWorker -- --db ./hermes.db --pipe hermesdb`
+- 运行后端 API：`HermesDb__PipeName=hermesdb dotnet run --project src/Hermes.Server`
+- 运行前端：`cd web && npm install && npm run dev`
+- 一键启停（DbWorker + Server + Web）：
+  - 启动：`./scripts/dev.sh start`（首次执行前可能需要 `chmod +x ./scripts/dev.sh`）
+  - 停止：`./scripts/dev.sh stop`
 - Dump DB 帧：`dotnet run --project src/Hermes.DbWorker -- dump --db ./hermes.db`
 - 跑测试：`dotnet test Hermes.sln -c Release`
+
+## 一键验收（推荐）
+
+- 全链路验收（后端 + 前端 build + e2e）：`./scripts/verify-all.sh`
+  - 首次执行前可能需要：`chmod +x ./scripts/verify-all.sh`
 
 ## 日志
 
