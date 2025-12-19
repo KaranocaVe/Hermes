@@ -233,6 +233,7 @@ export function ReplayDrawer({
                   className={styles.dropdownTrigger}
                   isDisabled={!scenarioId || vehiclesQuery.isFetching}
                   aria-label="选择车辆"
+                  data-testid="replay-vehicle-trigger"
                 >
                   {overlay.vehicleId ? `车辆 #${overlay.vehicleId}` : vehiclesQuery.isFetching ? '加载车辆中…' : '选择车辆'}
                 </Dropdown.Trigger>
@@ -246,7 +247,7 @@ export function ReplayDrawer({
                     }}
                   >
                     {(vehiclesQuery.data ?? []).map((v) => (
-                      <Dropdown.Item key={String(v.id)} id={String(v.id)} textValue={v.name}>
+                      <Dropdown.Item key={String(v.id)} id={String(v.id)} textValue={v.name} data-testid={`replay-vehicle-${v.id}`}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                           <strong style={{ fontSize: 13 }}>
                             #{v.id} {v.name}
@@ -293,6 +294,7 @@ export function ReplayDrawer({
                 variant="primary"
                 onPress={() => overlay.vehicleId && enterReplayMutation.mutate(overlay.vehicleId)}
                 isDisabled={!scenarioId || !overlay.vehicleId || enterReplayMutation.isPending}
+                data-testid="replay-enter"
               >
                 <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
                   <Clapperboard size={16} /> {enterReplayMutation.isPending ? '加载中…' : '进入回放'}
@@ -325,6 +327,7 @@ export function ReplayDrawer({
                   variant={isPlaying ? 'secondary' : 'primary'}
                   onPress={() => setPlaying((v) => !v)}
                   isDisabled={!overlay.enabled || !overlay.positions || overlay.positions.length === 0}
+                  data-testid="replay-play"
                 >
                   <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
                     {isPlaying ? <Pause size={16} /> : <Play size={16} />} {isPlaying ? '暂停' : '播放'}
@@ -362,6 +365,7 @@ export function ReplayDrawer({
               min={0}
               max={overlay.positions ? Math.max(0, overlay.positions.length - 1) : 0}
               value={cursorIndex ?? 0}
+              data-testid="replay-slider"
               onChange={(e) => {
                 const idx = Number(e.target.value)
                 const positions = overlay.positions

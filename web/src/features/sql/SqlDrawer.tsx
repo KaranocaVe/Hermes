@@ -10,15 +10,15 @@ import styles from '@/features/sql/SqlDrawer.module.css'
 
 function SqlResultView({ response }: { response: SqlResponse }) {
   if (!response.success) {
-    return <div>SQL 执行失败。</div>
+    return <div data-testid="sql-result-error">SQL 执行失败。</div>
   }
 
   if (!response.resultSet) {
-    return <div>影响行数：{response.affectedRows}</div>
+    return <div data-testid="sql-result-affected">影响行数：{response.affectedRows}</div>
   }
 
   return (
-    <div style={{ overflow: 'auto' }}>
+    <div style={{ overflow: 'auto' }} data-testid="sql-result-table">
       <table style={{ width: '100%', borderCollapse: 'collapse' }}>
         <thead>
           <tr>
@@ -101,6 +101,7 @@ export function SqlDrawer({ open, onOpenChange }: { open: boolean; onOpenChange:
           </Card.Header>
           <Card.Content>
             <textarea
+              aria-label="SQL 输入"
               value={sql}
               onChange={(e) => setSql(e.target.value)}
               spellCheck={false}
@@ -136,7 +137,11 @@ export function SqlDrawer({ open, onOpenChange }: { open: boolean; onOpenChange:
             <Card.Description>{lastError ? '错误' : lastResponse ? '成功' : '执行后在此查看输出。'}</Card.Description>
           </Card.Header>
           <Card.Content>
-            {lastError ? <div style={{ color: 'var(--danger)', whiteSpace: 'pre-wrap' }}>{lastError}</div> : null}
+            {lastError ? (
+              <div data-testid="sql-last-error" style={{ color: 'var(--danger)', whiteSpace: 'pre-wrap' }}>
+                {lastError}
+              </div>
+            ) : null}
             {lastResponse ? <SqlResultView response={lastResponse} /> : null}
           </Card.Content>
         </Card>

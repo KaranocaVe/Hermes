@@ -74,7 +74,7 @@ export function EntitiesPanel({ enabled }: { enabled: boolean }) {
       </Card.Header>
       <Card.Content style={{ display: 'grid', gap: 12 }}>
         {selectedItem || selectedVehicle || selectedNode ? (
-          <div className={styles.inspector}>
+          <div className={styles.inspector} data-testid="entity-inspector">
             <div className={styles.inspectorTitleRow}>
               <div style={{ display: 'grid', gap: 2 }}>
                 <h3 className={styles.inspectorTitle}>
@@ -91,6 +91,7 @@ export function EntitiesPanel({ enabled }: { enabled: boolean }) {
               <Button
                 size="sm"
                 variant="secondary"
+                data-testid="entity-clear"
                 onPress={() => {
                   selectItem(null)
                   selectVehicle(null)
@@ -174,6 +175,7 @@ export function EntitiesPanel({ enabled }: { enabled: boolean }) {
                   size="sm"
                   variant={followSelectedVehicle ? 'primary' : 'secondary'}
                   onPress={() => setFollowSelectedVehicle(!followSelectedVehicle)}
+                  data-testid="entity-follow"
                 >
                   {followSelectedVehicle ? '已跟随' : '跟随车辆'}
                 </Button>
@@ -195,6 +197,7 @@ export function EntitiesPanel({ enabled }: { enabled: boolean }) {
                 size="sm"
                 variant={selectedItemId === item.id ? 'primary' : 'secondary'}
                 onPress={() => selectItem(item.id)}
+                data-testid={`entity-item-${item.id}`}
               >
                 #{item.id} {item.title}
               </Button>
@@ -211,7 +214,13 @@ export function EntitiesPanel({ enabled }: { enabled: boolean }) {
           {nodesError ? <div style={{ color: 'var(--danger)', fontSize: 12 }}>{nodesError}</div> : null}
           <div style={{ display: 'grid', gap: 6, marginTop: 6 }}>
             {(nodesQuery.data ?? []).slice(0, 14).map((n) => (
-              <Button key={n.id} size="sm" variant={selectedNodeId === n.id ? 'primary' : 'secondary'} onPress={() => selectNode(n.id)}>
+              <Button
+                key={n.id}
+                size="sm"
+                variant={selectedNodeId === n.id ? 'primary' : 'secondary'}
+                onPress={() => selectNode(n.id)}
+                data-testid={`entity-node-${n.id}`}
+              >
                 #{n.id} {n.name}（{nodeKindLabel(n.kind)}）
               </Button>
             ))}
@@ -232,6 +241,7 @@ export function EntitiesPanel({ enabled }: { enabled: boolean }) {
                 size="sm"
                 variant={selectedVehicleId === v.id ? 'primary' : 'secondary'}
                 onPress={() => selectVehicle(v.id)}
+                data-testid={`entity-vehicle-${v.id}`}
               >
                 #{v.id} {v.name}（{vehicleStatusLabel(v.status)}）
               </Button>
