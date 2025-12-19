@@ -26,6 +26,7 @@ type SandboxState = {
   mapMode: MapMode
   followSelectedVehicle: boolean
   showRoads: boolean
+  focusMode: boolean
 
   setScenario: (scenarioId: number, bbox: Bbox, stats?: ScenarioStats) => void
   setSnapshot: (snapshot: SandboxSnapshotDto) => void
@@ -38,6 +39,7 @@ type SandboxState = {
   setMapMode: (mode: MapMode) => void
   setFollowSelectedVehicle: (enabled: boolean) => void
   setShowRoads: (enabled: boolean) => void
+  setFocusMode: (enabled: boolean) => void
 }
 
 export const useSandboxStore = create<SandboxState>((set) => ({
@@ -53,7 +55,8 @@ export const useSandboxStore = create<SandboxState>((set) => ({
 
   mapMode: '3d',
   followSelectedVehicle: false,
-  showRoads: true,
+  showRoads: false,
+  focusMode: false,
 
   setScenario: (scenarioId, bbox, stats) =>
     set({
@@ -85,4 +88,5 @@ export const useSandboxStore = create<SandboxState>((set) => ({
       followSelectedVehicle: enabled && !!state.selectedVehicleId,
     })),
   setShowRoads: (enabled) => set({ showRoads: enabled }),
+  setFocusMode: (enabled) => set({ focusMode: enabled }),
 }))
