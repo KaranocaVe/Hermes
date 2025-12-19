@@ -19,6 +19,7 @@ export function itemStatusLabel(status: string) {
   if (status === 'assigned') return '已分配'
   if (status === 'in_transit') return '运输中'
   if (status === 'delivered') return '已送达'
+  if (status === 'cancelled') return '已取消'
   return status
 }
 
@@ -27,6 +28,7 @@ export function vehicleStatusLabel(status: string) {
   if (status === 'to_pickup') return '前往取货'
   if (status === 'delivering') return '配送中'
   if (status === 'stuck') return '受阻'
+  if (status === 'faulted') return '故障'
   return status
 }
 
