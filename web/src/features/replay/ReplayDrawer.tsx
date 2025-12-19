@@ -65,6 +65,7 @@ export function ReplayDrawer({
   const rafRef = useRef<number | null>(null)
   const lastRef = useRef<number | null>(null)
   const cursorMsRef = useRef<number | null>(null)
+  const lastEmitRef = useRef<number | null>(null)
 
   const vehiclesQuery = useQuery({
     queryKey: ['vehicles', scenarioId],
@@ -139,6 +140,7 @@ export function ReplayDrawer({
 
     const endMs = timeBounds.toMs
     lastRef.current = null
+    lastEmitRef.current = null
 
     const tick = (now: number) => {
       const last = lastRef.current
@@ -157,7 +159,11 @@ export function ReplayDrawer({
 
       const nextMs = Math.min(endMs, cur + dt * playSpeed)
       cursorMsRef.current = nextMs
-      onOverlayChange((prev) => (prev.enabled ? { ...prev, cursorMs: nextMs } : prev))
+      const lastEmit = lastEmitRef.current
+      if (lastEmit === null || now - lastEmit >= 50 || nextMs >= endMs) {
+        lastEmitRef.current = now
+        onOverlayChange((prev) => (prev.enabled ? { ...prev, cursorMs: nextMs } : prev))
+      }
       if (nextMs >= endMs) {
         setPlaying(false)
         return
