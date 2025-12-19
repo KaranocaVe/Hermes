@@ -67,9 +67,17 @@ export const useSandboxStore = create<SandboxState>((set) => ({
       selectedVehicleId: null,
       selectedNodeId: null,
       followSelectedVehicle: false,
+      focusMode: false,
       scenarioStats: stats ?? null,
     }),
-  setSnapshot: (snapshot) => set({ snapshot }),
+  setSnapshot: (snapshot) =>
+    set((state) => {
+      const current = state.snapshot
+      if (current && typeof current.seq === 'number' && typeof snapshot.seq === 'number' && snapshot.seq < current.seq) {
+        return {}
+      }
+      return { snapshot }
+    }),
   setConnection: (connection) => set({ connection }),
 
   selectItem: (itemId) => set({ selectedItemId: itemId, selectedVehicleId: null, selectedNodeId: null, followSelectedVehicle: false }),

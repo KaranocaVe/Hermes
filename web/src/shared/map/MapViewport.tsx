@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import maplibregl, { type Map as MapLibreMap } from 'maplibre-gl'
 
-import type { Bbox, NodeDto, SandboxSnapshotDto, VehiclePositionEventDto } from '@/shared/api/types'
+import type { Bbox, NodeDto, SandboxSnapshotDto, SandboxVehicleSnapshotDto, VehiclePositionEventDto } from '@/shared/api/types'
 
 type FeatureCollection = {
   type: 'FeatureCollection'
@@ -172,6 +172,29 @@ function nearestIndexByTs(positions: VehiclePositionEventDto[], tsMs: number) {
   return Math.abs(prev.tsMs - tsMs) <= Math.abs(cur.tsMs - tsMs) ? i - 1 : i
 }
 
+type VehicleAnimState = {
+  from: Map<number, SandboxVehicleSnapshotDto>
+  to: Map<number, SandboxVehicleSnapshotDto>
+  startRealMs: number
+  durationMs: number
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value))
+}
+
+function lerp(a: number, b: number, t: number) {
+  return a + (b - a) * t
+}
+
+function toVehicleMap(vehicles: SandboxVehicleSnapshotDto[]) {
+  const map = new Map<number, SandboxVehicleSnapshotDto>()
+  for (const v of vehicles) {
+    map.set(v.id, v)
+  }
+  return map
+}
+
 export function MapViewport({
   scenarioId,
   bbox,
@@ -208,9 +231,17 @@ export function MapViewport({
   const [ready, setReady] = useState(false)
   const mapModeRef = useRef<MapMode>(mapMode)
   const showRoadsRef = useRef<boolean>(showRoads)
+  const selectedVehicleIdRef = useRef<number | null>(selectedVehicleId)
+  const followSelectedVehicleRef = useRef<boolean>(followSelectedVehicle)
   const onSelectItemIdRef = useRef(onSelectItemId)
   const onSelectVehicleIdRef = useRef(onSelectVehicleId)
   const onSelectNodeIdRef = useRef(onSelectNodeId)
+  const vehicleAnimRef = useRef<VehicleAnimState | null>(null)
+  const vehicleRafRef = useRef<number | null>(null)
+  const lastVehiclesRef = useRef<SandboxVehicleSnapshotDto[] | null>(null)
+  const lastVehiclesRealMsRef = useRef<number | null>(null)
+  const lastRoutesHashRef = useRef<string>('')
+  const lastEventAreasHashRef = useRef<string>('')
 
   const styleUrl = useMemo(() => getDefaultStyleUrl(), [])
 
@@ -221,6 +252,14 @@ export function MapViewport({
   useEffect(() => {
     showRoadsRef.current = showRoads
   }, [showRoads])
+
+  useEffect(() => {
+    selectedVehicleIdRef.current = selectedVehicleId
+  }, [selectedVehicleId])
+
+  useEffect(() => {
+    followSelectedVehicleRef.current = followSelectedVehicle
+  }, [followSelectedVehicle])
 
   useEffect(() => {
     onSelectItemIdRef.current = onSelectItemId
@@ -344,8 +383,56 @@ export function MapViewport({
         source: 'eventAreas',
         paint: {
           'line-color': '#ff3366',
-          'line-width': 2,
-          'line-opacity': 0.6,
+          'line-width': ['case', ['boolean', ['get', 'active'], false], 2.5, 1.5],
+          'line-opacity': ['case', ['boolean', ['get', 'active'], false], 0.75, 0.35],
+        },
+      })
+
+      map.addLayer({
+        id: 'routes-glow',
+        type: 'line',
+        source: 'routes',
+        layout: {
+          'line-join': 'round',
+          'line-cap': 'round',
+        },
+        paint: {
+          'line-color': [
+            'match',
+            ['get', 'planType'],
+            'FASTEST',
+            '#ff3366',
+            'CHEAPEST',
+            '#33dd88',
+            'BEST',
+            '#33bbff',
+            'AIR_ONLY',
+            '#ffaa33',
+            '#888888',
+          ],
+          'line-width': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            10,
+            ['case', ['boolean', ['get', 'selected'], false], 6, 3.5],
+            15,
+            ['case', ['boolean', ['get', 'selected'], false], 12, 7],
+            17,
+            ['case', ['boolean', ['get', 'selected'], false], 16, 10],
+          ],
+          'line-opacity': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            10,
+            ['case', ['boolean', ['get', 'selected'], false], 0.22, 0.11],
+            15,
+            ['case', ['boolean', ['get', 'selected'], false], 0.36, 0.18],
+            17,
+            ['case', ['boolean', ['get', 'selected'], false], 0.42, 0.22],
+          ],
+          'line-blur': ['interpolate', ['linear'], ['zoom'], 10, 1.3, 16, 2.2],
         },
       })
 
@@ -371,8 +458,18 @@ export function MapViewport({
             '#ffaa33',
             '#888888',
           ],
-          'line-width': ['case', ['boolean', ['get', 'selected'], false], 5, 3],
-          'line-opacity': ['case', ['boolean', ['get', 'selected'], false], 0.9, 0.55],
+          'line-width': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            10,
+            ['case', ['boolean', ['get', 'selected'], false], 3.5, 2.2],
+            15,
+            ['case', ['boolean', ['get', 'selected'], false], 5.2, 3.6],
+            17,
+            ['case', ['boolean', ['get', 'selected'], false], 6, 4.3],
+          ],
+          'line-opacity': ['case', ['boolean', ['get', 'selected'], false], 0.92, 0.58],
         },
       })
 
@@ -392,12 +489,90 @@ export function MapViewport({
       })
 
       map.addLayer({
+        id: 'vehicles-glow',
+        type: 'circle',
+        source: 'vehicles',
+        paint: {
+          'circle-color': [
+            'case',
+            ['boolean', ['get', 'selected'], false],
+            '#ffffff',
+            [
+              'match',
+              ['get', 'status'],
+              'idle',
+              '#00d4ff',
+              'to_pickup',
+              '#33dd88',
+              'delivering',
+              '#ff3366',
+              'stuck',
+              '#ffaa33',
+              'faulted',
+              '#a9b1c8',
+              '#00d4ff',
+            ],
+          ],
+          'circle-radius': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            10,
+            ['case', ['boolean', ['get', 'selected'], false], 10, 7],
+            15,
+            ['case', ['boolean', ['get', 'selected'], false], 14, 11],
+            17,
+            ['case', ['boolean', ['get', 'selected'], false], 18, 14],
+          ],
+          'circle-opacity': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            10,
+            ['case', ['boolean', ['get', 'selected'], false], 0.2, 0.14],
+            15,
+            ['case', ['boolean', ['get', 'selected'], false], 0.34, 0.26],
+          ],
+          'circle-blur': 0.9,
+        },
+      })
+
+      map.addLayer({
         id: 'vehicles-circle',
         type: 'circle',
         source: 'vehicles',
         paint: {
-          'circle-color': ['case', ['boolean', ['get', 'selected'], false], '#ffffff', '#00d4ff'],
-          'circle-radius': ['case', ['boolean', ['get', 'selected'], false], 7, 5],
+          'circle-color': [
+            'case',
+            ['boolean', ['get', 'selected'], false],
+            '#ffffff',
+            [
+              'match',
+              ['get', 'status'],
+              'idle',
+              '#00d4ff',
+              'to_pickup',
+              '#33dd88',
+              'delivering',
+              '#ff3366',
+              'stuck',
+              '#ffaa33',
+              'faulted',
+              '#a9b1c8',
+              '#00d4ff',
+            ],
+          ],
+          'circle-radius': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            10,
+            ['case', ['boolean', ['get', 'selected'], false], 6.5, 4.5],
+            15,
+            ['case', ['boolean', ['get', 'selected'], false], 8, 6],
+            17,
+            ['case', ['boolean', ['get', 'selected'], false], 9, 7],
+          ],
           'circle-opacity': 0.95,
           'circle-stroke-color': '#0b1020',
           'circle-stroke-width': 2,
@@ -410,10 +585,51 @@ export function MapViewport({
         source: 'replayMarker',
         paint: {
           'circle-color': '#ffaa33',
-          'circle-radius': 8,
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 7, 15, 9, 17, 11],
           'circle-opacity': 0.95,
           'circle-stroke-color': '#0b1020',
           'circle-stroke-width': 2,
+        },
+      })
+
+      map.addLayer({
+        id: 'nodes-glow',
+        type: 'circle',
+        source: 'nodes',
+        paint: {
+          'circle-color': [
+            'match',
+            ['get', 'kind'],
+            'warehouse',
+            '#33bbff',
+            'hospital',
+            '#ff4d6d',
+            'venue',
+            '#9b5cff',
+            'relief',
+            '#33dd88',
+            'drone_pad',
+            '#ffaa33',
+            '#c9d1ff',
+          ],
+          'circle-radius': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            10,
+            ['case', ['boolean', ['get', 'selected'], false], 10, 7],
+            15,
+            ['case', ['boolean', ['get', 'selected'], false], 14, 11],
+            17,
+            ['case', ['boolean', ['get', 'selected'], false], 18, 14],
+          ],
+          'circle-opacity': [
+            'case',
+            ['boolean', ['get', 'enabled'], true],
+            ['case', ['boolean', ['get', 'selected'], false], 0.28, 0.22],
+            ['case', ['boolean', ['get', 'selected'], false], 0.12, 0.08],
+          ],
+          'circle-blur': 0.9,
         },
       })
 
@@ -437,7 +653,17 @@ export function MapViewport({
             '#ffaa33',
             '#c9d1ff',
           ],
-          'circle-radius': ['case', ['boolean', ['get', 'selected'], false], 7, 5],
+          'circle-radius': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            10,
+            ['case', ['boolean', ['get', 'selected'], false], 6.5, 4.5],
+            15,
+            ['case', ['boolean', ['get', 'selected'], false], 8, 6],
+            17,
+            ['case', ['boolean', ['get', 'selected'], false], 9, 7],
+          ],
           'circle-opacity': ['case', ['boolean', ['get', 'enabled'], true], 0.95, 0.4],
           'circle-stroke-color': '#0b1020',
           'circle-stroke-width': 2,
@@ -521,6 +747,10 @@ export function MapViewport({
       mapRef.current?.remove()
       mapRef.current = null
       setReady(false)
+
+      if (typeof window !== 'undefined' && (import.meta.env.DEV || import.meta.env.MODE === 'test')) {
+        if ((window as any).__hermes_map === map) delete (window as any).__hermes_map
+      }
     }
   }, [styleUrl])
 
@@ -544,13 +774,155 @@ export function MapViewport({
     const roadsSource = map.getSource('roads') as maplibregl.GeoJSONSource | undefined
     if (!roadsSource) return
 
-    if (!scenarioId) {
+    if (!scenarioId || !showRoads) {
       roadsSource.setData(emptyFc() as never)
       return
     }
 
     roadsSource.setData(`/api/roads?v=${scenarioId}`)
-  }, [ready, scenarioId])
+  }, [ready, scenarioId, showRoads])
+
+  const renderVehiclesFrame = useCallback(
+    (now: number) => {
+      vehicleRafRef.current = null
+      const map = mapRef.current
+      if (!map) return
+      if (!ready) return
+
+      const vehiclesSource = map.getSource('vehicles') as maplibregl.GeoJSONSource | undefined
+      if (!vehiclesSource) return
+
+      const anim = vehicleAnimRef.current
+      const from = anim?.from
+      const to = anim?.to
+
+      if (!to || to.size === 0) {
+        vehiclesSource.setData(emptyFc() as never)
+        return
+      }
+
+      const t = !anim || anim.durationMs <= 0 ? 1 : clamp((now - anim.startRealMs) / anim.durationMs, 0, 1)
+      const selectedVehicleId = selectedVehicleIdRef.current
+
+      let selectedPos: { lng: number; lat: number } | null = null
+
+      const features: FeatureCollection['features'] = []
+      for (const toV of to.values()) {
+        const fromV = from?.get(toV.id) ?? toV
+        const lng = lerp(fromV.lng, toV.lng, t)
+        const lat = lerp(fromV.lat, toV.lat, t)
+        if (selectedVehicleId !== null && toV.id === selectedVehicleId) {
+          selectedPos = { lng, lat }
+        }
+
+        features.push({
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [lng, lat] },
+          properties: {
+            id: toV.id,
+            status: toV.status,
+            currentItemId: toV.currentItemId,
+            selected: toV.id === selectedVehicleId,
+          },
+        })
+      }
+
+      const vehiclesFc: FeatureCollection = {
+        type: 'FeatureCollection',
+        features,
+      }
+
+      vehiclesSource.setData(vehiclesFc as never)
+
+      if (followSelectedVehicleRef.current && selectedPos) {
+        try {
+          map.jumpTo({ center: [selectedPos.lng, selectedPos.lat] })
+        } catch {
+          // ignore
+        }
+      }
+
+      if (anim && t < 1) {
+        vehicleRafRef.current = requestAnimationFrame(renderVehiclesFrame)
+      }
+    },
+    [ready],
+  )
+
+  useEffect(() => {
+    return () => {
+      if (vehicleRafRef.current) cancelAnimationFrame(vehicleRafRef.current)
+      vehicleRafRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    if (!ready) return
+
+    const vehiclesSource = map.getSource('vehicles') as maplibregl.GeoJSONSource | undefined
+    if (!vehiclesSource) return
+
+    if (!snapshot || !scenarioId) {
+      lastVehiclesRef.current = null
+      lastVehiclesRealMsRef.current = null
+      vehicleAnimRef.current = null
+      vehiclesSource.setData(emptyFc() as never)
+      return
+    }
+
+    const now = performance.now()
+    const prevVehicles = lastVehiclesRef.current ?? snapshot.vehicles
+    const prevNow = lastVehiclesRealMsRef.current
+    const durationMs = prevNow ? clamp(now - prevNow, 80, 650) : 0
+
+    vehicleAnimRef.current = {
+      from: toVehicleMap(prevVehicles),
+      to: toVehicleMap(snapshot.vehicles),
+      startRealMs: now,
+      durationMs,
+    }
+    lastVehiclesRef.current = snapshot.vehicles
+    lastVehiclesRealMsRef.current = now
+
+    if (!vehicleRafRef.current) {
+      vehicleRafRef.current = requestAnimationFrame(renderVehiclesFrame)
+    }
+  }, [ready, renderVehiclesFrame, scenarioId, snapshot])
+
+  useEffect(() => {
+    if (!ready) return
+    if (!vehicleAnimRef.current) return
+    if (vehicleRafRef.current) return
+    vehicleRafRef.current = requestAnimationFrame(renderVehiclesFrame)
+  }, [followSelectedVehicle, ready, renderVehiclesFrame, selectedVehicleId])
+
+  const replayPositions = replay?.positions ?? null
+  const replayCursorMs = typeof replay?.cursorMs === 'number' ? replay.cursorMs : null
+  const replayFollow = replay?.follow ?? false
+  const replayActive = !!replayPositions && replayPositions.length > 0 && typeof replayCursorMs === 'number'
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    if (!ready) return
+
+    try {
+      if (map.getLayer('vehicles-circle')) {
+        map.setPaintProperty('vehicles-circle', 'circle-opacity', replayActive ? 0.25 : 0.95)
+      }
+      if (map.getLayer('routes-line')) {
+        map.setPaintProperty(
+          'routes-line',
+          'line-opacity',
+          replayActive ? 0.15 : (['case', ['boolean', ['get', 'selected'], false], 0.9, 0.55] as never),
+        )
+      }
+    } catch {
+      // ignore
+    }
+  }, [ready, replayActive])
 
   useEffect(() => {
     const map = mapRef.current
@@ -558,48 +930,43 @@ export function MapViewport({
     if (!ready) return
 
     const replayPathSource = map.getSource('replayPath') as maplibregl.GeoJSONSource | undefined
-    const replayMarkerSource = map.getSource('replayMarker') as maplibregl.GeoJSONSource | undefined
-    if (!replayPathSource || !replayMarkerSource) return
+    if (!replayPathSource) return
 
-    const positions = replay?.positions ?? []
-    const cursorMs = typeof replay?.cursorMs === 'number' ? replay.cursorMs : null
-    const replayActive = positions.length > 0 && typeof cursorMs === 'number'
-
-    try {
-      map.setPaintProperty('vehicles-circle', 'circle-opacity', replayActive ? 0.25 : 0.95)
-      map.setPaintProperty(
-        'routes-line',
-        'line-opacity',
-        replayActive ? 0.15 : (['case', ['boolean', ['get', 'selected'], false], 0.9, 0.55] as never),
-      )
-    } catch {
-      // ignore
+    if (!replayPositions || replayPositions.length < 2) {
+      replayPathSource.setData(emptyFc() as never)
+      return
     }
 
-    if (!replayActive || cursorMs === null) {
-      replayPathSource.setData(emptyFc() as never)
+    const coords = replayPositions.map((p) => [p.lng, p.lat])
+    const path: FeatureCollection = {
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          geometry: { type: 'LineString', coordinates: coords },
+          properties: { kind: 'replayPath' },
+        },
+      ],
+    }
+
+    replayPathSource.setData(path as never)
+  }, [ready, replayPositions])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    if (!ready) return
+
+    const replayMarkerSource = map.getSource('replayMarker') as maplibregl.GeoJSONSource | undefined
+    if (!replayMarkerSource) return
+
+    if (!replayActive || !replayPositions || replayPositions.length === 0 || replayCursorMs === null) {
       replayMarkerSource.setData(emptyFc() as never)
       return
     }
 
-    const coords = positions.map((p) => [p.lng, p.lat])
-    const idx = nearestIndexByTs(positions, cursorMs)
-    const cur = positions[Math.min(Math.max(idx, 0), positions.length - 1)]
-
-    const path: FeatureCollection =
-      coords.length >= 2
-        ? {
-            type: 'FeatureCollection',
-            features: [
-              {
-                type: 'Feature',
-                geometry: { type: 'LineString', coordinates: coords },
-                properties: { kind: 'replayPath' },
-              },
-            ],
-          }
-        : emptyFc()
-
+    const idx = nearestIndexByTs(replayPositions, replayCursorMs)
+    const cur = replayPositions[clamp(idx, 0, replayPositions.length - 1)]
     const marker: FeatureCollection = {
       type: 'FeatureCollection',
       features: [
@@ -611,13 +978,16 @@ export function MapViewport({
       ],
     }
 
-    replayPathSource.setData(path as never)
     replayMarkerSource.setData(marker as never)
 
-    if (replay?.follow) {
-      map.easeTo({ center: [cur.lng, cur.lat], duration: 220 })
+    if (replayFollow) {
+      try {
+        map.jumpTo({ center: [cur.lng, cur.lat] })
+      } catch {
+        // ignore
+      }
     }
-  }, [ready, replay])
+  }, [ready, replayActive, replayCursorMs, replayFollow, replayPositions])
 
   useEffect(() => {
     const map = mapRef.current
@@ -649,6 +1019,9 @@ export function MapViewport({
     if (!map) return
     if (!ready) return
 
+    const nodesSource = map.getSource('nodes') as maplibregl.GeoJSONSource | undefined
+    if (!nodesSource) return
+
     const nodesFc: FeatureCollection = {
       type: 'FeatureCollection',
       features: (nodes ?? []).map((n) => ({
@@ -664,23 +1037,35 @@ export function MapViewport({
       })),
     }
 
-    const vehicles: FeatureCollection = {
-      type: 'FeatureCollection',
-      features: (snapshot?.vehicles ?? []).map((v) => ({
-        type: 'Feature',
-        geometry: { type: 'Point', coordinates: [v.lng, v.lat] },
-        properties: {
-          id: v.id,
-          status: v.status,
-          currentItemId: v.currentItemId,
-          selected: v.id === selectedVehicleId,
-        },
-      })),
-    }
+    nodesSource.setData(nodesFc as never)
+  }, [nodes, ready, selectedNodeId])
 
-    const routes: FeatureCollection = {
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    if (!ready) return
+
+    const routesSource = map.getSource('routes') as maplibregl.GeoJSONSource | undefined
+    if (!routesSource) return
+
+    const routes = snapshot?.activeRoutes ?? []
+    const routeSig = routes
+      .map((r) => {
+        const head = r.polyline?.[0]
+        const tail = r.polyline?.[r.polyline.length - 1]
+        const headKey = head ? `${head[0]},${head[1]}` : ''
+        const tailKey = tail ? `${tail[0]},${tail[1]}` : ''
+        return `${r.itemId}:${r.planType}:${r.polyline.length}:${headKey}:${tailKey}`
+      })
+      .join('|')
+
+    const hash = `${routeSig}|sel:${selectedItemId ?? ''}`
+    if (hash === lastRoutesHashRef.current) return
+    lastRoutesHashRef.current = hash
+
+    const fc: FeatureCollection = {
       type: 'FeatureCollection',
-      features: (snapshot?.activeRoutes ?? []).map((r) => ({
+      features: routes.map((r) => ({
         type: 'Feature',
         geometry: { type: 'LineString', coordinates: r.polyline },
         properties: {
@@ -691,9 +1076,25 @@ export function MapViewport({
       })),
     }
 
-    const eventAreas: FeatureCollection = {
+    routesSource.setData(fc as never)
+  }, [ready, selectedItemId, snapshot])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    if (!ready) return
+
+    const eventAreasSource = map.getSource('eventAreas') as maplibregl.GeoJSONSource | undefined
+    if (!eventAreasSource) return
+
+    const areas = snapshot?.eventAreas ?? []
+    const sig = areas.map((e) => `${e.id}:${e.active ? 1 : 0}`).join('|')
+    if (sig === lastEventAreasHashRef.current) return
+    lastEventAreasHashRef.current = sig
+
+    const fc: FeatureCollection = {
       type: 'FeatureCollection',
-      features: (snapshot?.eventAreas ?? []).map((e) => ({
+      features: areas.map((e) => ({
         type: 'Feature',
         geometry: bboxToPolygon(e.bbox),
         properties: {
@@ -704,16 +1105,8 @@ export function MapViewport({
       })),
     }
 
-    const nodesSource = map.getSource('nodes') as maplibregl.GeoJSONSource | undefined
-    const vehiclesSource = map.getSource('vehicles') as maplibregl.GeoJSONSource | undefined
-    const routesSource = map.getSource('routes') as maplibregl.GeoJSONSource | undefined
-    const eventAreasSource = map.getSource('eventAreas') as maplibregl.GeoJSONSource | undefined
-
-    nodesSource?.setData(nodesFc as never)
-    vehiclesSource?.setData(vehicles as never)
-    routesSource?.setData(routes as never)
-    eventAreasSource?.setData(eventAreas as never)
-  }, [nodes, ready, selectedItemId, selectedNodeId, selectedVehicleId, snapshot])
+    eventAreasSource.setData(fc as never)
+  }, [ready, snapshot])
 
   useEffect(() => {
     const map = mapRef.current
@@ -728,20 +1121,6 @@ export function MapViewport({
 
     map.easeTo({ center: [node.lng, node.lat], zoom: Math.max(map.getZoom(), 13), duration: 500 })
   }, [followSelectedVehicle, nodes, ready, selectedNodeId])
-
-  useEffect(() => {
-    const map = mapRef.current
-    if (!map) return
-    if (!ready) return
-    if (!snapshot) return
-    if (!followSelectedVehicle) return
-    if (!selectedVehicleId) return
-
-    const vehicle = snapshot.vehicles.find((v) => v.id === selectedVehicleId)
-    if (!vehicle) return
-
-    map.easeTo({ center: [vehicle.lng, vehicle.lat], duration: 300 })
-  }, [followSelectedVehicle, ready, selectedVehicleId, snapshot])
 
   useEffect(() => {
     const map = mapRef.current
@@ -773,5 +1152,5 @@ export function MapViewport({
     )
   }, [followSelectedVehicle, ready, selectedItemId, snapshot])
 
-  return <div ref={mapContainerRef} style={{ position: 'absolute', inset: 0 }} />
+  return <div ref={mapContainerRef} style={{ position: 'absolute', inset: 0, zIndex: 0 }} />
 }
