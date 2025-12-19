@@ -51,6 +51,130 @@ public sealed class SandboxRuntime
         }
     }
 
+    public SandboxKpiDto GetKpis()
+    {
+        lock (_gate)
+        {
+            if (_state is null)
+            {
+                return new SandboxKpiDto(
+                    ScenarioId: 0,
+                    Running: false,
+                    SimTimeMs: 0,
+                    TimeScale: 1.0,
+                    ItemsTotal: 0,
+                    ItemsCreated: 0,
+                    ItemsAssigned: 0,
+                    ItemsInTransit: 0,
+                    ItemsDelivered: 0,
+                    ItemsCancelled: 0,
+                    ItemsOverdue: 0,
+                    ItemsStuck: 0,
+                    DeliveredOnTime: 0,
+                    DeliveredLate: 0,
+                    RerouteCount: 0,
+                    ActiveEventCount: 0,
+                    VehiclesTotal: 0,
+                    VehiclesIdle: 0,
+                    VehiclesBusy: 0,
+                    VehiclesStuck: 0,
+                    VehiclesFaulted: 0);
+            }
+
+            var state = _state;
+            var sim = state.SimTimeMs;
+
+            var created = 0;
+            var assigned = 0;
+            var inTransit = 0;
+            var delivered = 0;
+            var cancelled = 0;
+            var overdue = 0;
+            var stuckItems = 0;
+
+            foreach (var item in state.ItemsById.Values)
+            {
+                if (item.Status == "created") created++;
+                else if (item.Status == "assigned") assigned++;
+                else if (item.Status == "in_transit") inTransit++;
+                else if (item.Status == "delivered") delivered++;
+                else if (item.Status == "cancelled") cancelled++;
+
+                if (item.Status != "delivered" && sim > item.DeadlineAtMs)
+                {
+                    overdue++;
+                }
+
+                if (item.AssignedVehicleId is not null
+                    && state.VehiclesById.TryGetValue(item.AssignedVehicleId.Value, out var v)
+                    && string.Equals(v.Status, "stuck", StringComparison.OrdinalIgnoreCase))
+                {
+                    stuckItems++;
+                }
+            }
+
+            var deliveredAt = new Dictionary<int, long>();
+            foreach (var ev in state.ItemStatusEvents)
+            {
+                if (!string.Equals(ev.EventType, "已送达", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (!deliveredAt.ContainsKey(ev.ItemId))
+                {
+                    deliveredAt[ev.ItemId] = ev.TsMs;
+                }
+            }
+
+            var onTime = 0;
+            var late = 0;
+            foreach (var (itemId, ts) in deliveredAt)
+            {
+                if (!state.ItemsById.TryGetValue(itemId, out var item))
+                {
+                    continue;
+                }
+
+                if (ts <= item.DeadlineAtMs) onTime++;
+                else late++;
+            }
+
+            var rerouteCount = state.ItemStatusEvents.Count(e => string.Equals(e.EventType, "已重算路线", StringComparison.OrdinalIgnoreCase));
+            var activeEvents = state.NetworkEventsById.Values.Count(e => e.Active);
+
+            var vehiclesEnabled = state.VehiclesById.Values.Where(v => v.Enabled).ToArray();
+            var vehiclesTotal = vehiclesEnabled.Length;
+            var vehiclesIdle = vehiclesEnabled.Count(v => string.Equals(v.Status, "idle", StringComparison.OrdinalIgnoreCase));
+            var vehiclesStuck = vehiclesEnabled.Count(v => string.Equals(v.Status, "stuck", StringComparison.OrdinalIgnoreCase));
+            var vehiclesFaulted = vehiclesEnabled.Count(v => string.Equals(v.Status, "faulted", StringComparison.OrdinalIgnoreCase));
+            var vehiclesBusy = vehiclesTotal - vehiclesIdle - vehiclesStuck - vehiclesFaulted;
+
+            return new SandboxKpiDto(
+                ScenarioId: state.ScenarioId,
+                Running: state.Running,
+                SimTimeMs: sim,
+                TimeScale: state.TimeScale,
+                ItemsTotal: state.ItemsById.Count,
+                ItemsCreated: created,
+                ItemsAssigned: assigned,
+                ItemsInTransit: inTransit,
+                ItemsDelivered: delivered,
+                ItemsCancelled: cancelled,
+                ItemsOverdue: overdue,
+                ItemsStuck: stuckItems,
+                DeliveredOnTime: onTime,
+                DeliveredLate: late,
+                RerouteCount: rerouteCount,
+                ActiveEventCount: activeEvents,
+                VehiclesTotal: vehiclesTotal,
+                VehiclesIdle: vehiclesIdle,
+                VehiclesBusy: Math.Max(0, vehiclesBusy),
+                VehiclesStuck: vehiclesStuck,
+                VehiclesFaulted: vehiclesFaulted);
+        }
+    }
+
     public async Task<SandboxSnapshotMetaDto> CreateSnapshotAsync(string? name, string? kind = null, CancellationToken cancellationToken = default)
     {
         SandboxSnapshotRecordDto record;
