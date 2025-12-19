@@ -709,14 +709,14 @@ public sealed class SandboxRuntime
         return snap;
     }
 
-    public Task<SandboxSnapshotDto> PauseAsync(CancellationToken cancellationToken = default)
+    public async Task<SandboxSnapshotDto> PauseAsync(CancellationToken cancellationToken = default)
     {
         Task? toAwait = null;
         lock (_gate)
         {
             if (_state is null)
             {
-                return Task.FromResult(EmptySnapshot());
+                return EmptySnapshot();
             }
 
             _state.Running = false;
@@ -730,20 +730,23 @@ public sealed class SandboxRuntime
             }
         }
 
-        return AwaitPauseAsync(toAwait);
-    }
-
-    private async Task<SandboxSnapshotDto> AwaitPauseAsync(Task? loopTask)
-    {
-        if (loopTask is not null)
+        if (toAwait is not null)
         {
             try
             {
-                await loopTask.ConfigureAwait(false);
+                await toAwait.ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
             }
+        }
+
+        try
+        {
+            await _writer.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
         }
 
         return GetSnapshot();
