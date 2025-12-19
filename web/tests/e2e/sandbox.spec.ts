@@ -13,6 +13,27 @@ function installConsoleGuard(page: Page) {
   return () => problems
 }
 
+async function loadChengduScenarioOrSkip(page: Page) {
+  const scenarioTrigger = page.getByTestId('scenario-trigger')
+  try {
+    await expect(scenarioTrigger).toBeEnabled({ timeout: 5_000 })
+  } catch {
+    test.skip(true, 'Backend not running or /api/scenarios unavailable')
+  }
+
+  await scenarioTrigger.click()
+  const scenarioItem = page.getByTestId('scenario-item-1')
+  try {
+    await expect(scenarioItem).toBeVisible({ timeout: 5_000 })
+  } catch {
+    test.skip(true, 'Backend not running or /api/scenarios unavailable')
+  }
+
+  await scenarioItem.click()
+
+  await expect(page.getByTestId('btn-start-pause')).toBeEnabled({ timeout: 30_000 })
+}
+
 test('renders HUD and opens SQL drawer', async ({ page }) => {
   const getProblems = installConsoleGuard(page)
   await page.goto('/sandbox')
@@ -37,18 +58,7 @@ test('happy path (requires backend running)', async ({ page }) => {
   const getProblems = installConsoleGuard(page)
   await page.goto('/sandbox')
 
-  const scenarioTrigger = page.getByTestId('scenario-trigger')
-  await expect(scenarioTrigger).toBeEnabled({ timeout: 5_000 })
-  await scenarioTrigger.click()
-  const scenarioName = page.getByText('成都-暴雨夜')
-  try {
-    await expect(scenarioName).toBeVisible({ timeout: 2_000 })
-  } catch {
-    test.skip(true, 'Backend not running or /api/scenarios unavailable')
-  }
-
-  await scenarioName.click()
-  await expect(page.getByTestId('btn-start-pause')).toBeEnabled({ timeout: 30_000 })
+  await loadChengduScenarioOrSkip(page)
 
   await page.getByTestId('btn-start-pause').click()
   await expect(page.getByTestId('sandbox-run-state')).toHaveAttribute('data-state', 'running', { timeout: 10_000 })
@@ -70,18 +80,7 @@ test('time travel: snapshot → trigger event → restore', async ({ page }) => 
   const getProblems = installConsoleGuard(page)
   await page.goto('/sandbox')
 
-  const scenarioTrigger = page.getByTestId('scenario-trigger')
-  await expect(scenarioTrigger).toBeEnabled({ timeout: 5_000 })
-  await scenarioTrigger.click()
-  const scenarioName = page.getByText('成都-暴雨夜')
-  try {
-    await expect(scenarioName).toBeVisible({ timeout: 2_000 })
-  } catch {
-    test.skip(true, 'Backend not running or /api/scenarios unavailable')
-  }
-
-  await scenarioName.click()
-  await expect(page.getByTestId('btn-start-pause')).toBeEnabled({ timeout: 30_000 })
+  await loadChengduScenarioOrSkip(page)
 
   await page.getByTestId('btn-start-pause').click()
   await expect(page.getByTestId('sandbox-run-state')).toHaveAttribute('data-state', 'running', { timeout: 10_000 })
@@ -102,6 +101,76 @@ test('time travel: snapshot → trigger event → restore', async ({ page }) => 
 
   await page.getByTestId(`snapshot-restore-${snapshotId}`).click()
   await expect(page.getByTestId('event-card-2001')).toHaveAttribute('data-active', 'false', { timeout: 10_000 })
+
+  expect(getProblems()).toEqual([])
+})
+
+test('entities panel: select item and follow vehicle', async ({ page }) => {
+  test.setTimeout(120_000)
+  const getProblems = installConsoleGuard(page)
+  await page.goto('/sandbox')
+
+  await loadChengduScenarioOrSkip(page)
+
+  await page.getByTestId('toggle-entities').click()
+  await expect(page.getByTestId('entity-item-1001')).toBeVisible({ timeout: 10_000 })
+
+  await page.getByTestId('entity-item-1001').click()
+  await expect(page.getByTestId('entity-inspector')).toContainText('物品 #1001')
+
+  await page.getByTestId('entity-vehicle-101').click()
+  await expect(page.getByTestId('entity-inspector')).toContainText('车辆 #101')
+
+  await page.getByTestId('entity-follow').click()
+  await expect(page.getByTestId('entity-follow')).toContainText('已跟随')
+
+  await page.getByTestId('entity-clear').click()
+  await expect(page.locator('[data-testid="entity-inspector"]')).toHaveCount(0)
+
+  expect(getProblems()).toEqual([])
+})
+
+test('sql console executes query', async ({ page }) => {
+  test.setTimeout(120_000)
+  const getProblems = installConsoleGuard(page)
+  await page.goto('/sandbox')
+
+  await loadChengduScenarioOrSkip(page)
+
+  await page.getByTestId('open-sql').click()
+  await expect(page.getByTestId('sql-drawer')).toBeVisible({ timeout: 10_000 })
+
+  await page.getByTestId('sql-input').fill('SELECT id,title FROM items ORDER BY id LIMIT 1;')
+  await page.getByTestId('sql-run').click()
+
+  await expect(page.getByTestId('sql-result-table')).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByTestId('sql-result-table')).toContainText('1001')
+
+  expect(getProblems()).toEqual([])
+})
+
+test('replay: loads vehicle positions', async ({ page }) => {
+  test.setTimeout(120_000)
+  const getProblems = installConsoleGuard(page)
+  await page.goto('/sandbox')
+
+  await loadChengduScenarioOrSkip(page)
+
+  for (let i = 0; i < 6; i++) {
+    await page.getByTestId('btn-step').click()
+  }
+
+  await page.getByTestId('open-replay').click()
+  await expect(page.getByTestId('replay-drawer')).toBeVisible({ timeout: 10_000 })
+
+  await page.getByTestId('replay-vehicle-trigger').click()
+  await page.getByTestId('replay-vehicle-101').click()
+
+  await page.getByTestId('replay-enter').click()
+  await expect(page.getByTestId('replay-slider')).toBeEnabled({ timeout: 15_000 })
+
+  const max = await page.getByTestId('replay-slider').getAttribute('max')
+  expect(Number(max ?? '0')).toBeGreaterThan(0)
 
   expect(getProblems()).toEqual([])
 })
