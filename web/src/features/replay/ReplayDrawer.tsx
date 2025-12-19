@@ -392,4 +392,3 @@ export function ReplayDrawer({
 
   return body ? createPortal(content, body) : content
 }
-
