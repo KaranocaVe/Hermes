@@ -187,7 +187,7 @@ public sealed class WorkerHost : IAsyncDisposable
                 DbRequestKind.Ping => new DbResponse(request.RequestId, true, Pong: "pong"),
                 DbRequestKind.ExecuteSql => ExecuteSql(request),
                 DbRequestKind.Shutdown => new DbResponse(request.RequestId, true, Message: "bye"),
-                _ => new DbResponse(request.RequestId, false, new DbError("unknown_request", $"Unknown request kind {request.Kind}.")),
+                _ => new DbResponse(request.RequestId, false, new DbError("unknown_request", $"未知请求类型：{request.Kind}")),
             };
         }
         catch (Exception ex)
@@ -211,7 +211,7 @@ public sealed class WorkerHost : IAsyncDisposable
     {
         if (string.IsNullOrWhiteSpace(request.Sql))
         {
-            return new DbResponse(request.RequestId, false, new DbError("bad_request", "SQL is required."));
+            return new DbResponse(request.RequestId, false, new DbError("bad_request", "SQL 不能为空。"));
         }
 
         var result = _sql.Execute(request.Sql, _db);
