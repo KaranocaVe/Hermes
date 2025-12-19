@@ -1,5 +1,15 @@
 @import '@heroui/styles';
 
+:root {
+  --hud-overlay-bg: rgba(11, 16, 32, 0.92);
+  --hud-overlay-bg-gradient: linear-gradient(180deg, rgba(11, 16, 32, 0.94), rgba(11, 16, 32, 0.86));
+  --hud-overlay-fg: rgba(231, 236, 255, 0.92);
+  --hud-overlay-border: rgba(231, 236, 255, 0.12);
+  --hud-overlay-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+  --hud-overlay-inner: inset 0 1px 0 rgba(231, 236, 255, 0.06);
+  --hud-backdrop: rgba(0, 0, 0, 0.55);
+}
+
 html,
 body,
 #root {
