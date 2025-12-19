@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Dotnet tests
+        run: dotnet test Hermes.sln -c Release
+
+      - name: Web deps (npm ci)
+        run: npm -C web ci
+
+      - name: Web unit tests (vitest)
+        run: npm -C web run test:run
+
+      - name: Web build
+        run: npm -C web run build
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('web/package-lock.json') }}
+
+      - name: Install Playwright (chromium)
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+
+      - name: Web e2e:full
+        run: npm -C web run e2e:full
