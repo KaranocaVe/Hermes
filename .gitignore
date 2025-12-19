@@ -40,6 +40,12 @@ ehthumbs.db
 web/node_modules/
 web/dist/
 web/.vite/
+web/test-results/
+web/playwright-report/
+
+# Local e2e helpers
+.e2e/
+logs/
 
 # NuGet packages
 *.nupkg
