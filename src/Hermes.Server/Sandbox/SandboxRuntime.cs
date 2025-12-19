@@ -23,6 +23,7 @@ public sealed class SandboxRuntime
     private SandboxState? _state;
     private CancellationTokenSource? _loopCts;
     private Task? _loopTask;
+    private long _snapshotSeq;
 
     public SandboxRuntime(
         IHermesDbSession db,
@@ -1697,8 +1698,10 @@ public sealed class SandboxRuntime
             state.SimTimeMs);
     }
 
-    private static SandboxSnapshotDto BuildSnapshotLocked(SandboxState state)
+    private SandboxSnapshotDto BuildSnapshotLocked(SandboxState state)
     {
+        var seq = Interlocked.Increment(ref _snapshotSeq);
+
         var vehicles = state.VehiclesById.Values
             .Where(v => v.Enabled)
             .OrderBy(v => v.Id)
@@ -1721,11 +1724,11 @@ public sealed class SandboxRuntime
 
         var latest = state.LatestEvents.TakeLast(20).ToArray();
 
-        return new SandboxSnapshotDto(state.Running, state.SimTimeMs, state.TimeScale, vehicles, routes, areas, latest);
+        return new SandboxSnapshotDto(seq, state.Running, state.SimTimeMs, state.TimeScale, vehicles, routes, areas, latest);
     }
 
     private static SandboxSnapshotDto EmptySnapshot()
-        => new(false, 0, 1.0, Array.Empty<SandboxVehicleDto>(), Array.Empty<SandboxRouteDto>(), Array.Empty<SandboxEventAreaDto>(), Array.Empty<SandboxUiEventDto>());
+        => new(0, false, 0, 1.0, Array.Empty<SandboxVehicleDto>(), Array.Empty<SandboxRouteDto>(), Array.Empty<SandboxEventAreaDto>(), Array.Empty<SandboxUiEventDto>());
 
     private static void PushUiLocked(SandboxState state, string kind, string message, int? itemId = null, int? vehicleId = null)
     {

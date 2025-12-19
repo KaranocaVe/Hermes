@@ -1,6 +1,7 @@
 namespace Hermes.Server.Sandbox;
 
 public sealed record SandboxSnapshotDto(
+    long Seq,
     bool Running,
     long SimTimeMs,
     double TimeScale,
