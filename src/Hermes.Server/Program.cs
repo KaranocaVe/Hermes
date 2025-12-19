@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using Hermes.Protocol;
+using Hermes.Server.Demo;
 using Hermes.Server.Db;
 using Hermes.Server.Road;
 using Hermes.Server.Scenarios;
@@ -84,6 +85,7 @@ public class Program
         builder.Services.AddSingleton<SandboxDbWriter>();
         builder.Services.AddHostedService(sp => sp.GetRequiredService<SandboxDbWriter>());
         builder.Services.AddSingleton<SandboxRuntime>();
+        builder.Services.AddSingleton<SandboxDemoDirector>();
 
         var app = builder.Build();
 
