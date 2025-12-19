@@ -10,14 +10,14 @@
   inset: 0;
   padding: 16px;
   display: grid;
-  grid-template-columns: minmax(240px, 360px) 1fr minmax(240px, 360px);
+  grid-template-columns: minmax(200px, 320px) 1fr minmax(200px, 320px);
   grid-template-rows: auto 1fr auto;
   gap: 12px;
   pointer-events: none;
 }
 
 .hudLayerNoRight {
-  grid-template-columns: minmax(240px, 360px) 1fr;
+  grid-template-columns: minmax(200px, 320px) 1fr;
 }
 
 .hudTopLeft {
