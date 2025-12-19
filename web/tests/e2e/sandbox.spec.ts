@@ -4,12 +4,21 @@ test.describe.configure({ mode: 'serial' })
 
 function installConsoleGuard(page: Page) {
   const problems: string[] = []
+  const stripAnsi = (value: string) => value.replace(/\u001b\[[0-9;]*m/g, '')
+  const isIgnorableWarning = (text: string) => {
+    const plain = stripAnsi(text)
+    if (plain.includes('[HeroUI]')) return true
+    if (plain.includes('GL Driver Message') && plain.includes('ReadPixels')) return true
+    return false
+  }
+
   page.on('pageerror', (e) => {
     problems.push(`pageerror: ${e.message}`)
   })
   page.on('console', (m) => {
     const text = m.text()
     if (m.type() === 'error') problems.push(`console.error: ${text}`)
+    if (m.type() === 'warning' && !isIgnorableWarning(text)) problems.push(`console.warn: ${text}`)
     if (text.includes('If you do not provide a visible label')) problems.push(text)
     if (text.includes('cannot be a descendant')) problems.push(text)
     if (text.includes('hydration error')) problems.push(text)
