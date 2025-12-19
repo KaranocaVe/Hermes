@@ -159,6 +159,65 @@ test('happy path (requires backend running)', async ({ page }) => {
   expect(getProblems()).toEqual([])
 })
 
+test('map interaction: click route selects item', async ({ page }) => {
+  test.setTimeout(120_000)
+  const getProblems = installConsoleGuard(page)
+  await page.goto('/sandbox')
+
+  await loadChengduScenarioOrSkip(page)
+
+  await page.getByTestId('btn-start-pause').click()
+  await expect(page.getByTestId('sandbox-run-state')).toHaveAttribute('data-state', 'running', { timeout: 10_000 })
+
+  const clickInfo = await page
+    .waitForFunction(() => {
+      const map = (window as any).__hermes_map as any
+      if (!map || typeof map.isStyleLoaded !== 'function' || !map.isStyleLoaded()) return null
+
+      const canvas = map.getCanvasContainer?.() as HTMLElement | undefined
+      if (!canvas) return null
+      const rect = canvas.getBoundingClientRect()
+
+      try {
+        const features = map.queryRenderedFeatures({ layers: ['routes-line'] })
+        for (const f of features) {
+          const coords = f?.geometry?.coordinates as unknown
+          if (!Array.isArray(coords) || coords.length < 2) continue
+
+          const step = Math.max(1, Math.floor(coords.length / 8))
+          for (let i = Math.floor(coords.length / 2); i < coords.length; i += step) {
+            const pt = coords[i] as unknown
+            if (!Array.isArray(pt) || pt.length < 2) continue
+            const lng = pt[0]
+            const lat = pt[1]
+            if (typeof lng !== 'number' || typeof lat !== 'number') continue
+
+            const projected = map.project([lng, lat])
+            const x = Math.round(rect.left + projected.x)
+            const y = Math.round(rect.top + projected.y)
+            const el = document.elementFromPoint(x, y)
+            if (!el || !canvas.contains(el)) continue
+
+            const itemId = Number(f?.properties?.itemId)
+            if (!Number.isFinite(itemId)) continue
+            return { x, y, itemId }
+          }
+        }
+        return null
+      } catch {
+        return null
+      }
+    }, null, { timeout: 15_000 })
+    .then((h) => h.jsonValue() as Promise<{ x: number; y: number; itemId: number }>)
+
+  await page.mouse.click(clickInfo.x, clickInfo.y)
+
+  await page.getByTestId('toggle-entities').click()
+  await expect(page.getByTestId('entity-inspector')).toContainText(`物品 #${clickInfo.itemId}`, { timeout: 10_000 })
+
+  expect(getProblems()).toEqual([])
+})
+
 test('time travel: snapshot → trigger event → restore', async ({ page }) => {
   test.setTimeout(120_000)
   const getProblems = installConsoleGuard(page)
