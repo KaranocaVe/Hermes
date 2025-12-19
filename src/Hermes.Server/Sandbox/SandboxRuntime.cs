@@ -437,6 +437,10 @@ public sealed class SandboxRuntime
 
             var targetKind = string.Equals(v.Status, "to_pickup", StringComparison.OrdinalIgnoreCase) ? "pickup"
                 : string.Equals(v.Status, "delivering", StringComparison.OrdinalIgnoreCase) ? "dropoff"
+                : string.Equals(v.Status, "faulted", StringComparison.OrdinalIgnoreCase)
+                    ? string.Equals(item.Status, "assigned", StringComparison.OrdinalIgnoreCase) ? "pickup"
+                    : string.Equals(item.Status, "in_transit", StringComparison.OrdinalIgnoreCase) ? "dropoff"
+                    : null
                 : null;
             if (targetKind is null)
             {
