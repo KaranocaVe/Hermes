@@ -192,10 +192,20 @@ public sealed class WorkerHost : IAsyncDisposable
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Request failed");
+            if (IsBenignException(ex))
+            {
+                _logger.LogDebug(ex, "Request failed (benign)");
+            }
+            else
+            {
+                _logger.LogError(ex, "Request failed");
+            }
             return new DbResponse(request.RequestId, false, new DbError("exception", ex.Message, ex.ToString()));
         }
     }
+
+    private static bool IsBenignException(Exception ex)
+        => ex is InvalidOperationException && ex.Message.Contains("already exists", StringComparison.OrdinalIgnoreCase);
 
     private DbResponse ExecuteSql(DbRequest request)
     {
