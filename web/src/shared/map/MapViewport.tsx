@@ -511,102 +511,102 @@ export function MapViewport({
         },
       })
 
-      map.addLayer({
-        id: 'eventAreas-hover',
-        type: 'line',
-        source: 'eventAreas',
+	      map.addLayer({
+	        id: 'eventAreas-hover',
+	        type: 'line',
+	        source: 'eventAreas',
         filter: ['==', ['get', 'id'], -1],
         paint: {
           'line-color': '#ffffff',
           'line-width': 3.5,
           'line-opacity': 0.75,
-        },
-      })
+	        },
+	      })
 
-      map.addLayer({
-        id: 'routes-glow',
-        type: 'line',
-        source: 'routes',
-        layout: {
-          'line-join': 'round',
-          'line-cap': 'round',
-        },
-        paint: {
-          'line-color': [
-            'match',
-            ['get', 'planType'],
-            'FASTEST',
-            '#ff3366',
-            'CHEAPEST',
-            '#33dd88',
-            'BEST',
-            '#33bbff',
-            'AIR_ONLY',
-            '#ffaa33',
-            '#888888',
-          ],
-          'line-width': [
-            'interpolate',
-            ['linear'],
-            ['zoom'],
-            10,
-            ['case', ['boolean', ['get', 'selected'], false], 6, 3.5],
-            15,
-            ['case', ['boolean', ['get', 'selected'], false], 12, 7],
-            17,
-            ['case', ['boolean', ['get', 'selected'], false], 16, 10],
-          ],
-          'line-opacity': [
-            'interpolate',
-            ['linear'],
-            ['zoom'],
-            10,
-            ['case', ['boolean', ['get', 'selected'], false], 0.22, 0.11],
-            15,
-            ['case', ['boolean', ['get', 'selected'], false], 0.36, 0.18],
-            17,
-            ['case', ['boolean', ['get', 'selected'], false], 0.42, 0.22],
-          ],
-          'line-blur': ['interpolate', ['linear'], ['zoom'], 10, 1.3, 16, 2.2],
-        },
-      })
+	      map.addLayer({
+	        id: 'routes-glow',
+	        type: 'line',
+	        source: 'routes',
+	        layout: {
+	          'line-join': 'round',
+	          'line-cap': 'round',
+	        },
+	        paint: {
+	          'line-color': [
+	            'match',
+	            ['get', 'planType'],
+	            'FASTEST',
+	            '#ff3366',
+	            'CHEAPEST',
+	            '#33dd88',
+	            'BEST',
+	            '#33bbff',
+	            'AIR_ONLY',
+	            '#ffaa33',
+	            '#888888',
+	          ],
+	          'line-width': [
+	            'interpolate',
+	            ['linear'],
+	            ['zoom'],
+	            10,
+	            ['case', ['boolean', ['get', 'selected'], false], 6, 3.5],
+	            15,
+	            ['case', ['boolean', ['get', 'selected'], false], 12, 7],
+	            17,
+	            ['case', ['boolean', ['get', 'selected'], false], 16, 10],
+	          ],
+	          'line-opacity': [
+	            'interpolate',
+	            ['linear'],
+	            ['zoom'],
+	            10,
+	            ['case', ['boolean', ['get', 'selected'], false], 0.22, 0.11],
+	            15,
+	            ['case', ['boolean', ['get', 'selected'], false], 0.36, 0.18],
+	            17,
+	            ['case', ['boolean', ['get', 'selected'], false], 0.42, 0.22],
+	          ],
+	          'line-blur': ['interpolate', ['linear'], ['zoom'], 10, 1.3, 16, 2.2],
+	        },
+	      })
 
-      map.addLayer({
-        id: 'routes-line',
-        type: 'line',
-        source: 'routes',
-        layout: {
-          'line-join': 'round',
-          'line-cap': 'round',
-        },
-        paint: {
-          'line-color': [
-            'match',
-            ['get', 'planType'],
-            'FASTEST',
-            '#ff3366',
-            'CHEAPEST',
-            '#33dd88',
-            'BEST',
-            '#33bbff',
-            'AIR_ONLY',
-            '#ffaa33',
-            '#888888',
-          ],
-          'line-width': [
-            'interpolate',
-            ['linear'],
-            ['zoom'],
-            10,
-            ['case', ['boolean', ['get', 'selected'], false], 3.5, 2.2],
-            15,
-            ['case', ['boolean', ['get', 'selected'], false], 5.2, 3.6],
-            17,
-            ['case', ['boolean', ['get', 'selected'], false], 6, 4.3],
-          ],
-          'line-opacity': ['case', ['boolean', ['get', 'selected'], false], 0.92, 0.58],
-        },
-      })
+	      map.addLayer({
+	        id: 'routes-line',
+	        type: 'line',
+	        source: 'routes',
+	        layout: {
+	          'line-join': 'round',
+	          'line-cap': 'round',
+	        },
+	        paint: {
+	          'line-color': [
+	            'match',
+	            ['get', 'planType'],
+	            'FASTEST',
+	            '#ff3366',
+	            'CHEAPEST',
+	            '#33dd88',
+	            'BEST',
+	            '#33bbff',
+	            'AIR_ONLY',
+	            '#ffaa33',
+	            '#888888',
+	          ],
+	          'line-width': [
+	            'interpolate',
+	            ['linear'],
+	            ['zoom'],
+	            10,
+	            ['case', ['boolean', ['get', 'selected'], false], 3.5, 2.2],
+	            15,
+	            ['case', ['boolean', ['get', 'selected'], false], 5.2, 3.6],
+	            17,
+	            ['case', ['boolean', ['get', 'selected'], false], 6, 4.3],
+	          ],
+	          'line-opacity': ['case', ['boolean', ['get', 'selected'], false], 0.92, 0.58],
+	        },
+	      })
 
       map.addLayer({
         id: 'routes-hover',
