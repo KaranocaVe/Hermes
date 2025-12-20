@@ -233,6 +233,37 @@ public sealed class SandboxApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ItemRoute_WithBest_And_AirOnly_Works()
+    {
+        var client = _client ?? throw new InvalidOperationException("Client not ready.");
+
+        var load1 = await client.PostAsync("/api/scenarios/load/1", content: null);
+        Assert.True(load1.IsSuccessStatusCode);
+
+        var step1 = await client.PostAsync("/api/sandbox/step", content: null);
+        Assert.True(step1.IsSuccessStatusCode);
+
+        var best = await client.GetFromJsonAsync<JsonElement>("/api/items/1001/route?plan=BEST");
+        Assert.Equal(JsonValueKind.Object, best.ValueKind);
+        Assert.Equal("BEST", best.GetProperty("planType").GetString());
+        Assert.True(best.GetProperty("polyline").GetArrayLength() > 1);
+
+        var unknown = await client.GetAsync("/api/items/1001/route?plan=NOPE");
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, unknown.StatusCode);
+
+        var load2 = await client.PostAsync("/api/scenarios/load/2", content: null);
+        Assert.True(load2.IsSuccessStatusCode);
+
+        var step2 = await client.PostAsync("/api/sandbox/step", content: null);
+        Assert.True(step2.IsSuccessStatusCode);
+
+        var airOnly = await client.GetFromJsonAsync<JsonElement>("/api/items/2001/route?plan=AIR_ONLY");
+        Assert.Equal(JsonValueKind.Object, airOnly.ValueKind);
+        Assert.Equal("AIR_ONLY", airOnly.GetProperty("planType").GetString());
+        Assert.True(airOnly.GetProperty("polyline").GetArrayLength() > 1);
+    }
+
+    [Fact]
     public async Task Snapshot_Restore_Works()
     {
         var client = _client ?? throw new InvalidOperationException("Client not ready.");
@@ -295,6 +326,48 @@ public sealed class SandboxApiTests : IAsyncLifetime
         var kpis2 = await client.GetFromJsonAsync<JsonElement>("/api/kpis");
         Assert.Equal(1, kpis2.GetProperty("scenarioId").GetInt32());
         Assert.True(kpis2.GetProperty("running").GetBoolean());
+    }
+
+    [Fact]
+    public async Task RoutingSettings_Get_And_Set_Works()
+    {
+        var client = _client ?? throw new InvalidOperationException("Client not ready.");
+
+        var initial = await client.GetFromJsonAsync<JsonElement>("/api/sandbox/routing-settings");
+        Assert.Equal(30, initial.GetProperty("bestDistancePenaltySecondsPerKm").GetInt32());
+
+        var set = await client.PostAsJsonAsync("/api/sandbox/routing-settings", new { bestDistancePenaltySecondsPerKm = 80 });
+        Assert.True(set.IsSuccessStatusCode);
+        var updated = await set.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(80, updated.GetProperty("bestDistancePenaltySecondsPerKm").GetInt32());
+    }
+
+    [Fact]
+    public async Task PlanTree_Works()
+    {
+        var client = _client ?? throw new InvalidOperationException("Client not ready.");
+
+        var load = await client.PostAsync("/api/scenarios/load/1", content: null);
+        Assert.True(load.IsSuccessStatusCode);
+
+        var tree = await client.GetFromJsonAsync<JsonElement>("/api/items/plan-tree");
+        Assert.Equal(1, tree.GetProperty("scenarioId").GetInt32());
+
+        var plans = tree.GetProperty("plans");
+        Assert.Equal(JsonValueKind.Array, plans.ValueKind);
+
+        var byType = plans.EnumerateArray().ToDictionary(p => p.GetProperty("planType").GetString() ?? string.Empty);
+        Assert.Contains("FASTEST", byType.Keys);
+        Assert.Contains("CHEAPEST", byType.Keys);
+        Assert.Contains("BEST", byType.Keys);
+        Assert.Contains("AIR_ONLY", byType.Keys);
+
+        var fastest = byType["FASTEST"];
+        var p0 = fastest
+            .GetProperty("buckets")
+            .EnumerateArray()
+            .First(b => b.GetProperty("bucketId").GetString() == "P0");
+        Assert.Contains(p0.GetProperty("items").EnumerateArray(), i => i.GetProperty("id").GetInt32() == 1001);
     }
 
     [Fact]
@@ -401,6 +474,81 @@ public sealed class SandboxApiTests : IAsyncLifetime
         Assert.Contains(status.EnumerateArray(), e => e.TryGetProperty("eventType", out var t) && t.GetString() == "已重算路线");
     }
 
+    [Fact]
+    public async Task NoFlyZone_AirOnly_Falls_Back_To_Ground_Best_Works()
+    {
+        var client = _client ?? throw new InvalidOperationException("Client not ready.");
+
+        var load = await client.PostAsync("/api/scenarios/load/2", content: null);
+        Assert.True(load.IsSuccessStatusCode);
+
+        var step = await client.PostAsync("/api/sandbox/step", content: null);
+        Assert.True(step.IsSuccessStatusCode);
+
+        var before = await client.GetFromJsonAsync<JsonElement>("/api/items/2001/route?plan=AIR_ONLY");
+        Assert.Equal("AIR_ONLY", before.GetProperty("planType").GetString());
+        Assert.True(before.GetProperty("polyline").GetArrayLength() > 1);
+
+        var trigger = await client.PostAsJsonAsync("/api/network-events/3001/trigger", new { durationMs = 600_000 });
+        Assert.True(trigger.IsSuccessStatusCode);
+
+        var after = await client.GetFromJsonAsync<JsonElement>("/api/items/2001/route?plan=AIR_ONLY");
+        Assert.Equal("BEST", after.GetProperty("planType").GetString());
+        Assert.True(after.GetProperty("polyline").GetArrayLength() > 1);
+    }
+
+    [Fact]
+    public async Task NoFlyZone_Deactivate_Makes_Drone_Takeoff_Again_Works()
+    {
+        var client = _client ?? throw new InvalidOperationException("Client not ready.");
+
+        var load = await client.PostAsync("/api/scenarios/load/2", content: null);
+        Assert.True(load.IsSuccessStatusCode);
+
+        var step = await client.PostAsync("/api/sandbox/step", content: null);
+        Assert.True(step.IsSuccessStatusCode);
+
+        var trigger = await client.PostAsJsonAsync("/api/network-events/3001/trigger", new { durationMs = 600_000 });
+        Assert.True(trigger.IsSuccessStatusCode);
+
+        var itemAfterTrigger = await client.GetFromJsonAsync<JsonElement>("/api/items/2001");
+        var polyAfterTrigger = itemAfterTrigger.GetProperty("route").GetProperty("polyline");
+        Assert.True(polyAfterTrigger.GetArrayLength() >= 3);
+
+        var deactivate = await client.PostAsync("/api/network-events/3001/deactivate", content: null);
+        Assert.True(deactivate.IsSuccessStatusCode);
+
+        var itemAfterDeactivate = await client.GetFromJsonAsync<JsonElement>("/api/items/2001");
+        var polyAfterDeactivate = itemAfterDeactivate.GetProperty("route").GetProperty("polyline");
+        Assert.Equal(2, polyAfterDeactivate.GetArrayLength());
+    }
+
+    [Fact]
+    public async Task NoFlyZone_Expire_Makes_Drone_Takeoff_Again_Works()
+    {
+        var client = _client ?? throw new InvalidOperationException("Client not ready.");
+
+        var load = await client.PostAsync("/api/scenarios/load/2", content: null);
+        Assert.True(load.IsSuccessStatusCode);
+
+        var step = await client.PostAsync("/api/sandbox/step", content: null);
+        Assert.True(step.IsSuccessStatusCode);
+
+        var trigger = await client.PostAsJsonAsync("/api/network-events/3001/trigger", new { durationMs = 500 });
+        Assert.True(trigger.IsSuccessStatusCode);
+
+        var itemAfterTrigger = await client.GetFromJsonAsync<JsonElement>("/api/items/2001");
+        var polyAfterTrigger = itemAfterTrigger.GetProperty("route").GetProperty("polyline");
+        Assert.True(polyAfterTrigger.GetArrayLength() >= 3);
+
+        var stepToExpire = await client.PostAsync("/api/sandbox/step", content: null);
+        Assert.True(stepToExpire.IsSuccessStatusCode);
+
+        var itemAfterExpire = await client.GetFromJsonAsync<JsonElement>("/api/items/2001");
+        var polyAfterExpire = itemAfterExpire.GetProperty("route").GetProperty("polyline");
+        Assert.Equal(2, polyAfterExpire.GetArrayLength());
+    }
+
     private sealed class TestFactory : WebApplicationFactory<Hermes.Server.Program>
     {
         private readonly string _pipeName;
@@ -459,6 +607,9 @@ public sealed class SandboxApiTests : IAsyncLifetime
                 Items: new[]
                 {
                     new ItemSeed(1001, "Med-1", "medical", 1, 3, false, 1730003600000, 2.0, 5000, 90, "FASTEST", "created", null, null),
+                    new ItemSeed(1002, "Relief-1", "relief", 1, 3, false, 1730007200000, 8.0, 300, 75, "CHEAPEST", "created", null, null),
+                    new ItemSeed(1003, "Venue-1", "venue", 1, 3, false, 1730010800000, 4.0, 800, 65, "BEST", "created", null, null),
+                    new ItemSeed(1004, "Air-Only-1", "relief", 1, 3, true, 1730010800000, 1.0, 120, 55, "AIR_ONLY", "created", null, null),
                 },
                 NetworkEvents: new[]
                 {
