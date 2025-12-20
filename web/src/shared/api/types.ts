@@ -119,6 +119,35 @@ export type ItemDto = {
   updatedAtMs: number
 }
 
+export type PlanTreeItemNodeDto = {
+  id: number
+  title: string
+  status: ItemStatus
+  category: string
+  priority: number
+  deadlineAtMs: number
+  assignedVehicleId: number | null
+}
+
+export type PlanTreeBucketNodeDto = {
+  bucketId: string
+  label: string
+  count: number
+  items: PlanTreeItemNodeDto[]
+}
+
+export type PlanTreePlanNodeDto = {
+  planType: PlanType
+  totalCount: number
+  buckets: PlanTreeBucketNodeDto[]
+}
+
+export type PlanTreeDto = {
+  scenarioId: number
+  simTimeMs: number
+  plans: PlanTreePlanNodeDto[]
+}
+
 export type NetworkEventType = 'RoadClosure' | 'SpeedLimit' | 'PriorityLane' | 'NoFlyZone' | 'NewOrders' | string
 
 export type NetworkEventScope = { type: 'bbox'; bbox: Bbox } | { type: string; [key: string]: unknown }

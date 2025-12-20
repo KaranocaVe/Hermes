@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Card, Input, Tabs } from '@heroui/react'
+import { Accordion, Button, Card, Chip, Input, Tabs, Tooltip } from '@heroui/react'
 import dayjs from 'dayjs'
-import { X } from 'lucide-react'
+import { FolderTree, MapPin, Package, Truck, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import { hermesApi } from '@/shared/api/hermesApi'
@@ -24,6 +24,15 @@ function includesInsensitive(value: string, search: string) {
   if (!search) return true
   return value.toLowerCase().includes(search.toLowerCase())
 }
+
+const REROUTE_PLAN_TYPES = [
+  { id: 'FASTEST', label: '最短时间', short: '时效' },
+  { id: 'CHEAPEST', label: '最低成本', short: '成本' },
+  { id: 'BEST', label: '综合最优', short: '综合' },
+  { id: 'AIR_ONLY', label: '航空优先', short: '航空' },
+] as const
+
+type ReroutePlanType = (typeof REROUTE_PLAN_TYPES)[number]['id']
 
 export function EntitiesPanel({ enabled, onClose }: { enabled: boolean; onClose?: () => void }) {
   const queryClient = useQueryClient()
@@ -56,10 +65,19 @@ export function EntitiesPanel({ enabled, onClose }: { enabled: boolean; onClose?
     enabled: enabled && !!scenarioId,
   })
 
+  const planTreeQuery = useQuery({
+    queryKey: ['plan-tree', scenarioId],
+    queryFn: hermesApi.getPlanTree,
+    enabled: enabled && !!scenarioId,
+    refetchOnWindowFocus: false,
+  })
+
   const itemsError = itemsQuery.error instanceof ApiError ? itemsQuery.error.message : itemsQuery.error ? String(itemsQuery.error) : null
   const vehiclesError =
     vehiclesQuery.error instanceof ApiError ? vehiclesQuery.error.message : vehiclesQuery.error ? String(vehiclesQuery.error) : null
   const nodesError = nodesQuery.error instanceof ApiError ? nodesQuery.error.message : nodesQuery.error ? String(nodesQuery.error) : null
+  const planTreeError =
+    planTreeQuery.error instanceof ApiError ? planTreeQuery.error.message : planTreeQuery.error ? String(planTreeQuery.error) : null
 
   const nodesById = useMemo(() => new Map((nodesQuery.data ?? []).map((n) => [n.id, n])), [nodesQuery.data])
   const selectedItem = useMemo(
@@ -87,7 +105,7 @@ export function EntitiesPanel({ enabled, onClose }: { enabled: boolean; onClose?
   })
 
   const rerouteItemMutation = useMutation({
-    mutationFn: (itemId: number) => hermesApi.rerouteItem(itemId),
+    mutationFn: ({ itemId, planType }: { itemId: number; planType: string }) => hermesApi.rerouteItem(itemId, planType),
     onSuccess: (snapshot) => {
       setSnapshot(snapshot)
       toast.success('已手动重算路线')
@@ -118,13 +136,21 @@ export function EntitiesPanel({ enabled, onClose }: { enabled: boolean; onClose?
   })
 
   const [search, setSearch] = useState('')
-  const [tabKey, setTabKey] = useState<'items' | 'vehicles' | 'nodes'>('items')
+  const [tabKey, setTabKey] = useState<'items' | 'vehicles' | 'nodes' | 'plans'>('items')
+  const [reroutePlanType, setReroutePlanType] = useState<ReroutePlanType>('FASTEST')
 
   useEffect(() => {
+    if (tabKey === 'plans') return
     if (selectedVehicleId) setTabKey('vehicles')
     else if (selectedNodeId) setTabKey('nodes')
     else if (selectedItemId) setTabKey('items')
   }, [selectedItemId, selectedNodeId, selectedVehicleId])
+
+  useEffect(() => {
+    const plan = selectedItem?.planType
+    if (plan === 'FASTEST' || plan === 'CHEAPEST' || plan === 'BEST' || plan === 'AIR_ONLY') setReroutePlanType(plan)
+    else if (selectedItem) setReroutePlanType('FASTEST')
+  }, [selectedItem?.id, selectedItem?.planType])
 
   const items = useMemo(() => {
     const list = itemsQuery.data ?? []
@@ -144,10 +170,40 @@ export function EntitiesPanel({ enabled, onClose }: { enabled: boolean; onClose?
     return list.filter((v) => includesInsensitive(String(v.id), search) || includesInsensitive(v.name, search))
   }, [search, vehiclesQuery.data])
 
+  const planTree = useMemo(() => {
+    const data = planTreeQuery.data
+    if (!data) return null
+    if (!search) return data
+    const text = search.trim()
+    if (!text) return data
+
+    const plans = data.plans
+      .map((plan) => {
+        const buckets = plan.buckets
+          .map((bucket) => ({
+            ...bucket,
+            items: bucket.items.filter((item) => includesInsensitive(String(item.id), text) || includesInsensitive(item.title, text)),
+          }))
+          .filter((b) => b.items.length > 0)
+
+        const totalCount = buckets.reduce((acc, b) => acc + b.items.length, 0)
+        if (totalCount <= 0) return null
+        return { ...plan, totalCount, buckets }
+      })
+      .filter((p): p is NonNullable<typeof p> => !!p)
+
+    return { ...data, plans }
+  }, [planTreeQuery.data, search])
+
   const selectedKind = selectedItemId !== null ? 'item' : selectedVehicleId !== null ? 'vehicle' : selectedNodeId !== null ? 'node' : null
 
+  const itemCount = itemsQuery.data?.length ?? null
+  const vehicleCount = vehiclesQuery.data?.length ?? null
+  const nodeCount = nodesQuery.data?.length ?? null
+  const planCount = planTreeQuery.data ? planTreeQuery.data.plans.reduce((acc, p) => acc + p.totalCount, 0) : null
+
   return (
-    <HudCard>
+    <HudCard scrollable data-testid="entities-card">
       <Card.Header className={styles.stickyHeader}>
         <div className={styles.headerRow}>
           <div style={{ display: 'grid', gap: 2 }}>
@@ -289,17 +345,39 @@ export function EntitiesPanel({ enabled, onClose }: { enabled: boolean; onClose?
                 ) : null}
               </div>
 
-              <div className={styles.inspectorActions}>
-                {selectedItem ? (
-                  <>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onPress={() => rerouteItemMutation.mutate(selectedItem.id)}
-                      isDisabled={
-                        !enabled ||
-                        rerouteItemMutation.isPending ||
-                        cancelItemMutation.isPending ||
+	              <div className={styles.inspectorActions}>
+	                {selectedItem ? (
+	                  <>
+	                    <div className={styles.planPick} data-testid="item-plan-picker">
+	                      {REROUTE_PLAN_TYPES.map((p) => (
+	                        <Button
+	                          key={p.id}
+	                          size="sm"
+	                          variant={reroutePlanType === p.id ? 'primary' : 'secondary'}
+	                          onPress={() => setReroutePlanType(p.id)}
+	                          aria-label={p.label}
+	                          isDisabled={
+	                            !enabled ||
+	                            rerouteItemMutation.isPending ||
+	                            cancelItemMutation.isPending ||
+	                            selectedItem.status === 'delivered' ||
+	                            selectedItem.status === 'cancelled' ||
+	                            !selectedItem.assignedVehicleId
+	                          }
+	                          data-testid={`item-plan-${p.id}`}
+	                        >
+	                          {p.short}
+	                        </Button>
+	                      ))}
+	                    </div>
+	                    <Button
+	                      size="sm"
+	                      variant="secondary"
+	                      onPress={() => rerouteItemMutation.mutate({ itemId: selectedItem.id, planType: reroutePlanType })}
+	                      isDisabled={
+	                        !enabled ||
+	                        rerouteItemMutation.isPending ||
+	                        cancelItemMutation.isPending ||
                         selectedItem.status === 'delivered' ||
                         selectedItem.status === 'cancelled' ||
                         !selectedItem.assignedVehicleId
@@ -367,20 +445,71 @@ export function EntitiesPanel({ enabled, onClose }: { enabled: boolean; onClose?
           aria-label="实体列表"
           selectedKey={tabKey}
           onSelectionChange={(key) => {
-            if (key === 'items' || key === 'vehicles' || key === 'nodes') setTabKey(key)
+            if (key === 'items' || key === 'vehicles' || key === 'nodes' || key === 'plans') setTabKey(key)
           }}
           className={styles.tabs}
           data-testid="entities-tabs"
         >
-          <Tabs.List>
-            <Tabs.Tab id="items" data-testid="entities-tab-items">
-              物品 {itemsQuery.data ? `(${itemsQuery.data.length})` : ''}
+        <Tabs.List>
+            <Tabs.Tab id="items" data-testid="entities-tab-items" aria-label="物品">
+              <Tooltip>
+                <Tooltip.Trigger asChild>
+                  <span className={styles.tabLabel}>
+                    <Package size={14} aria-hidden />
+                    {itemCount !== null ? (
+                      <Chip size="sm" variant="secondary">
+                        {itemCount}
+                      </Chip>
+                    ) : null}
+                  </span>
+                </Tooltip.Trigger>
+                <Tooltip.Content>物品{itemCount !== null ? `：${itemCount}` : ''}</Tooltip.Content>
+              </Tooltip>
             </Tabs.Tab>
-            <Tabs.Tab id="vehicles" data-testid="entities-tab-vehicles">
-              车辆 {vehiclesQuery.data ? `(${vehiclesQuery.data.length})` : ''}
+            <Tabs.Tab id="vehicles" data-testid="entities-tab-vehicles" aria-label="车辆">
+              <Tooltip>
+                <Tooltip.Trigger asChild>
+                  <span className={styles.tabLabel}>
+                    <Truck size={14} aria-hidden />
+                    {vehicleCount !== null ? (
+                      <Chip size="sm" variant="secondary">
+                        {vehicleCount}
+                      </Chip>
+                    ) : null}
+                  </span>
+                </Tooltip.Trigger>
+                <Tooltip.Content>车辆{vehicleCount !== null ? `：${vehicleCount}` : ''}</Tooltip.Content>
+              </Tooltip>
             </Tabs.Tab>
-            <Tabs.Tab id="nodes" data-testid="entities-tab-nodes">
-              节点 {nodesQuery.data ? `(${nodesQuery.data.length})` : ''}
+            <Tabs.Tab id="nodes" data-testid="entities-tab-nodes" aria-label="节点">
+              <Tooltip>
+                <Tooltip.Trigger asChild>
+                  <span className={styles.tabLabel}>
+                    <MapPin size={14} aria-hidden />
+                    {nodeCount !== null ? (
+                      <Chip size="sm" variant="secondary">
+                        {nodeCount}
+                      </Chip>
+                    ) : null}
+                  </span>
+                </Tooltip.Trigger>
+                <Tooltip.Content>节点{nodeCount !== null ? `：${nodeCount}` : ''}</Tooltip.Content>
+              </Tooltip>
+            </Tabs.Tab>
+            <Tabs.Tab id="plans" data-testid="entities-tab-plans" aria-label="方案树">
+              <Tooltip>
+                <Tooltip.Trigger asChild>
+                  <span className={styles.tabLabel}>
+                    <FolderTree size={14} aria-hidden />
+                    {planCount !== null ? (
+                      <Chip size="sm" variant="secondary">
+                        {planCount}
+                      </Chip>
+                    ) : null}
+                  </span>
+                </Tooltip.Trigger>
+                <Tooltip.Content>方案树{planCount !== null ? `：${planCount}` : ''}</Tooltip.Content>
+              </Tooltip>
             </Tabs.Tab>
           </Tabs.List>
 
@@ -448,6 +577,76 @@ export function EntitiesPanel({ enabled, onClose }: { enabled: boolean; onClose?
               {nodes.length > 18 ? <div className={styles.subtle}>更多请在 SQL 中查看</div> : null}
               {enabled && nodes.length === 0 ? <div className={styles.subtle}>暂无匹配节点</div> : null}
             </div>
+          </Tabs.Panel>
+
+          <Tabs.Panel id="plans">
+            {planTreeError ? <div style={{ color: 'var(--danger)', fontSize: 12 }}>{planTreeError}</div> : null}
+            {!planTree ? (
+              <div className={styles.subtle}>{enabled ? (planTreeQuery.isFetching ? '方案树加载中…' : '暂无方案树数据') : '未连接'}</div>
+            ) : planTree.plans.length === 0 ? (
+              <div className={styles.subtle}>暂无分类结果</div>
+            ) : (
+              <div className={styles.planTree} data-testid="plan-tree">
+                <Accordion allowsMultipleExpanded variant="surface">
+                  {planTree.plans.map((plan) => (
+                    <Accordion.Item id={String(plan.planType)} key={String(plan.planType)}>
+                      <Accordion.Heading>
+                        <Accordion.Trigger className={styles.planTrigger} data-testid={`plan-node-${String(plan.planType)}`}>
+                          <span className={styles.planTitle}>{planTypeLabel(plan.planType)}</span>
+                          <Chip size="sm" variant="secondary">
+                            {plan.totalCount}
+                          </Chip>
+                          <Accordion.Indicator />
+                        </Accordion.Trigger>
+                      </Accordion.Heading>
+                      <Accordion.Panel>
+                        <Accordion.Body>
+                          <Accordion allowsMultipleExpanded variant="default" className={styles.planBuckets}>
+                            {plan.buckets.map((bucket) => (
+                              <Accordion.Item id={`${String(plan.planType)}-${bucket.bucketId}`} key={`${String(plan.planType)}-${bucket.bucketId}`}>
+                                <Accordion.Heading>
+                                  <Accordion.Trigger
+                                    className={styles.bucketTrigger}
+                                    data-testid={`plan-bucket-${String(plan.planType)}-${bucket.bucketId}`}
+                                  >
+                                    <span className={styles.bucketTitle}>{bucket.label}</span>
+                                    <Chip size="sm" variant="secondary">
+                                      {bucket.count}
+                                    </Chip>
+                                    <Accordion.Indicator />
+                                  </Accordion.Trigger>
+                                </Accordion.Heading>
+                                <Accordion.Panel>
+                                  <Accordion.Body>
+                                    <div className={styles.planItems}>
+                                      {bucket.items.slice(0, 12).map((item) => (
+                                        <Button
+                                          key={item.id}
+                                          size="sm"
+                                          variant={selectedItemId === item.id ? 'primary' : 'secondary'}
+                                          onPress={() => selectItem(item.id)}
+                                          className={styles.listButton}
+                                          data-testid={`plan-item-${item.id}`}
+                                        >
+                                          <span className={styles.planItemText} title={`#${item.id} ${item.title}`}>
+                                            #{item.id} {item.title}
+                                          </span>
+                                        </Button>
+                                      ))}
+                                      {bucket.items.length > 12 ? <div className={styles.subtle}>更多请在 SQL 中查看</div> : null}
+                                    </div>
+                                  </Accordion.Body>
+                                </Accordion.Panel>
+                              </Accordion.Item>
+                            ))}
+                          </Accordion>
+                        </Accordion.Body>
+                      </Accordion.Panel>
+                    </Accordion.Item>
+                  ))}
+                </Accordion>
+              </div>
+            )}
           </Tabs.Panel>
         </Tabs>
       </Card.Content>

@@ -249,6 +249,31 @@ test('map interaction: click route selects item', async ({ page }) => {
   expect(getProblems()).toEqual([])
 })
 
+test('entities: plan tree renders and selects item', async ({ page }) => {
+  test.setTimeout(120_000)
+  const getProblems = installConsoleGuard(page)
+  await page.goto('/sandbox')
+
+  await loadChengduScenarioOrSkip(page)
+
+  await page.getByTestId('toggle-entities').click()
+  await expect(page.getByTestId('entities-card')).toBeVisible({ timeout: 10_000 })
+
+  await page.getByTestId('entities-tab-plans').click()
+  await expect(page.getByTestId('plan-tree')).toBeVisible({ timeout: 15_000 })
+
+  await page.getByTestId('plan-node-FASTEST').click()
+  await expect(page.getByTestId('plan-bucket-FASTEST-P0')).toBeVisible({ timeout: 10_000 })
+
+  await page.getByTestId('plan-bucket-FASTEST-P0').click()
+  await expect(page.getByTestId('plan-item-1001')).toBeVisible({ timeout: 10_000 })
+
+  await page.getByTestId('plan-item-1001').click()
+  await expect(page.getByTestId('entity-inspector')).toContainText('物品 #1001', { timeout: 10_000 })
+
+  expect(getProblems()).toEqual([])
+})
+
 test('map hover: shows tooltip for vehicle', async ({ page }) => {
   test.setTimeout(120_000)
   const getProblems = installConsoleGuard(page)
@@ -479,6 +504,7 @@ test('entities panel: select item and follow vehicle', async ({ page }) => {
 
   await page.getByTestId('toggle-entities').click()
   await expect(page.getByTestId('entity-item-1001')).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByTestId('entity-item-1007')).toBeVisible({ timeout: 10_000 })
 
   if (typeof assignedVehicleId === 'number') {
     await page.getByTestId('entities-tab-vehicles').click()
@@ -494,12 +520,35 @@ test('entities panel: select item and follow vehicle', async ({ page }) => {
   }
 
   await page.getByTestId('entities-tab-items').click()
+  await page.getByTestId('entity-item-1007').click()
+  await expect(page.getByTestId('entity-inspector')).toContainText('物品 #1007')
+  await expect(page.getByTestId('entity-inspector')).toContainText('航空优先')
+  await expect(page.getByTestId('item-plan-picker')).toBeVisible()
+  await expect(page.getByTestId('item-reroute')).toBeEnabled({ timeout: 10_000 })
+  await page.getByTestId('item-reroute').click()
+  await expect(page.getByText('已手动重算路线').first()).toBeVisible({ timeout: 10_000 })
+
+  await page.getByTestId('entities-tab-items').click()
   await page.getByTestId('entity-item-1001').click()
   await expect(page.getByTestId('entity-inspector')).toContainText('物品 #1001')
 
+  await page.getByTestId('item-plan-BEST').click()
   await expect(page.getByTestId('item-reroute')).toBeEnabled({ timeout: 10_000 })
   await page.getByTestId('item-reroute').click()
-  await expect(page.getByText('已手动重算路线')).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByText('已手动重算路线').first()).toBeVisible({ timeout: 10_000 })
+  await expect
+    .poll(
+      async () =>
+        await page.evaluate(async () => {
+          const res = await fetch('/api/items/1001')
+          if (!res.ok) return null
+          const json = (await res.json()) as { planType?: string }
+          return json.planType ?? null
+        }),
+      { timeout: 15_000, intervals: [300, 600, 900] },
+    )
+    .toBe('BEST')
+  await expect(page.getByTestId('entity-inspector')).toContainText('综合最优', { timeout: 10_000 })
 
   await page.getByTestId('item-cancel').click()
   await expect(page.getByText('已取消运单')).toBeVisible({ timeout: 10_000 })

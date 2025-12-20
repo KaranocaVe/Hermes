@@ -36,23 +36,23 @@
 }
 
 .kvRow {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 10px;
+  align-items: start;
 }
 
 .kvKey {
   opacity: 0.65;
+  white-space: nowrap;
 }
 
 .kvValue {
   opacity: 0.95;
   text-align: right;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 240px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .inspectorActions {
@@ -61,6 +61,14 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   margin-top: 10px;
+}
+
+.planPick {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  width: 100%;
 }
 
 .headerRow {
@@ -88,9 +96,20 @@
 
 .tabs {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.tabLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .tabs :global(.tabs__list) {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
@@ -137,4 +156,50 @@
 .subtle {
   opacity: 0.7;
   font-size: 12px;
+}
+
+.planTree {
+  margin-top: 8px;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.planTrigger,
+.bucketTrigger {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+.planTitle,
+.bucketTitle {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.planBuckets {
+  margin-top: 8px;
+}
+
+.planItems {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  min-width: 0;
+}
+
+.planItemText {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
