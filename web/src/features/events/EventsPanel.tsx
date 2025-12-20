@@ -82,25 +82,25 @@ export function EventsPanel({ enabled }: { enabled: boolean }) {
             key={e.id}
             data-testid={`event-card-${e.id}`}
             data-active={e.active ? 'true' : 'false'}
-            style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 10, alignItems: 'start' }}
+            style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 10, alignItems: 'start' }}
           >
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 <strong style={{ fontSize: 13 }}>{e.name}</strong>
-                <Chip size="sm" variant={e.active ? 'primary' : 'soft'} color={eventChipColor(e.eventType)}>
+                <Chip size="sm" variant="soft" color={eventChipColor(e.eventType)}>
                   {eventTypeLabel(e.eventType)}
                 </Chip>
                 {e.active ? (
-                  <Chip size="sm" variant="secondary" color="success">
+                  <Chip size="sm" variant="soft" color="success">
                     生效
                   </Chip>
                 ) : (
-                  <Chip size="sm" variant="secondary" color="default">
+                  <Chip size="sm" variant="soft" color="default">
                     未生效
                   </Chip>
                 )}
                 {e.active && e.endTsMs && typeof simTimeMs === 'number' ? (
-                  <Chip size="sm" variant="secondary" color="warning">
+                  <Chip size="sm" variant="soft" color="warning">
                     剩余 {formatRemaining(e.endTsMs - simTimeMs)}
                   </Chip>
                 ) : null}
@@ -133,7 +133,7 @@ export function EventsPanel({ enabled }: { enabled: boolean }) {
                 </div>
               ) : null}
             </div>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
               <Button
                 size="sm"
                 variant={e.active ? 'secondary' : 'primary'}

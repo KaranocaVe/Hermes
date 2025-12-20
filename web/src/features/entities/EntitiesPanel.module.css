@@ -12,6 +12,10 @@
   gap: 10px;
 }
 
+.inspectorTitleRow > :first-child {
+  min-width: 0;
+}
+
 .inspectorTitle {
   font-size: 13px;
   margin: 0;
@@ -20,6 +24,8 @@
 .inspectorSubtitle {
   font-size: 12px;
   opacity: 0.7;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .kv {
@@ -42,6 +48,7 @@
 .kvValue {
   opacity: 0.95;
   text-align: right;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -51,7 +58,83 @@
 .inspectorActions {
   display: flex;
   gap: 8px;
+  flex-wrap: wrap;
   justify-content: flex-end;
   margin-top: 10px;
 }
 
+.headerRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.headerRow > :first-child {
+  min-width: 0;
+}
+
+.stickyHeader {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: grid;
+  gap: 10px;
+  padding-bottom: 10px;
+  background: var(--hud-overlay-bg-gradient);
+  border-bottom: 1px solid var(--hud-overlay-border);
+  backdrop-filter: blur(14px) saturate(160%);
+}
+
+.tabs {
+  width: 100%;
+}
+
+.tabs :global(.tabs__list) {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.tabs :global(.tabs__list::-webkit-scrollbar) {
+  display: none;
+}
+
+.searchRow {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.searchInput {
+  width: 100%;
+  min-width: 0;
+}
+
+.list {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  min-width: 0;
+}
+
+.listButton {
+  width: 100%;
+  min-width: 0;
+  justify-content: flex-start;
+}
+
+.listButtonText {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.subtle {
+  opacity: 0.7;
+  font-size: 12px;
+}

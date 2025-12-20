@@ -83,13 +83,13 @@ export function SnapshotsPanel({ enabled, scenarioId }: { enabled: boolean; scen
             <div
               key={s.id}
               data-testid={`snapshot-row-${s.id}`}
-              style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8, alignItems: 'center' }}
+              style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 8, alignItems: 'center' }}
             >
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
                 <strong style={{ fontSize: 13 }}>{s.name}</strong>
-                <span style={{ fontSize: 12, opacity: 0.7 }}>{s.id}</span>
+                <span style={{ fontSize: 12, opacity: 0.7, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>{s.id}</span>
               </div>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                 <Button
                   size="sm"
                   variant="secondary"

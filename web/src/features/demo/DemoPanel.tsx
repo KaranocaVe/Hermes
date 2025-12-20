@@ -96,7 +96,17 @@ export function DemoPanel({
 
         {status?.baselineSnapshotId ? (
           <div style={{ fontSize: 12, opacity: 0.8 }}>
-            基线快照：<span style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace' }}>{status.baselineSnapshotId}</span>
+            基线快照：
+            <span
+              style={{
+                fontFamily:
+                  'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
+                overflowWrap: 'anywhere',
+                wordBreak: 'break-word',
+              }}
+            >
+              {status.baselineSnapshotId}
+            </span>
           </div>
         ) : null}
 
@@ -131,4 +141,3 @@ export function DemoPanel({
     </HudCard>
   )
 }
-
