@@ -1043,7 +1043,7 @@ public sealed class SandboxRuntime
                 return new TriggerEventResult(Array.Empty<int>(), Array.Empty<int>(), Array.Empty<int>());
             }
 
-            affected = GetAffectedItemsLocked(_state, ev);
+            affected = ev.IsDroneEffect ? GetInFlightDroneItemIdsLocked(_state) : GetAffectedItemsLocked(_state, ev);
             ev.Active = false;
             ev.EndTsMs = _state.SimTimeMs;
 
@@ -1167,23 +1167,51 @@ public sealed class SandboxRuntime
 
             var targetNodeId = string.Equals(targetKind, "pickup", StringComparison.OrdinalIgnoreCase) ? item.FromNodeId : item.ToNodeId;
             var targetPos = _state.NodesById[targetNodeId].Position;
-            var isDrone = string.Equals(vehicle.VehicleType, "drone", StringComparison.OrdinalIgnoreCase);
+	            var isDrone = string.Equals(vehicle.VehicleType, "drone", StringComparison.OrdinalIgnoreCase);
 
-            var roadEffects = GetActiveRoadEffectsLocked(_state);
-            var noFlyBboxes = GetActiveNoFlyBboxesLocked(_state);
+	            var roadEffects = GetActiveRoadEffectsLocked(_state);
+	            var noFlyBboxes = GetActiveNoFlyBboxesLocked(_state);
 
-            RouteResult? route;
-            if (isDrone)
-            {
-                route = _air.TryRoute(vehicle.Position, targetPos, noFlyBboxes, vehicle.SpeedKmph);
-            }
-            else
-            {
-                var plan = string.Equals(targetKind, "pickup", StringComparison.OrdinalIgnoreCase)
-                    ? RoutePlanType.Fastest
-                    : ParsePlanType(string.IsNullOrWhiteSpace(planType) ? item.PlanType : planType.Trim());
-                route = _routing.TryRoute(vehicle.Position, targetPos, plan, roadEffects, item.Category);
-            }
+	            var overridePlanRaw = string.IsNullOrWhiteSpace(planType) ? null : planType.Trim();
+	            if (overridePlanRaw is not null)
+	            {
+	                if (!TryParsePlanType(overridePlanRaw, out var parsed))
+	                {
+	                    throw new InvalidOperationException($"未知的方案类型：{overridePlanRaw}（支持：FASTEST/CHEAPEST/BEST/AIR_ONLY）");
+	                }
+
+	                if (parsed == RoutePlanType.AirOnly && !isDrone)
+	                {
+	                    throw new InvalidOperationException("AIR_ONLY 只能用于无人机运力。该运单当前分配的不是无人机。");
+	                }
+
+	                item.PlanType = PlanTypeToString(parsed);
+	                _writer.TryEnqueue($"""
+	                    UPDATE items SET plan_type={Lit(item.PlanType)}, updated_at_ms={_state.SimTimeMs} WHERE id={item.Id};
+	                    """);
+	            }
+
+	            var itemPlanType = ParsePlanType(item.PlanType);
+	            if (itemPlanType == RoutePlanType.AirOnly && !isDrone)
+	            {
+	                throw new InvalidOperationException("运单方案 AIR_ONLY 仅支持无人机运力，但当前分配的不是无人机。");
+	            }
+
+		            RouteResult? route;
+		            if (isDrone)
+		            {
+		                var planForGround = string.Equals(targetKind, "pickup", StringComparison.OrdinalIgnoreCase)
+		                    ? RoutePlanType.Fastest
+		                    : itemPlanType;
+		                route = TryRouteDroneWithNoFlyFallbackLocked(vehicle, item, vehicle.Position, targetPos, planForGround, roadEffects, noFlyBboxes);
+		            }
+		            else
+		            {
+		                var plan = string.Equals(targetKind, "pickup", StringComparison.OrdinalIgnoreCase)
+		                    ? RoutePlanType.Fastest
+		                    : itemPlanType;
+	                route = _routing.TryRoute(vehicle.Position, targetPos, plan, roadEffects, item.Category);
+	            }
 
             if (route is null)
             {
@@ -1454,29 +1482,81 @@ public sealed class SandboxRuntime
         }
     }
 
-    public Task<RouteDto?> GetItemRouteAsync(int itemId, string? plan)
-    {
-        lock (_gate)
-        {
-            if (_state is null || !_state.ItemsById.TryGetValue(itemId, out var item))
-            {
-                return Task.FromResult<RouteDto?>(null);
-            }
+		    public Task<RouteDto?> GetItemRouteAsync(int itemId, string? plan)
+		    {
+		        lock (_gate)
+		        {
+		            if (_state is null || !_state.ItemsById.TryGetValue(itemId, out var item))
+		            {
+		                return Task.FromResult<RouteDto?>(null);
+		            }
 
-            var from = _state.NodesById[item.FromNodeId].Position;
-            var to = _state.NodesById[item.ToNodeId].Position;
-            var planType = ParsePlanType(plan ?? item.PlanType);
-            var effects = GetActiveRoadEffectsLocked(_state);
-            var route = _routing.TryRoute(from, to, planType, effects, item.Category);
-            if (route is null)
-            {
-                return Task.FromResult<RouteDto?>(null);
-            }
+	            var from = _state.NodesById[item.FromNodeId].Position;
+	            var to = _state.NodesById[item.ToNodeId].Position;
+	            RoutePlanType planType;
+	            if (!string.IsNullOrWhiteSpace(plan))
+	            {
+	                if (!TryParsePlanType(plan, out planType))
+	                {
+	                    return Task.FromResult<RouteDto?>(null);
+	                }
+	            }
+	            else
+	            {
+	                planType = ParsePlanType(item.PlanType);
+	            }
 
-            var polyline = route.Points.Select(p => new[] { p.Lng, p.Lat }).ToArray();
-            return Task.FromResult<RouteDto?>(new RouteDto(planType == RoutePlanType.Fastest ? "FASTEST" : "CHEAPEST", polyline));
-        }
-    }
+		            RouteResult? route;
+		            var effectivePlanType = planType;
+			            if (planType == RoutePlanType.AirOnly)
+			            {
+			                if (!item.AllowAir)
+			                {
+			                    return Task.FromResult<RouteDto?>(null);
+			                }
+
+			                var noFlyBboxes = GetActiveNoFlyBboxesLocked(_state);
+			                if (noFlyBboxes.Count > 0 && IsNoFlyBlocking(from, to, noFlyBboxes))
+			                {
+			                    var effects = GetActiveRoadEffectsLocked(_state);
+			                    route = _routing.TryRoute(from, to, RoutePlanType.Best, effects, item.Category);
+			                    if (route is not null)
+			                    {
+			                        effectivePlanType = RoutePlanType.Best;
+			                    }
+			                    else
+			                    {
+			                        route = _air.TryRoute(from, to, noFlyBboxes, speedKmph: 55);
+			                        effectivePlanType = RoutePlanType.AirOnly;
+			                    }
+			                }
+			                else
+			                {
+			                    route = _air.TryRoute(from, to, noFlyBboxes, speedKmph: 55);
+			                    effectivePlanType = RoutePlanType.AirOnly;
+			                    if (route is null)
+			                    {
+			                        var effects = GetActiveRoadEffectsLocked(_state);
+			                        route = _routing.TryRoute(from, to, RoutePlanType.Best, effects, item.Category);
+			                        effectivePlanType = RoutePlanType.Best;
+			                    }
+			                }
+			            }
+			            else
+			            {
+			                var effects = GetActiveRoadEffectsLocked(_state);
+			                route = _routing.TryRoute(from, to, planType, effects, item.Category);
+		            }
+
+	            if (route is null)
+	            {
+	                return Task.FromResult<RouteDto?>(null);
+		            }
+
+		            var polyline = route.Points.Select(p => new[] { p.Lng, p.Lat }).ToArray();
+		            return Task.FromResult<RouteDto?>(new RouteDto(PlanTypeToString(effectivePlanType), polyline));
+		        }
+		    }
 
     private void EnsureLoopStartedLocked()
     {
@@ -1573,6 +1653,16 @@ public sealed class SandboxRuntime
             ev.Active = false;
             _writer.TryEnqueue($"""UPDATE network_events SET active=FALSE, end_ts_ms={ev.EndTsMs.Value} WHERE id={ev.Id};""");
             PushUiLocked(state, "event", $"{ev.Name} 已结束");
+
+            // 禁飞结束：无人机应尝试重新起飞（回到空中算路），避免一直“落地跑”。
+            if (ev.IsDroneEffect)
+            {
+                var affected = GetInFlightDroneItemIdsLocked(state);
+                if (affected.Length > 0)
+                {
+                    RerouteAffectedLocked(state, affected, reason: $"{ev.EventType}#{ev.Id}:expire");
+                }
+            }
         }
     }
 
@@ -1645,6 +1735,56 @@ public sealed class SandboxRuntime
 
     private sealed record VehicleAssignment(VehicleModel Vehicle, GeoPoint[] PickupPoints);
 
+    private static bool IsNoFlyBlocking(in GeoPoint start, in GeoPoint end, IReadOnlyList<double[]> noFlyBboxes)
+    {
+        foreach (var z in noFlyBboxes)
+        {
+            if (GeoUtils.BboxContains(z, start.Lng, start.Lat) || GeoUtils.BboxContains(z, end.Lng, end.Lat))
+            {
+                return true;
+            }
+
+            if (GeoUtils.SegmentIntersectsBbox(start, end, z))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static RoutePlanType NormalizeDroneGroundFallbackPlan(RoutePlanType planType)
+        => planType == RoutePlanType.AirOnly ? RoutePlanType.Best : planType;
+
+    private RouteResult? TryRouteDroneWithNoFlyFallbackLocked(
+        VehicleModel drone,
+        ItemModel item,
+        in GeoPoint start,
+        in GeoPoint end,
+        RoutePlanType planForGround,
+        IReadOnlyList<RoadAreaEffect> roadEffects,
+        IReadOnlyList<double[]> noFlyBboxes)
+    {
+        if (noFlyBboxes.Count > 0 && IsNoFlyBlocking(start, end, noFlyBboxes))
+        {
+            var groundPlan = NormalizeDroneGroundFallbackPlan(planForGround);
+            var ground = _routing.TryRoute(start, end, groundPlan, roadEffects, item.Category);
+            if (ground is not null)
+            {
+                return ground;
+            }
+        }
+
+        var air = _air.TryRoute(start, end, noFlyBboxes, drone.SpeedKmph);
+        if (air is not null)
+        {
+            return air;
+        }
+
+        var fallbackPlan = NormalizeDroneGroundFallbackPlan(planForGround);
+        return _routing.TryRoute(start, end, fallbackPlan, roadEffects, item.Category);
+    }
+
     private VehicleAssignment? FindBestAssignmentLocked(SandboxState state, ItemModel item, IReadOnlyList<VehicleModel> idleVehicles)
     {
         if (!state.NodesById.TryGetValue(item.FromNodeId, out var fromNode) || !state.NodesById.TryGetValue(item.ToNodeId, out var toNode))
@@ -1662,8 +1802,8 @@ public sealed class SandboxRuntime
         GeoPoint[]? bestPickupPoints = null;
         var bestCost = double.PositiveInfinity;
 
-        foreach (var v in idleVehicles)
-        {
+	        foreach (var v in idleVehicles)
+	        {
             if (!v.Enabled || v.Status != "idle")
             {
                 continue;
@@ -1674,27 +1814,32 @@ public sealed class SandboxRuntime
                 continue;
             }
 
-            var isDrone = string.Equals(v.VehicleType, "drone", StringComparison.OrdinalIgnoreCase);
-            if (isDrone && !item.AllowAir)
-            {
-                continue;
-            }
+	            var isDrone = string.Equals(v.VehicleType, "drone", StringComparison.OrdinalIgnoreCase);
+	            if (planToDropoff == RoutePlanType.AirOnly && !isDrone)
+	            {
+	                continue;
+	            }
 
-            // 两段路：vehicle -> pickup（优先 FASTEST） + pickup -> dropoff（按 item.planType）。
-            var toPickup = isDrone
-                ? _air.TryRoute(v.Position, fromNode.Position, noFlyBboxes, v.SpeedKmph)
-                : _routing.TryRoute(v.Position, fromNode.Position, RoutePlanType.Fastest, roadEffects, item.Category);
-            if (toPickup is null)
-            {
-                continue;
-            }
+	            if (isDrone && !item.AllowAir)
+	            {
+	                continue;
+	            }
 
-            var pickupToDrop = isDrone
-                ? _air.TryRoute(fromNode.Position, toNode.Position, noFlyBboxes, v.SpeedKmph)
-                : _routing.TryRoute(fromNode.Position, toNode.Position, planToDropoff, roadEffects, item.Category);
-            if (pickupToDrop is null)
-            {
-                continue;
+	            // 两段路：vehicle -> pickup（优先 FASTEST） + pickup -> dropoff（按 item.planType）。
+	            var toPickup = isDrone
+	                ? TryRouteDroneWithNoFlyFallbackLocked(v, item, v.Position, fromNode.Position, RoutePlanType.Fastest, roadEffects, noFlyBboxes)
+	                : _routing.TryRoute(v.Position, fromNode.Position, RoutePlanType.Fastest, roadEffects, item.Category);
+	            if (toPickup is null)
+	            {
+	                continue;
+	            }
+
+	            var pickupToDrop = isDrone
+	                ? TryRouteDroneWithNoFlyFallbackLocked(v, item, fromNode.Position, toNode.Position, planToDropoff, roadEffects, noFlyBboxes)
+	                : _routing.TryRoute(fromNode.Position, toNode.Position, planToDropoff, roadEffects, item.Category);
+	            if (pickupToDrop is null)
+	            {
+	                continue;
             }
 
             var totalMeters = toPickup.TotalLengthMeters + pickupToDrop.TotalLengthMeters;
@@ -1849,12 +1994,12 @@ public sealed class SandboxRuntime
 
         var roadEffects = GetActiveRoadEffectsLocked(state);
         var noFlyBboxes = GetActiveNoFlyBboxesLocked(state);
-        var plan = ParsePlanType(item.PlanType);
-        var dropPos = state.NodesById[item.ToNodeId].Position;
-        var isDrone = string.Equals(v.VehicleType, "drone", StringComparison.OrdinalIgnoreCase);
-        var route = isDrone
-            ? _air.TryRoute(v.Position, dropPos, noFlyBboxes, v.SpeedKmph)
-            : _routing.TryRoute(v.Position, dropPos, plan, roadEffects, item.Category);
+	        var plan = ParsePlanType(item.PlanType);
+	        var dropPos = state.NodesById[item.ToNodeId].Position;
+	        var isDrone = string.Equals(v.VehicleType, "drone", StringComparison.OrdinalIgnoreCase);
+	        var route = isDrone
+	            ? TryRouteDroneWithNoFlyFallbackLocked(v, item, v.Position, dropPos, plan, roadEffects, noFlyBboxes)
+	            : _routing.TryRoute(v.Position, dropPos, plan, roadEffects, item.Category);
         if (route is null)
         {
             // 无法继续算路：保留任务与车辆占用，等待人工处理（前端可做“手动重算/取消”）。
@@ -2113,11 +2258,11 @@ public sealed class SandboxRuntime
             var targetKind = v.RouteProgress.TargetKind;
             var targetNodeId = string.Equals(targetKind, "pickup", StringComparison.OrdinalIgnoreCase) ? item.FromNodeId : item.ToNodeId;
             var targetPos = state.NodesById[targetNodeId].Position;
-            var plan = string.Equals(targetKind, "pickup", StringComparison.OrdinalIgnoreCase) ? RoutePlanType.Fastest : ParsePlanType(item.PlanType);
-            var isDrone = string.Equals(v.VehicleType, "drone", StringComparison.OrdinalIgnoreCase);
-            var route = isDrone
-                ? _air.TryRoute(v.Position, targetPos, noFlyBboxes, v.SpeedKmph)
-                : _routing.TryRoute(v.Position, targetPos, plan, roadEffects, item.Category);
+	            var plan = string.Equals(targetKind, "pickup", StringComparison.OrdinalIgnoreCase) ? RoutePlanType.Fastest : ParsePlanType(item.PlanType);
+	            var isDrone = string.Equals(v.VehicleType, "drone", StringComparison.OrdinalIgnoreCase);
+	            var route = isDrone
+	                ? TryRouteDroneWithNoFlyFallbackLocked(v, item, v.Position, targetPos, plan, roadEffects, noFlyBboxes)
+	                : _routing.TryRoute(v.Position, targetPos, plan, roadEffects, item.Category);
             if (route is null)
             {
                 continue;
@@ -2394,8 +2539,64 @@ public sealed class SandboxRuntime
         };
     }
 
-    private static RoutePlanType ParsePlanType(string plan)
-        => string.Equals(plan, "CHEAPEST", StringComparison.OrdinalIgnoreCase) ? RoutePlanType.Cheapest : RoutePlanType.Fastest;
+    private bool TryParsePlanType(string? plan, out RoutePlanType planType)
+    {
+        planType = RoutePlanType.Fastest;
+
+        if (string.IsNullOrWhiteSpace(plan))
+        {
+            return true;
+        }
+
+        plan = plan.Trim();
+        if (string.Equals(plan, "FASTEST", StringComparison.OrdinalIgnoreCase))
+        {
+            planType = RoutePlanType.Fastest;
+            return true;
+        }
+
+        if (string.Equals(plan, "CHEAPEST", StringComparison.OrdinalIgnoreCase))
+        {
+            planType = RoutePlanType.Cheapest;
+            return true;
+        }
+
+        if (string.Equals(plan, "BEST", StringComparison.OrdinalIgnoreCase))
+        {
+            planType = RoutePlanType.Best;
+            return true;
+        }
+
+        if (string.Equals(plan, "AIR_ONLY", StringComparison.OrdinalIgnoreCase))
+        {
+            planType = RoutePlanType.AirOnly;
+            return true;
+        }
+
+        return false;
+    }
+
+    private RoutePlanType ParsePlanType(string? plan)
+    {
+        if (TryParsePlanType(plan, out var planType))
+        {
+            return planType;
+        }
+
+        plan = plan?.Trim() ?? string.Empty;
+        _logger.LogWarning("Unknown route plan type: {PlanType}. Falling back to FASTEST.", plan);
+        return RoutePlanType.Fastest;
+    }
+
+    private static string PlanTypeToString(RoutePlanType planType)
+        => planType switch
+        {
+            RoutePlanType.Fastest => "FASTEST",
+            RoutePlanType.Cheapest => "CHEAPEST",
+            RoutePlanType.Best => "BEST",
+            RoutePlanType.AirOnly => "AIR_ONLY",
+            _ => "FASTEST",
+        };
 
     private static string EndOrNull(long? ms) => ms is null ? "NULL" : ms.Value.ToString(CultureInfo.InvariantCulture);
 
