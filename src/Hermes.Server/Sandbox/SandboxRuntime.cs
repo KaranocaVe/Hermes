@@ -921,6 +921,24 @@ public sealed class SandboxRuntime
         }
     }
 
+    public SandboxRoutingSettingsDto GetRoutingSettings()
+        => new(_routing.BestDistancePenaltySecondsPerKm);
+
+    public SandboxRoutingSettingsDto SetBestDistancePenaltySecondsPerKm(int bestDistancePenaltySecondsPerKm)
+    {
+        _routing.SetBestDistancePenaltySecondsPerKm(bestDistancePenaltySecondsPerKm);
+
+        lock (_gate)
+        {
+            if (_state is not null)
+            {
+                PushUiLocked(_state, "event", $"BEST 距离惩罚已设置为 {bestDistancePenaltySecondsPerKm} 秒/公里");
+            }
+        }
+
+        return GetRoutingSettings();
+    }
+
     public Task<IReadOnlyList<NetworkEventDto>> ListNetworkEventsAsync()
     {
         lock (_gate)
@@ -1323,6 +1341,31 @@ public sealed class SandboxRuntime
                 .Select(i => ToItemDtoLocked(_state, i))
                 .ToArray();
             return Task.FromResult<IReadOnlyList<ItemDto>>(list);
+        }
+    }
+
+    public Task<PlanTreeDto> GetPlanTreeAsync()
+    {
+        lock (_gate)
+        {
+            if (_state is null)
+            {
+                return Task.FromResult(new PlanTreeDto(ScenarioId: 0, SimTimeMs: 0, Plans: Array.Empty<PlanTreePlanNodeDto>()));
+            }
+
+            var items = _state.ItemsById.Values
+                .OrderByDescending(i => i.Priority)
+                .ThenBy(i => i.Id)
+                .ToArray();
+
+            var plans = items
+                .GroupBy(i => ParsePlanType(i.PlanType))
+                .OrderBy(g => (int)g.Key)
+                .Select(g => BuildPlanTreePlanNode(g.Key, g))
+                .Where(p => p.TotalCount > 0)
+                .ToArray();
+
+            return Task.FromResult(new PlanTreeDto(_state.ScenarioId, _state.SimTimeMs, plans));
         }
     }
 
@@ -1951,6 +1994,104 @@ public sealed class SandboxRuntime
         return list.ToArray();
     }
 
+    private static int[] GetInFlightDroneItemIdsLocked(SandboxState state)
+    {
+        var list = new List<int>();
+
+        foreach (var item in state.ItemsById.Values)
+        {
+            if (item.AssignedVehicleId is null || item.RoutePoints is null)
+            {
+                continue;
+            }
+
+            if (string.Equals(item.Status, "delivered", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (!state.VehiclesById.TryGetValue(item.AssignedVehicleId.Value, out var v) || v.RouteProgress is null)
+            {
+                continue;
+            }
+
+            if (!string.Equals(v.VehicleType, "drone", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (!item.AllowAir)
+            {
+                continue;
+            }
+
+            list.Add(item.Id);
+        }
+
+        return list.ToArray();
+    }
+
+    private static readonly PlanTreeBucketDef[] PlanTreePriorityBuckets =
+    {
+        new("P0", "P0（≥90）"),
+        new("P1", "P1（80–89）"),
+        new("P2", "P2（70–79）"),
+        new("P3", "P3（60–69）"),
+        new("P4", "P4（<60）"),
+    };
+
+    private sealed record PlanTreeBucketDef(string Id, string Label);
+
+    private static PlanTreePlanNodeDto BuildPlanTreePlanNode(RoutePlanType planType, IEnumerable<ItemModel> items)
+    {
+        var buckets = new Dictionary<string, List<PlanTreeItemNodeDto>>(StringComparer.Ordinal);
+        foreach (var def in PlanTreePriorityBuckets)
+        {
+            buckets[def.Id] = new List<PlanTreeItemNodeDto>();
+        }
+
+        foreach (var item in items.OrderByDescending(i => i.Priority).ThenBy(i => i.Id))
+        {
+            var bucketId = GetPriorityBucketId(item.Priority);
+            if (!buckets.TryGetValue(bucketId, out var list))
+            {
+                continue;
+            }
+
+            list.Add(new PlanTreeItemNodeDto(
+                item.Id,
+                item.Title,
+                item.Status,
+                item.Category,
+                item.Priority,
+                item.DeadlineAtMs,
+                item.AssignedVehicleId));
+        }
+
+        var outBuckets = new List<PlanTreeBucketNodeDto>();
+        foreach (var def in PlanTreePriorityBuckets)
+        {
+            var list = buckets[def.Id];
+            if (list.Count == 0)
+            {
+                continue;
+            }
+
+            outBuckets.Add(new PlanTreeBucketNodeDto(def.Id, def.Label, list.Count, list));
+        }
+
+        return new PlanTreePlanNodeDto(PlanTypeToString(planType), outBuckets.Sum(b => b.Count), outBuckets);
+    }
+
+    private static string GetPriorityBucketId(double priority)
+    {
+        if (priority >= 90.0) return "P0";
+        if (priority >= 80.0) return "P1";
+        if (priority >= 70.0) return "P2";
+        if (priority >= 60.0) return "P3";
+        return "P4";
+    }
+
     private int[] RerouteAffectedLocked(SandboxState state, int[] affectedItemIds, string reason)
     {
         var roadEffects = GetActiveRoadEffectsLocked(state);
@@ -2018,14 +2159,28 @@ public sealed class SandboxRuntime
         for (var i = 0; i < count; i++)
         {
             var id = state.NextItemId++;
-            var (from, to, title, category, priority, allowAir, planType) = kind switch
+            var (from, to, title, category) = kind switch
             {
-                "medical" => (rng.Next(0, 2) == 0 ? 1 : 2, rng.Next(0, 2) == 0 ? 3 : 4, $"医疗急单#{id}", "medical", 98.0, false, "FASTEST"),
-                "venue" => (10, 7, $"场馆补给#{id}", "venue", 75.0, rng.NextDouble() < 0.25, "FASTEST"),
-                _ => (rng.Next(0, 3) switch { 0 => 1, 1 => 2, _ => 10 }, new[] { 5, 6, 11 }[rng.Next(3)], $"新订单#{id}", "relief", 60.0, rng.NextDouble() < 0.1, "CHEAPEST"),
+                "medical" => (rng.Next(0, 2) == 0 ? 1 : 2, rng.Next(0, 2) == 0 ? 3 : 4, $"医疗急单#{id}", "medical"),
+                "venue" => (10, 7, $"场馆补给#{id}", "venue"),
+                _ => (rng.Next(0, 3) switch { 0 => 1, 1 => 2, _ => 10 }, new[] { 5, 6, 11 }[rng.Next(3)], $"新订单#{id}", "relief"),
             };
 
             var deadline = state.SimTimeMs + deadlineMinutes * 60_000L;
+
+            var (weightKg, declaredValue) = kind switch
+            {
+                "medical" => (0.6 + rng.NextDouble() * 3.0, 3500 + rng.NextDouble() * 7000),
+                "venue" => (6.0 + rng.NextDouble() * 18.0, 600 + rng.NextDouble() * 2500),
+                _ => (4.0 + rng.NextDouble() * 35.0, 200 + rng.NextDouble() * 1500),
+            };
+
+            var allowAir = kind == "medical"
+                ? weightKg <= ItemDispatchingPolicy.MaxAirWeightKg && rng.NextDouble() < 0.55
+                : weightKg <= ItemDispatchingPolicy.MaxAirWeightKg && rng.NextDouble() < 0.12;
+
+            var decision = ItemDispatchingPolicy.Decide(state.SimTimeMs, deadline, weightKg, declaredValue, category, allowAir);
+
             var item = new ItemModel
             {
                 Id = id,
@@ -2035,10 +2190,10 @@ public sealed class SandboxRuntime
                 ToNodeId = to,
                 AllowAir = allowAir,
                 DeadlineAtMs = deadline,
-                WeightKg = 3 + rng.NextDouble() * 10,
-                DeclaredValue = 500 + rng.NextDouble() * 2000,
-                Priority = priority,
-                PlanType = planType,
+                WeightKg = weightKg,
+                DeclaredValue = declaredValue,
+                Priority = decision.Priority,
+                PlanType = decision.PlanType,
                 Status = "created",
                 AssignedVehicleId = null,
                 RoutePoints = null,
@@ -2049,7 +2204,7 @@ public sealed class SandboxRuntime
 
             _writer.TryEnqueue($"""
                 INSERT INTO items (id, title, category, from_node_id, to_node_id, allow_air, deadline_at_ms, weight_kg, declared_value, priority, plan_type, status, assigned_vehicle_id, route_json, created_at_ms, updated_at_ms)
-                VALUES ({id}, {Lit(title)}, {Lit(category)}, {from}, {to}, {allowAir.ToString().ToUpperInvariant()}, {deadline}, {D(item.WeightKg)}, {D(item.DeclaredValue)}, {D(item.Priority)}, {Lit(planType)}, 'created', NULL, NULL, {state.SimTimeMs}, {state.SimTimeMs});
+                VALUES ({id}, {Lit(title)}, {Lit(category)}, {from}, {to}, {allowAir.ToString().ToUpperInvariant()}, {deadline}, {D(item.WeightKg)}, {D(item.DeclaredValue)}, {D(item.Priority)}, {Lit(item.PlanType)}, 'created', NULL, NULL, {state.SimTimeMs}, {state.SimTimeMs});
                 """);
         }
 
