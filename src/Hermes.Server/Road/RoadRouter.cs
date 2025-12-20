@@ -5,10 +5,12 @@ namespace Hermes.Server.Road;
 public sealed class RoadRouter
 {
     private readonly RoadGraph _graph;
+    private readonly double _bestCostSecondsPerMeter;
 
-    public RoadRouter(RoadGraph graph)
+    public RoadRouter(RoadGraph graph, int bestDistancePenaltySecondsPerKm = 30)
     {
         _graph = graph ?? throw new ArgumentNullException(nameof(graph));
+        _bestCostSecondsPerMeter = Math.Max(0.0, bestDistancePenaltySecondsPerKm) / 1000.0;
     }
 
     public RouteResult? TryRoute(in GeoPoint start, in GeoPoint end, RoutePlanType planType, IReadOnlyList<RoadAreaEffect>? effects = null, string? itemCategory = null)
@@ -48,7 +50,7 @@ public sealed class RoadRouter
                     continue;
                 }
 
-                var w = GetEdgeWeight(edge, planType, effects, itemCategory);
+                var w = GetEdgeWeight(edge, planType, effects, itemCategory, _bestCostSecondsPerMeter);
                 if (!double.IsFinite(w))
                 {
                     continue;
@@ -186,18 +188,27 @@ public sealed class RoadRouter
         return true;
     }
 
-    private static double GetEdgeWeight(in RoadEdge edge, RoutePlanType planType, IReadOnlyList<RoadAreaEffect>? effects, string? itemCategory)
+    private static double GetEdgeWeight(
+        in RoadEdge edge,
+        RoutePlanType planType,
+        IReadOnlyList<RoadAreaEffect>? effects,
+        string? itemCategory,
+        double bestCostSecondsPerMeter)
     {
-        var baseWeight = planType switch
+        if (planType == RoutePlanType.AirOnly)
         {
-            RoutePlanType.Fastest => edge.BaseTravelTimeSeconds,
-            RoutePlanType.Cheapest => edge.LengthMeters,
-            _ => edge.BaseTravelTimeSeconds,
-        };
+            return double.PositiveInfinity;
+        }
 
         if (effects is null)
         {
-            return baseWeight;
+            return planType switch
+            {
+                RoutePlanType.Fastest => edge.BaseTravelTimeSeconds,
+                RoutePlanType.Cheapest => edge.LengthMeters,
+                RoutePlanType.Best => edge.BaseTravelTimeSeconds + edge.LengthMeters * bestCostSecondsPerMeter,
+                _ => edge.BaseTravelTimeSeconds,
+            };
         }
 
         var timeFactor = 1.0;
@@ -241,9 +252,10 @@ public sealed class RoadRouter
 
         return planType switch
         {
-            RoutePlanType.Fastest => baseWeight * timeFactor,
-            RoutePlanType.Cheapest => baseWeight * costFactor,
-            _ => baseWeight,
+            RoutePlanType.Fastest => edge.BaseTravelTimeSeconds * timeFactor,
+            RoutePlanType.Cheapest => edge.LengthMeters * costFactor,
+            RoutePlanType.Best => edge.BaseTravelTimeSeconds * timeFactor + edge.LengthMeters * bestCostSecondsPerMeter * costFactor,
+            _ => edge.BaseTravelTimeSeconds * timeFactor,
         };
     }
 
