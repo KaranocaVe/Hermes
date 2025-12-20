@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Hermes.Server.Sandbox;
 
 namespace Hermes.Server.Scenarios;
 
@@ -64,12 +65,15 @@ public sealed class BuiltInScenarioCatalog : IScenarioCatalog
         var items = new List<ItemSeed>();
         var nextItemId = 1001;
 
-        // 医疗急单：仓库 -> 医院（短 deadline，高 priority）
-        for (var i = 0; i < 6; i++)
-        {
+	        // 医疗急单：仓库 -> 医院（短 deadline → 高 priority / FASTEST）
+	        for (var i = 0; i < 6; i++)
+	        {
             var from = rng.Next(0, 2) == 0 ? 1 : 2;
             var to = rng.Next(0, 2) == 0 ? 3 : 4;
             var deadline = baseTimeMs + (30 + i * 5) * 60_000L;
+            var weightKg = 2.0 + i * 0.3;
+            var declaredValue = 5000 + i * 200;
+            var decision = ItemDispatchingPolicy.Decide(baseTimeMs, deadline, weightKg, declaredValue, category: "medical", allowAir: false);
             items.Add(new ItemSeed(
                 nextItemId++,
                 $"应急药品#{i + 1}",
@@ -78,35 +82,65 @@ public sealed class BuiltInScenarioCatalog : IScenarioCatalog
                 to,
                 AllowAir: false,
                 DeadlineAtMs: deadline,
-                WeightKg: 2.0 + i * 0.3,
-                DeclaredValue: 5000 + i * 200,
-                Priority: 95 - i,
-                PlanType: "FASTEST",
+                WeightKg: weightKg,
+                DeclaredValue: declaredValue,
+                Priority: decision.Priority,
+                PlanType: decision.PlanType,
                 Status: "created",
-                AssignedVehicleId: null,
-                RouteJson: null));
-        }
+	                AssignedVehicleId: null,
+	                RouteJson: null));
+	        }
 
-        // 场馆补给：集散 -> 场馆（中 deadline）
-        for (var i = 0; i < 10; i++)
-        {
+	        // 无人机急送：仓库 -> 医院（轻量高价值 → AIR_ONLY；禁飞时落地跑，解除后重新起飞）
+	        for (var i = 0; i < 2; i++)
+	        {
+	            var from = rng.Next(0, 2) == 0 ? 1 : 2;
+	            var to = rng.Next(0, 2) == 0 ? 3 : 4;
+	            var deadline = baseTimeMs + (25 + i * 5) * 60_000L;
+                var weightKg = 1.2 + i * 0.4;
+                var declaredValue = 8000 + i * 500;
+                var decision = ItemDispatchingPolicy.Decide(baseTimeMs, deadline, weightKg, declaredValue, category: "medical", allowAir: true);
+	            items.Add(new ItemSeed(
+	                nextItemId++,
+	                $"无人机急送#{i + 1}",
+	                "medical",
+	                from,
+	                to,
+	                AllowAir: true,
+	                DeadlineAtMs: deadline,
+	                WeightKg: weightKg,
+	                DeclaredValue: declaredValue,
+	                Priority: decision.Priority,
+	                PlanType: decision.PlanType,
+	                Status: "created",
+	                AssignedVehicleId: null,
+	                RouteJson: null));
+	        }
+
+	        // 场馆补给：集散 -> 场馆（中 deadline）
+	        for (var i = 0; i < 10; i++)
+	        {
             var deadline = baseTimeMs + (60 + i * 6) * 60_000L;
+            var weightKg = 8 + rng.NextDouble() * 12;
+            var declaredValue = 800 + rng.NextDouble() * 1200;
+            var allowAir = rng.NextDouble() < 0.2 && weightKg <= ItemDispatchingPolicy.MaxAirWeightKg;
+            var decision = ItemDispatchingPolicy.Decide(baseTimeMs, deadline, weightKg, declaredValue, category: "venue", allowAir);
             items.Add(new ItemSeed(
                 nextItemId++,
                 $"场馆补给#{i + 1}",
                 "venue",
                 10,
                 7,
-                AllowAir: rng.NextDouble() < 0.2,
+                AllowAir: allowAir,
                 DeadlineAtMs: deadline,
-                WeightKg: 8 + rng.NextDouble() * 12,
-                DeclaredValue: 800 + rng.NextDouble() * 1200,
-                Priority: 70 - i * 0.5,
-                PlanType: "FASTEST",
-                Status: "created",
-                AssignedVehicleId: null,
-                RouteJson: null));
-        }
+	                WeightKg: weightKg,
+	                DeclaredValue: declaredValue,
+	                Priority: decision.Priority,
+	                PlanType: decision.PlanType,
+	                Status: "created",
+	                AssignedVehicleId: null,
+	                RouteJson: null));
+	        }
 
         // 应急物资：仓库/集散 -> 安置点/应急点
         var reliefTargets = new[] { 5, 6, 11 };
@@ -120,18 +154,22 @@ public sealed class BuiltInScenarioCatalog : IScenarioCatalog
             };
             var to = reliefTargets[rng.Next(reliefTargets.Length)];
             var deadline = baseTimeMs + (90 + i * 10) * 60_000L;
+            var weightKg = 5 + rng.NextDouble() * 30;
+            var declaredValue = 300 + rng.NextDouble() * 800;
+            var allowAir = rng.NextDouble() < 0.15 && weightKg <= ItemDispatchingPolicy.MaxAirWeightKg;
+            var decision = ItemDispatchingPolicy.Decide(baseTimeMs, deadline, weightKg, declaredValue, category: "relief", allowAir);
             items.Add(new ItemSeed(
                 nextItemId++,
                 $"应急物资#{i + 1}",
                 "relief",
                 from,
                 to,
-                AllowAir: rng.NextDouble() < 0.15,
+                AllowAir: allowAir,
                 DeadlineAtMs: deadline,
-                WeightKg: 5 + rng.NextDouble() * 30,
-                DeclaredValue: 300 + rng.NextDouble() * 800,
-                Priority: 60 - i * 0.3,
-                PlanType: "CHEAPEST",
+                WeightKg: weightKg,
+                DeclaredValue: declaredValue,
+                Priority: decision.Priority,
+                PlanType: decision.PlanType,
                 Status: "created",
                 AssignedVehicleId: null,
                 RouteJson: null));
