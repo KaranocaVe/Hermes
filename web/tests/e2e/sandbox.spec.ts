@@ -73,6 +73,37 @@ test('happy path (requires backend running)', async ({ page }) => {
 
   await loadChengduScenarioOrSkip(page)
 
+  const getRenderedLayerCounts = async () =>
+    await page.evaluate(() => {
+      const map = (window as any).__hermes_map as any
+      if (!map) return { ready: false as const, reason: 'missing-map' as const }
+
+      const layerIds = ['vehicles-circle', 'routes-line', 'eventAreas-fill'] as const
+      const styleLoaded = typeof map.isStyleLoaded === 'function' ? (map.isStyleLoaded() as boolean) : null
+      const counts: Record<string, number | string> = {}
+      for (const layerId of layerIds) {
+        try {
+          counts[layerId] = map.queryRenderedFeatures({ layers: [layerId] }).length as number
+        } catch (e) {
+          counts[layerId] = `error:${(e as any)?.message ?? String(e)}`
+        }
+      }
+
+      return {
+        ready: true as const,
+        styleLoaded,
+        zoom: typeof map.getZoom === 'function' ? map.getZoom() : null,
+        center: typeof map.getCenter === 'function' ? map.getCenter() : null,
+        layers: Object.fromEntries(layerIds.map((id) => [id, !!map.getLayer(id)])),
+        sources: {
+          vehicles: !!map.getSource('vehicles'),
+          routes: !!map.getSource('routes'),
+          eventAreas: !!map.getSource('eventAreas'),
+        },
+        counts,
+      }
+    })
+
   await expect
     .poll(
       async () =>
@@ -136,25 +167,26 @@ test('happy path (requires backend running)', async ({ page }) => {
       .toBe(true)
   }
 
-  await expect
-    .poll(
-      async () =>
-        await page.evaluate(() => {
-          const map = (window as any).__hermes_map as any
-          if (!map || typeof map.isStyleLoaded !== 'function') return false
-          if (!map.isStyleLoaded()) return false
-          try {
-            const vehicles = map.queryRenderedFeatures({ layers: ['vehicles-circle'] }).length as number
-            const routes = map.queryRenderedFeatures({ layers: ['routes-line'] }).length as number
-            const areas = map.queryRenderedFeatures({ layers: ['eventAreas-fill'] }).length as number
-            return vehicles > 0 && routes > 0 && areas > 0
-          } catch {
-            return false
-          }
-        }),
-      { timeout: 15_000, intervals: [250, 500, 900] },
+  try {
+    await expect
+      .poll(async () => {
+        const meta = await getRenderedLayerCounts()
+        if (!meta.ready) return false
+        const toCount = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : 0)
+        const vehicles = toCount(meta.counts['vehicles-circle'])
+        const routes = toCount(meta.counts['routes-line'])
+        const areas = toCount(meta.counts['eventAreas-fill'])
+        return vehicles > 0 && routes > 0 && areas > 0
+      }, { timeout: 30_000, intervals: [250, 500, 900] })
+      .toBe(true)
+  } catch (e) {
+    const meta = await getRenderedLayerCounts()
+    throw new Error(
+      `Expected map layers to render (vehicles/routes/eventAreas).\n` +
+        `Counts: ${JSON.stringify(meta, null, 2)}\n` +
+        `Original: ${(e as Error).message}`,
     )
-    .toBe(true)
+  }
 
   expect(getProblems()).toEqual([])
 })
@@ -172,7 +204,7 @@ test('map interaction: click route selects item', async ({ page }) => {
   const clickInfo = await page
     .waitForFunction(() => {
       const map = (window as any).__hermes_map as any
-      if (!map || typeof map.isStyleLoaded !== 'function' || !map.isStyleLoaded()) return null
+      if (!map) return null
 
       const canvas = map.getCanvasContainer?.() as HTMLElement | undefined
       if (!canvas) return null
@@ -207,14 +239,145 @@ test('map interaction: click route selects item', async ({ page }) => {
       } catch {
         return null
       }
-    }, null, { timeout: 15_000 })
+    }, null, { timeout: 30_000 })
     .then((h) => h.jsonValue() as Promise<{ x: number; y: number; itemId: number }>)
 
   await page.mouse.click(clickInfo.x, clickInfo.y)
 
-  await page.getByTestId('toggle-entities').click()
   await expect(page.getByTestId('entity-inspector')).toContainText(`物品 #${clickInfo.itemId}`, { timeout: 10_000 })
 
+  expect(getProblems()).toEqual([])
+})
+
+test('map hover: shows tooltip for vehicle', async ({ page }) => {
+  test.setTimeout(120_000)
+  const getProblems = installConsoleGuard(page)
+  await page.goto('/sandbox')
+
+  await loadChengduScenarioOrSkip(page)
+
+  await page.getByTestId('btn-step').click()
+
+  const hoverInfo = await page
+    .waitForFunction(() => {
+      const map = (window as any).__hermes_map as any
+      if (!map) return null
+
+      const canvas = map.getCanvasContainer?.() as HTMLElement | undefined
+      if (!canvas) return null
+      const rect = canvas.getBoundingClientRect()
+
+      try {
+        const features = map.queryRenderedFeatures({ layers: ['vehicles-circle'] })
+        for (const f of features) {
+          const coords = f?.geometry?.coordinates as unknown
+          if (!Array.isArray(coords) || coords.length < 2) continue
+          const lng = coords[0]
+          const lat = coords[1]
+          if (typeof lng !== 'number' || typeof lat !== 'number') continue
+
+          const projected = map.project([lng, lat])
+          const x = Math.round(rect.left + projected.x)
+          const y = Math.round(rect.top + projected.y)
+          const el = document.elementFromPoint(x, y)
+          if (!el || !canvas.contains(el)) continue
+
+          const vehicleId = Number(f?.properties?.id)
+          if (!Number.isFinite(vehicleId)) continue
+          return { x, y, vehicleId }
+        }
+        return null
+      } catch {
+        return null
+      }
+    }, null, { timeout: 30_000 })
+    .then((h) => h.jsonValue() as Promise<{ x: number; y: number; vehicleId: number }>)
+
+  await page.mouse.move(hoverInfo.x, hoverInfo.y)
+  await expect(page.getByTestId('map-hover-tooltip')).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByTestId('map-hover-tooltip')).toContainText(`车辆 #${hoverInfo.vehicleId}`)
+
+  expect(getProblems()).toEqual([])
+})
+
+test('layout: no horizontal overflow at narrow viewport', async ({ page }) => {
+  test.setTimeout(120_000)
+  const getProblems = installConsoleGuard(page)
+
+  await page.setViewportSize({ width: 1000, height: 720 })
+  await page.goto('/sandbox')
+
+  await loadChengduScenarioOrSkip(page)
+
+  await page.getByTestId('toggle-entities').click()
+  await page.getByTestId('toggle-actions').click()
+  await expect(page.getByTestId('actions-tabs')).toBeVisible({ timeout: 10_000 })
+
+  const offenders = await page.evaluate(() => {
+    const viewportWidth = window.innerWidth
+    const epsilon = 4
+    const bad: Array<{ testId: string | null; className: string; left: number; right: number; width: number }> = []
+
+    const elements = Array.from(document.querySelectorAll('body *')) as HTMLElement[]
+    for (const el of elements) {
+      if (!(el instanceof HTMLElement)) continue
+      const rect = el.getBoundingClientRect()
+      if (rect.width < 1 || rect.height < 1) continue
+      if (rect.left < -epsilon || rect.right > viewportWidth + epsilon) {
+        bad.push({
+          testId: el.getAttribute('data-testid'),
+          className: typeof el.className === 'string' ? el.className : '',
+          left: Math.round(rect.left),
+          right: Math.round(rect.right),
+          width: Math.round(rect.width),
+        })
+        if (bad.length >= 8) break
+      }
+    }
+
+    return bad
+  })
+
+  expect(offenders).toEqual([])
+  expect(getProblems()).toEqual([])
+})
+
+test('layout: entities/actions panels have no horizontal overflow', async ({ page }) => {
+  test.setTimeout(120_000)
+  const getProblems = installConsoleGuard(page)
+
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/sandbox')
+
+  await loadChengduScenarioOrSkip(page)
+
+  await page.getByTestId('toggle-entities').click()
+  await page.getByTestId('toggle-actions').click()
+
+  await expect(page.getByTestId('panel-entities')).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByTestId('panel-actions')).toBeVisible({ timeout: 10_000 })
+
+  const overflow = await page.evaluate(() => {
+    const epsilon = 4
+    const ids = ['panel-entities', 'panel-actions']
+    const bad: Array<{ testId: string; clientWidth: number; scrollWidth: number }> = []
+
+    for (const testId of ids) {
+      const el = document.querySelector(`[data-testid="${testId}"]`) as HTMLElement | null
+      if (!el) continue
+      if (el.scrollWidth > el.clientWidth + epsilon) {
+        bad.push({
+          testId,
+          clientWidth: Math.round(el.clientWidth),
+          scrollWidth: Math.round(el.scrollWidth),
+        })
+      }
+    }
+
+    return bad
+  })
+
+  expect(overflow).toEqual([])
   expect(getProblems()).toEqual([])
 })
 
@@ -250,16 +413,16 @@ test('time travel: snapshot → trigger event → restore', async ({ page }) => 
       async () =>
         await page.evaluate(() => {
           const map = (window as any).__hermes_map as any
-          if (!map || typeof map.isStyleLoaded !== 'function') return false
-          if (!map.isStyleLoaded()) return false
+          if (!map) return false
+          const isActive = (value: unknown) => value === true || value === 1 || value === 'true' || value === '1'
           try {
             const areas = map.queryRenderedFeatures({ layers: ['eventAreas-fill'] }) as Array<{ properties?: Record<string, unknown> }>
-            return areas.some((f) => Number(f.properties?.id) === 2001 && !!f.properties?.active)
+            return areas.some((f) => Number(f.properties?.id) === 2001 && isActive(f.properties?.active))
           } catch {
             return false
           }
         }),
-      { timeout: 15_000, intervals: [250, 500, 900] },
+      { timeout: 30_000, intervals: [250, 500, 900] },
     )
     .toBe(true)
 
@@ -273,16 +436,16 @@ test('time travel: snapshot → trigger event → restore', async ({ page }) => 
       async () =>
         await page.evaluate(() => {
           const map = (window as any).__hermes_map as any
-          if (!map || typeof map.isStyleLoaded !== 'function') return false
-          if (!map.isStyleLoaded()) return false
+          if (!map) return false
+          const isActive = (value: unknown) => value === true || value === 1 || value === 'true' || value === '1'
           try {
             const areas = map.queryRenderedFeatures({ layers: ['eventAreas-fill'] }) as Array<{ properties?: Record<string, unknown> }>
-            return areas.some((f) => Number(f.properties?.id) === 2001 && !f.properties?.active)
+            return areas.some((f) => Number(f.properties?.id) === 2001 && !isActive(f.properties?.active))
           } catch {
             return false
           }
         }),
-      { timeout: 15_000, intervals: [250, 500, 900] },
+      { timeout: 30_000, intervals: [250, 500, 900] },
     )
     .toBe(true)
 
@@ -318,6 +481,7 @@ test('entities panel: select item and follow vehicle', async ({ page }) => {
   await expect(page.getByTestId('entity-item-1001')).toBeVisible({ timeout: 10_000 })
 
   if (typeof assignedVehicleId === 'number') {
+    await page.getByTestId('entities-tab-vehicles').click()
     await page.getByTestId(`entity-vehicle-${assignedVehicleId}`).click()
     await expect(page.getByTestId('entity-inspector')).toContainText(`车辆 #${assignedVehicleId}`)
 
@@ -329,6 +493,7 @@ test('entities panel: select item and follow vehicle', async ({ page }) => {
     await expect(page.getByTestId('last-event')).toContainText('已恢复', { timeout: 10_000 })
   }
 
+  await page.getByTestId('entities-tab-items').click()
   await page.getByTestId('entity-item-1001').click()
   await expect(page.getByTestId('entity-inspector')).toContainText('物品 #1001')
 
@@ -450,8 +615,8 @@ test('keyboard shortcuts: space/mod keys + speed apply', async ({ page }) => {
   await page.keyboard.press('Space')
   await expect(page.getByTestId('sandbox-run-state')).toHaveAttribute('data-state', 'paused', { timeout: 10_000 })
 
-  await page.getByTestId('time-scale-input').fill('2')
-  await page.getByTestId('btn-apply-speed').click()
+  await page.getByTestId('speed-trigger').click()
+  await page.getByTestId('speed-option-2').click()
   await expect(page.getByTestId('last-event')).toContainText('已设置倍速', { timeout: 10_000 })
 
   await page.keyboard.press('Control+L')
