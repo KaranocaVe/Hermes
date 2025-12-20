@@ -959,13 +959,13 @@ export function SandboxPage() {
           </div>
         ) : null}
 
-        {actionsOpen ? (
-          <div className={styles.panelRight} data-testid="panel-actions">
-            <Tabs aria-label="操作面板" defaultSelectedKey="events" data-testid="actions-tabs">
-              <div className={styles.panelStickyTop}>
-                <div className={styles.panelHeaderBar}>
-                  <div className={styles.panelHeaderTitle}>
-                    <h3>操作</h3>
+		        {actionsOpen ? (
+		          <div className={styles.panelRight} data-testid="panel-actions">
+		            <Tabs aria-label="操作面板" defaultSelectedKey="events" data-testid="actions-tabs" className={styles.actionsTabs}>
+	              <div className={styles.panelStickyTop}>
+	                <div className={styles.panelHeaderBar}>
+	                  <div className={styles.panelHeaderTitle}>
+	                    <h3>操作</h3>
                     <p>事件 / 快照 / 演示</p>
                   </div>
                   <Button size="sm" variant="secondary" isIconOnly aria-label="关闭操作面板" onPress={() => setActionsOpen(false)}>
@@ -973,43 +973,62 @@ export function SandboxPage() {
                   </Button>
                 </div>
 
-                <Tabs.List>
-                  <Tabs.Tab id="events" data-testid="actions-tab-events">
-                    事件
+	                <Tabs.List>
+	                  <Tabs.Tab id="events" data-testid="actions-tab-events" aria-label="事件">
+                      <Tooltip>
+                        <Tooltip.Trigger asChild>
+                          <span className={styles.actionTabLabel}>
+                            <Zap size={16} aria-hidden />
+                          </span>
+                        </Tooltip.Trigger>
+                        <Tooltip.Content>事件</Tooltip.Content>
+                      </Tooltip>
+	                  </Tabs.Tab>
+                  <Tabs.Tab id="snapshots" data-testid="actions-tab-snapshots" aria-label="快照">
+                    <Tooltip>
+                      <Tooltip.Trigger asChild>
+                        <span className={styles.actionTabLabel}>
+                          <Clock size={16} aria-hidden />
+                        </span>
+                      </Tooltip.Trigger>
+                      <Tooltip.Content>快照</Tooltip.Content>
+                    </Tooltip>
                   </Tabs.Tab>
-                  <Tabs.Tab id="snapshots" data-testid="actions-tab-snapshots">
-                    快照
+                  <Tabs.Tab id="demo" data-testid="actions-tab-demo" aria-label="演示">
+                    <Tooltip>
+                      <Tooltip.Trigger asChild>
+                        <span className={styles.actionTabLabel}>
+                          <Clapperboard size={16} aria-hidden />
+                        </span>
+                      </Tooltip.Trigger>
+                      <Tooltip.Content>演示</Tooltip.Content>
+                    </Tooltip>
                   </Tabs.Tab>
-                  <Tabs.Tab id="demo" data-testid="actions-tab-demo">
-                    演示
-                  </Tabs.Tab>
-                </Tabs.List>
-              </div>
+	                </Tabs.List>
+	              </div>
 
-              <div className={styles.panelBody}>
-                <Tabs.Panel id="events">
-                  <EventsPanel enabled={!!scenarioId} />
-                </Tabs.Panel>
-                <Tabs.Panel id="snapshots">
-                  <SnapshotsPanel enabled={!!scenarioId} scenarioId={scenarioId} />
-                </Tabs.Panel>
-                <Tabs.Panel id="demo">
-                  <DemoPanel
-                    enabled={true}
-                    scenarioId={scenarioId}
-                    onScenarioLoaded={(id, b, stats) => {
-                      setScenario(id, b, stats)
-                    }}
-                    onExitReplay={() => {
-                      setReplayOpen(false)
-                      setReplayOverlay({ enabled: false, vehicleId: null, positions: null, cursorMs: null, follow: true })
-                    }}
-                  />
-                </Tabs.Panel>
-              </div>
-            </Tabs>
-          </div>
-        ) : null}
+	              <Tabs.Panel id="events">
+	                <EventsPanel enabled={!!scenarioId} />
+	              </Tabs.Panel>
+	              <Tabs.Panel id="snapshots">
+	                <SnapshotsPanel enabled={!!scenarioId} scenarioId={scenarioId} />
+	              </Tabs.Panel>
+	              <Tabs.Panel id="demo">
+	                <DemoPanel
+	                  enabled={true}
+	                  scenarioId={scenarioId}
+	                  onScenarioLoaded={(id, b, stats) => {
+	                    setScenario(id, b, stats)
+	                  }}
+	                  onExitReplay={() => {
+	                    setReplayOpen(false)
+	                    setReplayOverlay({ enabled: false, vehicleId: null, positions: null, cursorMs: null, follow: true })
+	                  }}
+	                />
+	              </Tabs.Panel>
+	            </Tabs>
+	          </div>
+	        ) : null}
 
         {timelineOpen ? (
           <div className={styles.timeline}>

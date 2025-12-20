@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Card, Chip } from '@heroui/react'
+import { Button, Card, Chip, Tooltip } from '@heroui/react'
+import { CircleStop, Repeat, Zap } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useMemo, useState } from 'react'
 
 import { hermesApi } from '@/shared/api/hermesApi'
 import { ApiError } from '@/shared/api/http'
-import { HudCard } from '@/shared/ui/HudCard'
 import { useSandboxStore } from '@/features/sandbox/sandboxStore'
 import { eventTypeLabel } from '@/shared/i18n/labels'
 
@@ -70,7 +70,7 @@ export function EventsPanel({ enabled }: { enabled: boolean }) {
     eventsQuery.error instanceof ApiError ? eventsQuery.error.message : eventsQuery.error ? String(eventsQuery.error) : null
 
   return (
-    <HudCard>
+    <Card variant="transparent" data-testid="events-card">
       <Card.Header>
         <Card.Title>事件卡</Card.Title>
         <Card.Description>触发场景变化（封路 / 限速 / 禁飞 / 新订单）。</Card.Description>
@@ -134,41 +134,55 @@ export function EventsPanel({ enabled }: { enabled: boolean }) {
               ) : null}
             </div>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-              <Button
-                size="sm"
-                variant={e.active ? 'secondary' : 'primary'}
-                onPress={() =>
-                  triggerMutation.mutate({
-                    id: e.id,
-                    durationMs:
-                      e.eventType === 'NewOrders'
-                        ? undefined
-                        : durationById[e.id] === null
-                          ? undefined
-                          : durationById[e.id] ?? 600_000,
-                  })
-                }
-                data-testid={`event-trigger-${e.id}`}
-                isDisabled={triggerMutation.isPending || deactivateMutation.isPending}
-              >
-                {e.active ? '再次触发' : '触发'}
-              </Button>
+              <Tooltip>
+                <Tooltip.Trigger asChild>
+                  <Button
+                    size="sm"
+                    variant={e.active ? 'secondary' : 'primary'}
+                    isIconOnly
+                    aria-label={e.active ? '再次触发事件' : '触发事件'}
+                    onPress={() =>
+                      triggerMutation.mutate({
+                        id: e.id,
+                        durationMs:
+                          e.eventType === 'NewOrders'
+                            ? undefined
+                            : durationById[e.id] === null
+                              ? undefined
+                              : durationById[e.id] ?? 600_000,
+                      })
+                    }
+                    data-testid={`event-trigger-${e.id}`}
+                    isDisabled={triggerMutation.isPending || deactivateMutation.isPending}
+                  >
+                    {e.active ? <Repeat size={16} /> : <Zap size={16} />}
+                  </Button>
+                </Tooltip.Trigger>
+                <Tooltip.Content>{e.active ? '再次触发' : '触发'}</Tooltip.Content>
+              </Tooltip>
               {e.active ? (
-                <Button
-                  size="sm"
-                  variant="danger-soft"
-                  onPress={() => deactivateMutation.mutate(e.id)}
-                  data-testid={`event-deactivate-${e.id}`}
-                  isDisabled={triggerMutation.isPending || deactivateMutation.isPending}
-                >
-                  结束
-                </Button>
+                <Tooltip>
+                  <Tooltip.Trigger asChild>
+                    <Button
+                      size="sm"
+                      variant="danger-soft"
+                      isIconOnly
+                      aria-label="结束事件"
+                      onPress={() => deactivateMutation.mutate(e.id)}
+                      data-testid={`event-deactivate-${e.id}`}
+                      isDisabled={triggerMutation.isPending || deactivateMutation.isPending}
+                    >
+                      <CircleStop size={16} />
+                    </Button>
+                  </Tooltip.Trigger>
+                  <Tooltip.Content>结束</Tooltip.Content>
+                </Tooltip>
               ) : null}
             </div>
           </div>
         ))}
         {eventsQuery.isFetching ? <div style={{ opacity: 0.7, fontSize: 12 }}>加载中…</div> : null}
       </Card.Content>
-    </HudCard>
+    </Card>
   )
 }

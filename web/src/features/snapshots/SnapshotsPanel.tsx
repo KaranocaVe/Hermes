@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Card } from '@heroui/react'
+import { Button, Card, Tooltip } from '@heroui/react'
+import { RotateCcw, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import { useSandboxStore } from '@/features/sandbox/sandboxStore'
 import { hermesApi } from '@/shared/api/hermesApi'
 import { ApiError } from '@/shared/api/http'
-import { HudCard } from '@/shared/ui/HudCard'
 
 export function SnapshotsPanel({ enabled, scenarioId }: { enabled: boolean; scenarioId: number | null }) {
   const queryClient = useQueryClient()
@@ -61,7 +61,7 @@ export function SnapshotsPanel({ enabled, scenarioId }: { enabled: boolean; scen
     snapshotsQuery.error instanceof ApiError ? snapshotsQuery.error.message : snapshotsQuery.error ? String(snapshotsQuery.error) : null
 
   return (
-    <HudCard>
+    <Card variant="transparent" data-testid="snapshots-card">
       <Card.Header>
         <Card.Title>快照</Card.Title>
         <Card.Description>时间旅行：创建 → 制造变化 → 恢复。</Card.Description>
@@ -90,24 +90,38 @@ export function SnapshotsPanel({ enabled, scenarioId }: { enabled: boolean; scen
                 <span style={{ fontSize: 12, opacity: 0.7, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>{s.id}</span>
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onPress={() => restoreMutation.mutate(s.id)}
-                  data-testid={`snapshot-restore-${s.id}`}
-                  isDisabled={!enabled || restoreMutation.isPending}
-                >
-                  恢复
-                </Button>
-                <Button
-                  size="sm"
-                  variant="danger-soft"
-                  onPress={() => deleteMutation.mutate(s.id)}
-                  data-testid={`snapshot-delete-${s.id}`}
-                  isDisabled={!enabled || deleteMutation.isPending}
-                >
-                  删除
-                </Button>
+                <Tooltip>
+                  <Tooltip.Trigger asChild>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      isIconOnly
+                      aria-label="恢复快照"
+                      onPress={() => restoreMutation.mutate(s.id)}
+                      data-testid={`snapshot-restore-${s.id}`}
+                      isDisabled={!enabled || restoreMutation.isPending}
+                    >
+                      <RotateCcw size={16} />
+                    </Button>
+                  </Tooltip.Trigger>
+                  <Tooltip.Content>恢复</Tooltip.Content>
+                </Tooltip>
+                <Tooltip>
+                  <Tooltip.Trigger asChild>
+                    <Button
+                      size="sm"
+                      variant="danger-soft"
+                      isIconOnly
+                      aria-label="删除快照"
+                      onPress={() => deleteMutation.mutate(s.id)}
+                      data-testid={`snapshot-delete-${s.id}`}
+                      isDisabled={!enabled || deleteMutation.isPending}
+                    >
+                      <Trash2 size={16} />
+                    </Button>
+                  </Tooltip.Trigger>
+                  <Tooltip.Content>删除</Tooltip.Content>
+                </Tooltip>
               </div>
             </div>
           ))}
@@ -115,6 +129,6 @@ export function SnapshotsPanel({ enabled, scenarioId }: { enabled: boolean; scen
           {(snapshotsQuery.data ?? []).length === 0 && enabled ? <div style={{ opacity: 0.7, fontSize: 12 }}>暂无快照</div> : null}
         </div>
       </Card.Content>
-    </HudCard>
+    </Card>
   )
 }

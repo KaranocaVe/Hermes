@@ -403,6 +403,263 @@ test('layout: entities/actions panels have no horizontal overflow', async ({ pag
   })
 
   expect(overflow).toEqual([])
+
+  const actionsShell = await page.evaluate(() => {
+    const el = document.querySelector('[data-testid="panel-actions"]') as HTMLElement | null
+    if (!el) return null
+    const cs = window.getComputedStyle(el)
+    return {
+      borderTopWidth: cs.borderTopWidth,
+      borderLeftWidth: cs.borderLeftWidth,
+      borderRightWidth: cs.borderRightWidth,
+      borderBottomWidth: cs.borderBottomWidth,
+      borderStyle: cs.borderTopStyle,
+      borderRadius: cs.borderTopLeftRadius,
+      overflow: cs.overflow,
+    }
+  })
+
+  expect(actionsShell).not.toBeNull()
+  expect(actionsShell?.borderStyle).not.toBe('none')
+  expect(actionsShell?.borderTopWidth).not.toBe('0px')
+  expect(actionsShell?.borderLeftWidth).not.toBe('0px')
+  expect(actionsShell?.borderRightWidth).not.toBe('0px')
+  expect(actionsShell?.borderBottomWidth).not.toBe('0px')
+  expect(actionsShell?.borderRadius).not.toBe('0px')
+  expect(actionsShell?.overflow).toBe('hidden')
+  expect(getProblems()).toEqual([])
+})
+
+test('layout: HUD cards stay within viewport across widths', async ({ page }) => {
+  test.setTimeout(120_000)
+  const getProblems = installConsoleGuard(page)
+
+  const checkHud = async () =>
+    await page.evaluate(() => {
+      const epsilon = 4
+      const viewportWidth = window.innerWidth
+      const viewportHeight = window.innerHeight
+      const ids = ['hud-mission', 'hud-status', 'hud-controls'] as const
+      const bad: Array<{
+        testId: string
+        reason: string
+        left?: number
+        top?: number
+        right?: number
+        bottom?: number
+        clientWidth?: number
+        scrollWidth?: number
+      }> = []
+
+      for (const testId of ids) {
+        const el = document.querySelector(`[data-testid="${testId}"]`) as HTMLElement | null
+        if (!el) {
+          bad.push({ testId, reason: 'missing' })
+          continue
+        }
+
+        const rect = el.getBoundingClientRect()
+        if (rect.left < -epsilon || rect.top < -epsilon || rect.right > viewportWidth + epsilon || rect.bottom > viewportHeight + epsilon) {
+          bad.push({
+            testId,
+            reason: 'out-of-viewport',
+            left: Math.round(rect.left),
+            top: Math.round(rect.top),
+            right: Math.round(rect.right),
+            bottom: Math.round(rect.bottom),
+          })
+        }
+
+        if (el.scrollWidth > el.clientWidth + epsilon) {
+          bad.push({
+            testId,
+            reason: 'horizontal-scroll',
+            clientWidth: Math.round(el.clientWidth),
+            scrollWidth: Math.round(el.scrollWidth),
+          })
+        }
+      }
+
+      return bad
+    })
+
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/sandbox')
+  await loadChengduScenarioOrSkip(page)
+
+  await page.getByTestId('toggle-entities').click()
+  await page.getByTestId('toggle-actions').click()
+  await page.getByTestId('toggle-timeline').click()
+
+  await expect(page.getByTestId('hud-mission')).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByTestId('hud-controls')).toBeVisible({ timeout: 10_000 })
+  expect(await checkHud()).toEqual([])
+
+  await page.setViewportSize({ width: 920, height: 720 })
+  await expect(page.getByTestId('hud-mission')).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByTestId('hud-controls')).toBeVisible({ timeout: 10_000 })
+  expect(await checkHud()).toEqual([])
+
+  await page.setViewportSize({ width: 780, height: 720 })
+  await expect(page.getByTestId('hud-mission')).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByTestId('hud-controls')).toBeVisible({ timeout: 10_000 })
+  expect(await checkHud()).toEqual([])
+
+  expect(getProblems()).toEqual([])
+})
+
+test('layout: cards scroll internally (no panel/container overflow)', async ({ page }) => {
+  test.setTimeout(120_000)
+  const getProblems = installConsoleGuard(page)
+
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/sandbox')
+  await loadChengduScenarioOrSkip(page)
+
+  await page.getByTestId('toggle-entities').click()
+  await page.getByTestId('toggle-actions').click()
+
+  await expect(page.getByTestId('entities-card')).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByTestId('panel-actions')).toBeVisible({ timeout: 10_000 })
+
+  const layout = await page.evaluate(() => {
+    const epsilon = 6
+
+    const injectTall = (content: HTMLElement) => {
+      const el = document.createElement('div')
+      el.setAttribute('data-e2e-injected', 'true')
+      el.style.height = '2200px'
+      el.style.pointerEvents = 'none'
+      content.appendChild(el)
+    }
+
+    const inspectCardContent = (panelTestId: string, cardTestId: string) => {
+      const panel = document.querySelector(`[data-testid="${panelTestId}"]`) as HTMLElement | null
+      const card = document.querySelector(`[data-testid="${cardTestId}"]`) as HTMLElement | null
+      const content = card?.querySelector(`[data-slot="card-content"]`) as HTMLElement | null
+      if (!panel || !card || !content) return { ok: false as const, panelTestId, cardTestId, reason: 'missing' as const }
+
+      injectTall(content)
+
+      const panelRect = panel.getBoundingClientRect()
+      const cardRect = card.getBoundingClientRect()
+      const contentRect = content.getBoundingClientRect()
+
+      const withinPanel =
+        cardRect.left >= panelRect.left - epsilon &&
+        cardRect.top >= panelRect.top - epsilon &&
+        cardRect.right <= panelRect.right + epsilon &&
+        cardRect.bottom <= panelRect.bottom + epsilon
+
+      const panelHasScroll = panel.scrollWidth > panel.clientWidth + epsilon || panel.scrollHeight > panel.clientHeight + epsilon
+      const contentHasHorizontalScroll = content.scrollWidth > content.clientWidth + epsilon
+      const contentHasScroll = content.scrollHeight > content.clientHeight + epsilon
+
+      const horizontalOffenders: Array<{ testId: string | null; tag: string; className: string; left: number; right: number; width: number }> = []
+      if (contentHasHorizontalScroll) {
+        const elements = Array.from(content.querySelectorAll('*')) as HTMLElement[]
+        for (const el of elements) {
+          if (!(el instanceof HTMLElement)) continue
+          const rect = el.getBoundingClientRect()
+          if (rect.width < 1 || rect.height < 1) continue
+          if (rect.left < contentRect.left - epsilon || rect.right > contentRect.right + epsilon) {
+            horizontalOffenders.push({
+              testId: el.getAttribute('data-testid'),
+              tag: el.tagName.toLowerCase(),
+              className: typeof el.className === 'string' ? el.className : '',
+              left: Math.round(rect.left),
+              right: Math.round(rect.right),
+              width: Math.round(rect.width),
+            })
+            if (horizontalOffenders.length >= 8) break
+          }
+        }
+      }
+
+      return {
+        ok: true as const,
+        withinPanel,
+        panelHasScroll,
+        contentHasHorizontalScroll,
+        contentHasScroll,
+        cardHasHorizontalScroll: card.scrollWidth > card.clientWidth + epsilon,
+        horizontalOffenders,
+        panel: { clientWidth: panel.clientWidth, scrollWidth: panel.scrollWidth, clientHeight: panel.clientHeight, scrollHeight: panel.scrollHeight },
+        card: { clientWidth: card.clientWidth, scrollWidth: card.scrollWidth, clientHeight: card.clientHeight, scrollHeight: card.scrollHeight },
+        content: {
+          clientWidth: content.clientWidth,
+          scrollWidth: content.scrollWidth,
+          clientHeight: content.clientHeight,
+          scrollHeight: content.scrollHeight,
+        },
+      }
+    }
+
+    const inspectActionsTabPanelScroll = (panelTestId: string) => {
+      const panel = document.querySelector(`[data-testid="${panelTestId}"]`) as HTMLElement | null
+      if (!panel) return { ok: false as const, panelTestId, reason: 'missing-panel' as const }
+
+      const tabPanel =
+        (Array.from(panel.querySelectorAll('[role="tabpanel"]')) as HTMLElement[]).find((el) => {
+          const cs = window.getComputedStyle(el)
+          if (cs.display === 'none' || cs.visibility === 'hidden') return false
+          const r = el.getBoundingClientRect()
+          return r.width > 0 && r.height > 0
+        }) ?? null
+      if (!tabPanel) return { ok: false as const, panelTestId, reason: 'missing-tabpanel' as const }
+
+      injectTall(tabPanel)
+
+      const panelRect = panel.getBoundingClientRect()
+      const scrollRect = tabPanel.getBoundingClientRect()
+
+      const withinPanel =
+        scrollRect.left >= panelRect.left - epsilon &&
+        scrollRect.top >= panelRect.top - epsilon &&
+        scrollRect.right <= panelRect.right + epsilon &&
+        scrollRect.bottom <= panelRect.bottom + epsilon
+
+      const panelHasScroll = panel.scrollWidth > panel.clientWidth + epsilon || panel.scrollHeight > panel.clientHeight + epsilon
+      const scrollHasScroll = tabPanel.scrollHeight > tabPanel.clientHeight + epsilon
+
+      return {
+        ok: true as const,
+        withinPanel,
+        panelHasScroll,
+        scrollHasScroll,
+        panel: { clientWidth: panel.clientWidth, scrollWidth: panel.scrollWidth, clientHeight: panel.clientHeight, scrollHeight: panel.scrollHeight },
+        scroll: {
+          clientWidth: tabPanel.clientWidth,
+          scrollWidth: tabPanel.scrollWidth,
+          clientHeight: tabPanel.clientHeight,
+          scrollHeight: tabPanel.scrollHeight,
+        },
+      }
+    }
+
+    return {
+      entities: inspectCardContent('panel-entities', 'entities-card'),
+      actions: inspectActionsTabPanelScroll('panel-actions'),
+    }
+  })
+
+  expect(layout.entities.ok).toBe(true)
+  expect(layout.actions.ok).toBe(true)
+  if (layout.entities.ok) {
+    expect(layout.entities.withinPanel).toBe(true)
+    expect(layout.entities.panelHasScroll).toBe(false)
+    if (layout.entities.contentHasHorizontalScroll) {
+      throw new Error(`Entities card has horizontal overflow: ${JSON.stringify(layout.entities, null, 2)}`)
+    }
+    expect(layout.entities.contentHasScroll).toBe(true)
+    expect(layout.entities.cardHasHorizontalScroll).toBe(false)
+  }
+  if (layout.actions.ok) {
+    expect(layout.actions.withinPanel).toBe(true)
+    expect(layout.actions.panelHasScroll).toBe(false)
+    expect(layout.actions.scrollHasScroll).toBe(true)
+  }
+
   expect(getProblems()).toEqual([])
 })
 

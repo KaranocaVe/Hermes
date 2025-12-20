@@ -54,17 +54,32 @@
   pointer-events: auto;
 }
 
+.hudTopCenter {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+  justify-self: center;
+  width: min(860px, 100%);
+  pointer-events: auto;
+}
+
 .panelLeft {
   grid-column: 1;
   grid-row: 2;
   align-self: stretch;
   width: 100%;
+  height: 100%;
   min-width: 0;
+  min-height: 0;
   pointer-events: auto;
-  overflow-y: auto;
-  overflow-x: hidden;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.panelLeft > * {
+  min-width: 0;
+  min-height: 0;
 }
 
 .panelRight {
@@ -72,12 +87,23 @@
   grid-row: 2;
   align-self: stretch;
   width: 100%;
+  height: 100%;
   min-width: 0;
+  min-height: 0;
   pointer-events: auto;
-  overflow-y: auto;
-  overflow-x: hidden;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
+  display: flex;
+  flex-direction: column;
+  background: var(--hud-overlay-bg-gradient);
+  border: 1px solid var(--hud-overlay-border);
+  border-radius: 16px;
+  box-shadow: var(--hud-overlay-shadow), var(--hud-overlay-inner);
+  backdrop-filter: blur(14px) saturate(160%);
+  overflow: hidden;
+}
+
+.panelRight > * {
+  min-width: 0;
+  min-height: 0;
 }
 
 .panelRight :global(.tabs__list) {
@@ -90,12 +116,33 @@
   display: none;
 }
 
+.actionTabLabel {
+  display: inline-flex;
+  align-items: center;
+}
+
+.actionsTabs {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+
 .timeline {
   grid-column: 1;
   grid-row: 3;
   align-self: end;
   width: 100%;
   pointer-events: auto;
+}
+
+.panelRight :global(.tabs__panel) {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 10px 6px 10px;
 }
 
 .missionCard {
@@ -129,6 +176,8 @@
   display: flex;
   gap: 8px;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .hudChip {
@@ -174,15 +223,71 @@
   opacity: 0.7;
 }
 
-.panelBody {
-  display: grid;
-  gap: 10px;
-  padding: 10px 0 0;
-}
-
 .missionContent {
   display: grid;
   gap: 12px;
+}
+
+.statusCard {
+  width: 100%;
+}
+
+.statusCardContent {
+  display: grid;
+  gap: 8px;
+}
+
+.statusLine,
+.metricsLine {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.metricPill {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(231, 236, 255, 0.12);
+  background: rgba(11, 16, 32, 0.35);
+  color: rgba(231, 236, 255, 0.9);
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.metricPillStrong {
+  font-weight: 700;
+}
+
+.metricPillSubtle {
+  opacity: 0.7;
+}
+
+.metricPillDanger {
+  border-color: rgba(255, 51, 102, 0.28);
+  background: rgba(255, 51, 102, 0.12);
+  color: rgba(255, 199, 212, 0.95);
+}
+
+.metricPillWarning {
+  border-color: rgba(255, 170, 51, 0.28);
+  background: rgba(255, 170, 51, 0.12);
+  color: rgba(255, 226, 188, 0.95);
+}
+
+.metricPillSuccess {
+  border-color: rgba(51, 221, 136, 0.26);
+  background: rgba(51, 221, 136, 0.1);
+  color: rgba(199, 255, 230, 0.95);
 }
 
 .statusRow {
@@ -226,13 +331,17 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
-  justify-content: space-between;
+  justify-content: flex-start;
 }
 
 .panelToggles {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.scenarioTrigger {
+  flex: 1 1 auto;
 }
 
 .switchLabel {
