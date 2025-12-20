@@ -4,18 +4,24 @@ import { Button, Card, Chip, Dropdown, Switch, Tabs, Tooltip } from '@heroui/rea
 import {
   ChevronUp,
   Clapperboard,
+  Clock,
   Keyboard,
   Layers3,
   LocateFixed,
+  MapPin,
   Maximize2,
   MessageSquareText,
   Minimize2,
   Pause,
+  Package,
   Play,
   Route,
+  Server,
   SkipForward,
   Terminal,
+  Truck,
   Users,
+  Wifi,
   X,
   Zap,
 } from 'lucide-react'
@@ -44,6 +50,13 @@ function connectionSummaryColor(apiConnection: string, streamConnection: string)
   if (apiConnection === 'connecting' || streamConnection === 'connecting') return 'warning'
   if (apiConnection === 'connected' && streamConnection === 'connected') return 'success'
   return 'default'
+}
+
+function connectionPillClass(status: string) {
+  if (status === 'connected') return styles.metricPillSuccess
+  if (status === 'connecting') return styles.metricPillWarning
+  if (status === 'error') return styles.metricPillDanger
+  return ''
 }
 
 export function SandboxPage() {
@@ -481,7 +494,7 @@ export function SandboxPage() {
 
       <div className={`${styles.hudLayer} ${actionsOpen ? '' : styles.hudLayerNoRight} ${denseHud ? styles.hudLayerDense : ''}`}>
         <div className={styles.hudTopLeft}>
-          <HudCard className={styles.missionCard}>
+          <HudCard className={styles.missionCard} data-testid="hud-mission">
             <Card.Header>
               <div className={styles.missionHeader}>
                 <div className={styles.missionHeaderText}>
@@ -493,6 +506,57 @@ export function SandboxPage() {
                   </Card.Description>
                 </div>
                 <div className={styles.missionHeaderActions}>
+                  <Tooltip>
+                    <Tooltip.Trigger asChild>
+                      <Button
+                        size="sm"
+                        variant={entitiesOpen ? 'primary' : 'secondary'}
+                        isIconOnly
+                        onPress={() => {
+                          const next = !entitiesOpen
+                          setEntitiesOpen(next)
+                        }}
+                        aria-label="切换实体面板"
+                        data-testid="toggle-entities"
+                      >
+                        <Users size={16} />
+                      </Button>
+                    </Tooltip.Trigger>
+                    <Tooltip.Content>{entitiesOpen ? '隐藏实体面板（Ctrl+E）' : '显示实体面板（Ctrl+E）'}</Tooltip.Content>
+                  </Tooltip>
+                  <Tooltip>
+                    <Tooltip.Trigger asChild>
+                      <Button
+                        size="sm"
+                        variant={actionsOpen ? 'primary' : 'secondary'}
+                        isIconOnly
+                        onPress={() => {
+                          const next = !actionsOpen
+                          setActionsOpen(next)
+                        }}
+                        aria-label="切换事件/快照面板"
+                        data-testid="toggle-actions"
+                      >
+                        <Zap size={16} />
+                      </Button>
+                    </Tooltip.Trigger>
+                    <Tooltip.Content>{actionsOpen ? '隐藏事件/快照（Ctrl+A）' : '显示事件/快照（Ctrl+A）'}</Tooltip.Content>
+                  </Tooltip>
+                  <Tooltip>
+                    <Tooltip.Trigger asChild>
+                      <Button
+                        size="sm"
+                        variant={timelineOpen ? 'primary' : 'secondary'}
+                        isIconOnly
+                        onPress={() => setTimelineOpen((v) => !v)}
+                        aria-label="切换时间线"
+                        data-testid="toggle-timeline"
+                      >
+                        <MessageSquareText size={16} />
+                      </Button>
+                    </Tooltip.Trigger>
+                    <Tooltip.Content>{timelineOpen ? '隐藏时间线（Ctrl+T）' : '显示时间线（Ctrl+T）'}</Tooltip.Content>
+                  </Tooltip>
                   <Tooltip>
                     <Tooltip.Trigger asChild>
                       <Button size="sm" variant="secondary" isIconOnly aria-label="快捷键">
@@ -550,89 +614,11 @@ export function SandboxPage() {
               </div>
             </Card.Header>
             <Card.Content className={styles.missionContent}>
-              <div className={styles.statusRow}>
-                <Chip
-                  size="sm"
-                  variant="soft"
-                  color={connectionSummaryColor(apiConnection, connection)}
-                  className={styles.hudChip}
-                >
-                  连接：API {connectionStatusLabel(apiConnection)} · 推送 {connectionStatusLabel(connection)}
-                </Chip>
-                <Chip
-                  size="sm"
-                  variant="soft"
-                  color={isRunning ? 'success' : 'default'}
-                  data-testid="sandbox-run-state"
-                  data-state={isRunning ? 'running' : 'paused'}
-                  className={styles.hudChip}
-                >
-                  {isRunning ? '运行中' : '暂停'}
-                </Chip>
-                {replayOverlay.enabled ? (
-                  <Chip size="sm" variant="soft" color="warning" className={styles.hudChip}>
-                    回放中
-                  </Chip>
-                ) : null}
-                {scenarioStats ? (
-                  <Chip size="sm" variant="soft" color="default" className={styles.hudChip}>
-                    节点 {scenarioStats.nodes} · 车辆 {scenarioStats.vehicles} · 物品 {scenarioStats.items} · 事件 {scenarioStats.eventCards}
-                  </Chip>
-                ) : null}
-                {simTimeMs ? (
-                  <Chip size="sm" variant="soft" color="default" data-testid="sim-time" className={styles.hudChip}>
-                    {dayjs(simTimeMs).format('HH:mm:ss')}
-                  </Chip>
-                ) : null}
-              </div>
-
-              {!focusMode && kpisQuery.data ? (
-                <div className={styles.kpiRow} data-testid="kpi-row">
-                  <Chip size="sm" variant="soft" color="default" className={styles.hudChip}>
-                    运单：在途 {kpisQuery.data.itemsAssigned + kpisQuery.data.itemsInTransit} / 已送达 {kpisQuery.data.itemsDelivered}/
-                    {kpisQuery.data.itemsTotal}（取消 {kpisQuery.data.itemsCancelled}）
-                  </Chip>
-                  <Chip
-                    size="sm"
-                    variant="soft"
-                    color={kpisQuery.data.itemsOverdue > 0 ? 'danger' : 'default'}
-                    className={styles.hudChip}
-                  >
-                    超时：{kpisQuery.data.itemsOverdue}
-                  </Chip>
-                  <Chip
-                    size="sm"
-                    variant="soft"
-                    color={kpisQuery.data.rerouteCount > 0 ? 'warning' : 'default'}
-                    className={styles.hudChip}
-                  >
-                    重算：{kpisQuery.data.rerouteCount}
-                  </Chip>
-                  <Chip
-                    size="sm"
-                    variant="soft"
-                    color={kpisQuery.data.activeEventCount > 0 ? 'warning' : 'default'}
-                    className={styles.hudChip}
-                  >
-                    事件：{kpisQuery.data.activeEventCount}
-                  </Chip>
-                  <Chip
-                    size="sm"
-                    variant="soft"
-                    color={kpisQuery.data.vehiclesStuck > 0 ? 'warning' : 'default'}
-                    className={styles.hudChip}
-                  >
-                    车队：空闲 {kpisQuery.data.vehiclesIdle} 忙 {kpisQuery.data.vehiclesBusy} 卡住 {kpisQuery.data.vehiclesStuck} 故障{' '}
-                    {kpisQuery.data.vehiclesFaulted}
-                  </Chip>
-                </div>
-              ) : null}
-
               {!focusMode ? (
                 <div className={styles.scenarioRow}>
                   <button
                     type="button"
-                    className={styles.dropdownTrigger}
+                    className={`${styles.dropdownTrigger} ${styles.scenarioTrigger}`}
                     disabled={replayOverlay.enabled || scenariosQuery.isFetching || loadScenarioMutation.isPending}
                     aria-label="选择场景"
                     data-testid="scenario-trigger"
@@ -646,95 +632,239 @@ export function SandboxPage() {
                           ? '后端未连接'
                           : '选择场景'}
                   </button>
-
-                  <Switch isSelected={mapMode === '3d'} onChange={(v) => setMapMode(v ? '3d' : '2d')} aria-label="切换 3D 视角">
-                    <span className={styles.switchLabel}>
-                      <Layers3 size={14} /> 3D 视角
-                    </span>
-                  </Switch>
                 </div>
               ) : null}
 
               {!focusMode ? (
                 <div className={styles.togglesRow}>
-                  <Switch
-                    isSelected={followSelectedVehicle}
-                    onChange={(v) => setFollowSelectedVehicle(v)}
-                    aria-label="切换跟随车辆"
-                    isDisabled={!selectedVehicleId}
-                  >
-                    <span className={styles.switchLabel}>
-                      <LocateFixed size={14} /> 跟随
-                    </span>
-                  </Switch>
+                  <Tooltip>
+                    <Tooltip.Trigger asChild>
+                      <span style={{ display: 'inline-flex' }}>
+                        <Switch isSelected={mapMode === '3d'} onChange={(v) => setMapMode(v ? '3d' : '2d')} aria-label="切换 3D 视角">
+                          <span className={styles.switchLabel}>
+                            <Layers3 size={14} />
+                          </span>
+                        </Switch>
+                      </span>
+                    </Tooltip.Trigger>
+                    <Tooltip.Content>3D 视角</Tooltip.Content>
+                  </Tooltip>
 
-                  <Switch isSelected={showRoads} onChange={(v) => setShowRoads(v)} aria-label="切换路网显示">
-                    <span className={styles.switchLabel}>
-                      <Route size={14} /> 自建路网
-                    </span>
-                  </Switch>
+                  <Tooltip>
+                    <Tooltip.Trigger asChild>
+                      <span style={{ display: 'inline-flex' }}>
+                        <Switch
+                          isSelected={followSelectedVehicle}
+                          onChange={(v) => setFollowSelectedVehicle(v)}
+                          aria-label="切换跟随车辆"
+                          isDisabled={!selectedVehicleId}
+                        >
+                          <span className={styles.switchLabel}>
+                            <LocateFixed size={14} />
+                          </span>
+                        </Switch>
+                      </span>
+                    </Tooltip.Trigger>
+                    <Tooltip.Content>{selectedVehicleId ? '跟随选中车辆（地图会自动保持居中）' : '提示：先选中一辆车再启用“跟随”'}</Tooltip.Content>
+                  </Tooltip>
 
-                  <div className={styles.panelToggles}>
-                    <Tooltip>
-                      <Tooltip.Trigger asChild>
-                        <Button
-                          size="sm"
-                          variant={entitiesOpen ? 'primary' : 'secondary'}
-                          isIconOnly
-                          onPress={() => {
-                            const next = !entitiesOpen
-                            setEntitiesOpen(next)
-                          }}
-                          aria-label="切换实体面板"
-                          data-testid="toggle-entities"
-                        >
-                          <Users size={16} />
-                        </Button>
-                      </Tooltip.Trigger>
-                      <Tooltip.Content>{entitiesOpen ? '隐藏实体面板' : '显示实体面板'}</Tooltip.Content>
-                    </Tooltip>
-                    <Tooltip>
-                      <Tooltip.Trigger asChild>
-                        <Button
-                          size="sm"
-                          variant={actionsOpen ? 'primary' : 'secondary'}
-                          isIconOnly
-                          onPress={() => {
-                            const next = !actionsOpen
-                            setActionsOpen(next)
-                          }}
-                          aria-label="切换事件/快照面板"
-                          data-testid="toggle-actions"
-                        >
-                          <Zap size={16} />
-                        </Button>
-                      </Tooltip.Trigger>
-                      <Tooltip.Content>{actionsOpen ? '隐藏事件/快照' : '显示事件/快照'}</Tooltip.Content>
-                    </Tooltip>
-                    <Tooltip>
-                      <Tooltip.Trigger asChild>
-                        <Button
-                          size="sm"
-                          variant={timelineOpen ? 'primary' : 'secondary'}
-                          isIconOnly
-                          onPress={() => setTimelineOpen((v) => !v)}
-                          aria-label="切换时间线"
-                          data-testid="toggle-timeline"
-                        >
-                          <MessageSquareText size={16} />
-                        </Button>
-                      </Tooltip.Trigger>
-                      <Tooltip.Content>{timelineOpen ? '隐藏时间线' : '显示时间线'}</Tooltip.Content>
-                    </Tooltip>
-                  </div>
+                  <Tooltip>
+                    <Tooltip.Trigger asChild>
+                      <span style={{ display: 'inline-flex' }}>
+                        <Switch isSelected={showRoads} onChange={(v) => setShowRoads(v)} aria-label="切换路网显示">
+                          <span className={styles.switchLabel}>
+                            <Route size={14} />
+                          </span>
+                        </Switch>
+                      </span>
+                    </Tooltip.Trigger>
+                    <Tooltip.Content>自建路网</Tooltip.Content>
+                  </Tooltip>
                 </div>
               ) : null}
             </Card.Content>
           </HudCard>
         </div>
 
+        {!focusMode ? (
+          <div className={styles.hudTopCenter} data-testid="hud-status">
+            <HudCard className={styles.statusCard}>
+              <Card.Content className={styles.statusCardContent}>
+                <div className={styles.statusLine}>
+                  <Tooltip>
+                    <Tooltip.Trigger asChild>
+                      <div className={`${styles.metricPill} ${connectionPillClass(apiConnection)}`} aria-label="API 连接状态">
+                        <Server size={14} />
+                        <span className={styles.metricPillStrong}>API</span>
+                      </div>
+                    </Tooltip.Trigger>
+                    <Tooltip.Content>API：{connectionStatusLabel(apiConnection)}</Tooltip.Content>
+                  </Tooltip>
+
+                  <Tooltip>
+                    <Tooltip.Trigger asChild>
+                      <div className={`${styles.metricPill} ${connectionPillClass(connection)}`} aria-label="推送连接状态">
+                        <Wifi size={14} />
+                        <span className={styles.metricPillStrong}>推送</span>
+                      </div>
+                    </Tooltip.Trigger>
+                    <Tooltip.Content>推送：{connectionStatusLabel(connection)}</Tooltip.Content>
+                  </Tooltip>
+
+                  <div
+                    className={`${styles.metricPill} ${isRunning ? styles.metricPillSuccess : ''}`}
+                    data-testid="sandbox-run-state"
+                    data-state={isRunning ? 'running' : 'paused'}
+                    aria-label="仿真运行状态"
+                  >
+                    {isRunning ? <Play size={14} /> : <Pause size={14} />}
+                    <span className={styles.metricPillStrong}>{isRunning ? '运行' : '暂停'}</span>
+                  </div>
+
+                  {replayOverlay.enabled ? (
+                    <div className={`${styles.metricPill} ${styles.metricPillWarning}`} aria-label="回放模式">
+                      <Clapperboard size={14} />
+                      <span className={styles.metricPillStrong}>回放中</span>
+                    </div>
+                  ) : null}
+
+                  {simTimeMs ? (
+                    <div className={styles.metricPill} data-testid="sim-time" aria-label="仿真时间">
+                      <Clock size={14} />
+                      <span className={styles.metricPillStrong}>{dayjs(simTimeMs).format('HH:mm:ss')}</span>
+                    </div>
+                  ) : null}
+
+                  <Chip
+                    size="sm"
+                    variant="soft"
+                    color={connectionSummaryColor(apiConnection, connection)}
+                    className={styles.hudChip}
+                  >
+                    总体：
+                    {apiConnection === 'connected' && connection === 'connected'
+                      ? '已连接'
+                      : apiConnection === 'error' || connection === 'error'
+                        ? '异常'
+                        : apiConnection === 'connecting' || connection === 'connecting'
+                          ? '连接中'
+                          : '未连接'}
+                  </Chip>
+                </div>
+
+                <div className={styles.metricsLine} data-testid="kpi-row">
+                  {scenarioStats ? (
+                    <Tooltip>
+                      <Tooltip.Trigger asChild>
+                        <div className={styles.metricPill} aria-label="场景规模">
+                          <MapPin size={14} />
+                          <span className={styles.metricPillStrong}>{scenarioStats.nodes}</span>
+                          <Truck size={14} />
+                          <span className={styles.metricPillStrong}>{scenarioStats.vehicles}</span>
+                          <Package size={14} />
+                          <span className={styles.metricPillStrong}>{scenarioStats.items}</span>
+                          <Zap size={14} />
+                          <span className={styles.metricPillStrong}>{scenarioStats.eventCards}</span>
+                        </div>
+                      </Tooltip.Trigger>
+                      <Tooltip.Content>节点 / 车辆 / 物品 / 事件卡</Tooltip.Content>
+                    </Tooltip>
+                  ) : null}
+
+                  {kpisQuery.data ? (
+                    <>
+                      <Tooltip>
+                        <Tooltip.Trigger asChild>
+                          <div className={styles.metricPill} aria-label="运单概览">
+                            <Package size={14} />
+                            <span className={styles.metricPillStrong}>{kpisQuery.data.itemsAssigned + kpisQuery.data.itemsInTransit}</span>
+                            <span className={styles.metricPillSubtle}>在途</span>
+                            <span className={styles.metricPillStrong}>{kpisQuery.data.itemsDelivered}</span>
+                            <span className={styles.metricPillSubtle}>/{kpisQuery.data.itemsTotal} 送达</span>
+                          </div>
+                        </Tooltip.Trigger>
+                        <Tooltip.Content>
+                          在途={kpisQuery.data.itemsAssigned + kpisQuery.data.itemsInTransit} · 已送达={kpisQuery.data.itemsDelivered} ·
+                          总数={kpisQuery.data.itemsTotal} · 取消={kpisQuery.data.itemsCancelled}
+                        </Tooltip.Content>
+                      </Tooltip>
+
+                      <Tooltip>
+                        <Tooltip.Trigger asChild>
+                          <div
+                            className={`${styles.metricPill} ${kpisQuery.data.itemsOverdue > 0 ? styles.metricPillDanger : ''}`}
+                            aria-label="超时运单数"
+                          >
+                            <Clock size={14} />
+                            <span className={styles.metricPillStrong}>{kpisQuery.data.itemsOverdue}</span>
+                            <span className={styles.metricPillSubtle}>超时</span>
+                          </div>
+                        </Tooltip.Trigger>
+                        <Tooltip.Content>超时运单：{kpisQuery.data.itemsOverdue}</Tooltip.Content>
+                      </Tooltip>
+
+                      <Tooltip>
+                        <Tooltip.Trigger asChild>
+                          <div
+                            className={`${styles.metricPill} ${kpisQuery.data.rerouteCount > 0 ? styles.metricPillWarning : ''}`}
+                            aria-label="重算次数"
+                          >
+                            <Route size={14} />
+                            <span className={styles.metricPillStrong}>{kpisQuery.data.rerouteCount}</span>
+                            <span className={styles.metricPillSubtle}>重算</span>
+                          </div>
+                        </Tooltip.Trigger>
+                        <Tooltip.Content>重算次数：{kpisQuery.data.rerouteCount}</Tooltip.Content>
+                      </Tooltip>
+
+                      <Tooltip>
+                        <Tooltip.Trigger asChild>
+                          <div
+                            className={`${styles.metricPill} ${kpisQuery.data.activeEventCount > 0 ? styles.metricPillWarning : ''}`}
+                            aria-label="生效事件数"
+                          >
+                            <Zap size={14} />
+                            <span className={styles.metricPillStrong}>{kpisQuery.data.activeEventCount}</span>
+                            <span className={styles.metricPillSubtle}>事件</span>
+                          </div>
+                        </Tooltip.Trigger>
+                        <Tooltip.Content>生效事件：{kpisQuery.data.activeEventCount}</Tooltip.Content>
+                      </Tooltip>
+
+                      <Tooltip>
+                        <Tooltip.Trigger asChild>
+                          <div
+                            className={`${styles.metricPill} ${
+                              kpisQuery.data.vehiclesFaulted > 0 ? styles.metricPillDanger : kpisQuery.data.vehiclesStuck > 0 ? styles.metricPillWarning : ''
+                            }`}
+                            aria-label="车队状态"
+                          >
+                            <Truck size={14} />
+                            <span className={styles.metricPillStrong}>{kpisQuery.data.vehiclesIdle}</span>
+                            <span className={styles.metricPillSubtle}>闲</span>
+                            <span className={styles.metricPillStrong}>{kpisQuery.data.vehiclesBusy}</span>
+                            <span className={styles.metricPillSubtle}>忙</span>
+                            <span className={styles.metricPillStrong}>{kpisQuery.data.vehiclesStuck}</span>
+                            <span className={styles.metricPillSubtle}>卡</span>
+                            <span className={styles.metricPillStrong}>{kpisQuery.data.vehiclesFaulted}</span>
+                            <span className={styles.metricPillSubtle}>故</span>
+                          </div>
+                        </Tooltip.Trigger>
+                        <Tooltip.Content>
+                          空闲={kpisQuery.data.vehiclesIdle} · 忙={kpisQuery.data.vehiclesBusy} · 卡住={kpisQuery.data.vehiclesStuck} ·
+                          故障={kpisQuery.data.vehiclesFaulted}
+                        </Tooltip.Content>
+                      </Tooltip>
+                    </>
+                  ) : null}
+                </div>
+              </Card.Content>
+            </HudCard>
+          </div>
+        ) : null}
+
         <div className={styles.hudBottomCenter}>
-          <HudCard className={styles.controlsCard}>
+          <HudCard className={styles.controlsCard} data-testid="hud-controls">
             <Card.Content className={styles.controlsContent}>
               <div className={styles.controlsLeft}>
                 <Button
@@ -778,19 +908,19 @@ export function SandboxPage() {
                 ) : null}
               </div>
 
-	              <div className={styles.controlsRight}>
-	                <Dropdown>
-	                  <Dropdown.Trigger
-	                    className={styles.dropdownTrigger}
-	                    isDisabled={replayOverlay.enabled || !scenarioId || speedMutation.isPending}
-	                    aria-label="设置时间倍速"
-	                    data-testid="speed-trigger"
-	                  >
-	                    {speedMutation.isPending ? '倍速设置中…' : `倍速 ×${simTimeScale}`}
-	                  </Dropdown.Trigger>
-	                  <Dropdown.Popover placement="top end">
-	                    <Dropdown.Menu
-	                      aria-label="设置时间倍速"
+		              <div className={styles.controlsRight}>
+		                <Dropdown>
+		                  <Dropdown.Trigger
+		                    className={styles.dropdownTrigger}
+		                    isDisabled={replayOverlay.enabled || !scenarioId || speedMutation.isPending}
+		                    aria-label="设置时间倍速"
+		                    data-testid="speed-trigger"
+		                  >
+		                    {speedMutation.isPending ? '设置中…' : `×${simTimeScale}`}
+		                  </Dropdown.Trigger>
+		                  <Dropdown.Popover placement="top end">
+		                    <Dropdown.Menu
+		                      aria-label="设置时间倍速"
 	                      onAction={(key) => {
 	                        const ts = Number(key)
 	                        if (!Number.isFinite(ts)) return
@@ -808,7 +938,7 @@ export function SandboxPage() {
 	                    </Dropdown.Menu>
 	                  </Dropdown.Popover>
 	                </Dropdown>
-	              </div>
+		              </div>
 
               {lastEvent ? (
                 <div className={styles.subtitle} title={lastEvent.message} data-testid="last-event">
