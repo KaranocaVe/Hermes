@@ -46,6 +46,10 @@ public sealed class ItemsController : ControllerBase
         return Ok(route);
     }
 
+    [HttpGet("plan-tree")]
+    public async Task<ActionResult<PlanTreeDto>> PlanTree(CancellationToken cancellationToken)
+        => Ok(await _sandbox.GetPlanTreeAsync().ConfigureAwait(false));
+
     [HttpPost("{itemId:int}/cancel")]
     public async Task<ActionResult<SandboxSnapshotDto>> Cancel([FromRoute] int itemId, CancellationToken cancellationToken)
     {

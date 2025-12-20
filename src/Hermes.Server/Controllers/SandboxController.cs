@@ -54,6 +54,25 @@ public sealed class SandboxController : ControllerBase
         }
     }
 
+    [HttpGet("routing-settings")]
+    public ActionResult<SandboxRoutingSettingsDto> RoutingSettings()
+        => Ok(_sandbox.GetRoutingSettings());
+
+    public sealed record SetRoutingSettingsRequest(int BestDistancePenaltySecondsPerKm);
+
+    [HttpPost("routing-settings")]
+    public ActionResult<SandboxRoutingSettingsDto> SetRoutingSettings([FromBody] SetRoutingSettingsRequest request)
+    {
+        try
+        {
+            return Ok(_sandbox.SetBestDistancePenaltySecondsPerKm(request.BestDistancePenaltySecondsPerKm));
+        }
+        catch (ArgumentOutOfRangeException ex)
+        {
+            return Problem(title: "请求错误", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
+        }
+    }
+
     [HttpGet("snapshot")]
     public ActionResult<SandboxSnapshotDto> Snapshot() => Ok(_sandbox.GetSnapshot());
 
