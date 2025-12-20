@@ -8,6 +8,7 @@ public sealed class RoadRoutingService
     private readonly ConcurrentDictionary<RouteCacheKey, RouteResult> _baseRouteCache = new();
     private int? _cacheScenarioId;
     private readonly object _cacheGate = new();
+    private int _bestDistancePenaltySecondsPerKm = 30;
 
     public RoadRoutingService(RoadGraphStore store)
     {
@@ -15,9 +16,30 @@ public sealed class RoadRoutingService
     }
 
     public bool IsReady => _store.CurrentGraph is not null;
+    public int BestDistancePenaltySecondsPerKm => _bestDistancePenaltySecondsPerKm;
+
+    public void SetBestDistancePenaltySecondsPerKm(int secondsPerKm)
+    {
+        if (secondsPerKm < 0 || secondsPerKm > 300)
+        {
+            throw new ArgumentOutOfRangeException(nameof(secondsPerKm), "BEST 距离惩罚范围应为 0–300 秒/公里。");
+        }
+
+        lock (_cacheGate)
+        {
+            _bestDistancePenaltySecondsPerKm = secondsPerKm;
+            _baseRouteCache.Clear();
+        }
+    }
 
     public RouteResult? TryRoute(in GeoPoint start, in GeoPoint end, RoutePlanType planType, IReadOnlyList<RoadAreaEffect>? effects = null, string? itemCategory = null)
     {
+        if (planType == RoutePlanType.AirOnly)
+        {
+            return null;
+        }
+
+        var bestSecondsPerKm = _bestDistancePenaltySecondsPerKm;
         var graph = _store.CurrentGraph;
         if (graph is null)
         {
@@ -42,10 +64,10 @@ public sealed class RoadRoutingService
                 return null;
             }
 
-            var key = new RouteCacheKey(scenarioId.Value, startNode, endNode, planType);
+            var key = new RouteCacheKey(scenarioId.Value, startNode, endNode, planType, planType == RoutePlanType.Best ? bestSecondsPerKm : 0);
             if (!_baseRouteCache.TryGetValue(key, out var baseRoute))
             {
-                var baseRouter = new RoadRouter(graph);
+                var baseRouter = new RoadRouter(graph, bestSecondsPerKm);
                 var snappedStart = graph.GetNode(startNode);
                 var snappedEnd = graph.GetNode(endNode);
                 baseRoute = baseRouter.TryRoute(snappedStart, snappedEnd, planType, effects: null, itemCategory: null);
@@ -82,7 +104,7 @@ public sealed class RoadRoutingService
             return new RouteResult(outPoints, totalMeters, totalSeconds);
         }
 
-        var router = new RoadRouter(graph);
+        var router = new RoadRouter(graph, bestSecondsPerKm);
         return router.TryRoute(start, end, planType, effects, itemCategory);
     }
 
@@ -105,5 +127,5 @@ public sealed class RoadRoutingService
         }
     }
 
-    private readonly record struct RouteCacheKey(int ScenarioId, int StartNode, int EndNode, RoutePlanType PlanType);
+    private readonly record struct RouteCacheKey(int ScenarioId, int StartNode, int EndNode, RoutePlanType PlanType, int BestDistancePenaltySecondsPerKm);
 }
