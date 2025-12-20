@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Button, Card, Chip, NumberField, Switch, Tabs, Tooltip } from '@heroui/react'
+import { Button, Card, Chip, Dropdown, Switch, Tabs, Tooltip } from '@heroui/react'
 import {
   ChevronUp,
   Clapperboard,
+  Keyboard,
   Layers3,
   LocateFixed,
   Maximize2,
@@ -38,10 +39,10 @@ import { MapViewport } from '@/shared/map/MapViewport'
 import { HudCard } from '@/shared/ui/HudCard'
 import { connectionStatusLabel } from '@/shared/i18n/labels'
 
-function connectionChipColor(connection: string) {
-  if (connection === 'connected') return 'success'
-  if (connection === 'connecting') return 'warning'
-  if (connection === 'error') return 'danger'
+function connectionSummaryColor(apiConnection: string, streamConnection: string) {
+  if (apiConnection === 'error' || streamConnection === 'error') return 'danger'
+  if (apiConnection === 'connecting' || streamConnection === 'connecting') return 'warning'
+  if (apiConnection === 'connected' && streamConnection === 'connected') return 'success'
   return 'default'
 }
 
@@ -69,7 +70,6 @@ export function SandboxPage() {
   const setFocusMode = useSandboxStore((s) => s.setFocusMode)
 
   const [sqlOpen, setSqlOpen] = useState(false)
-  const [timeScale, setTimeScale] = useState(32)
   const [entitiesOpen, setEntitiesOpen] = useState(false)
   const [actionsOpen, setActionsOpen] = useState(false)
   const [timelineOpen, setTimelineOpen] = useState(false)
@@ -84,7 +84,7 @@ export function SandboxPage() {
   })
 
   const shortcutHint =
-    '快捷键：空格 开始/暂停，⌘/Ctrl+K 场景，⌘/Ctrl+L SQL，⌘/Ctrl+R 回放，⌘/Ctrl+M 专注。'
+    '空格：开始/暂停 · ⌘/Ctrl+K：场景 · ⌘/Ctrl+L：SQL · ⌘/Ctrl+R：回放 · ⌘/Ctrl+E：实体 · ⌘/Ctrl+A：操作 · ⌘/Ctrl+T：时间线 · ⌘/Ctrl+M：专注 · Esc：关闭面板'
 
   useSandboxStream(replayOverlay.enabled ? null : scenarioId)
 
@@ -150,7 +150,6 @@ export function SandboxPage() {
     mutationFn: hermesApi.startSandbox,
     onSuccess: (s) => {
       setSnapshot(s)
-      setTimeScale(s.timeScale)
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : String(e)),
   })
@@ -159,7 +158,6 @@ export function SandboxPage() {
     mutationFn: hermesApi.pauseSandbox,
     onSuccess: (s) => {
       setSnapshot(s)
-      setTimeScale(s.timeScale)
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : String(e)),
   })
@@ -168,7 +166,6 @@ export function SandboxPage() {
     mutationFn: hermesApi.stepSandbox,
     onSuccess: (s) => {
       setSnapshot(s)
-      setTimeScale(s.timeScale)
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : String(e)),
   })
@@ -177,7 +174,7 @@ export function SandboxPage() {
     mutationFn: (ts: number) => hermesApi.setSpeed(ts),
     onSuccess: (s) => {
       setSnapshot(s)
-      setTimeScale(s.timeScale)
+      toast.success(`已设置倍速 ×${s.timeScale}`)
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : String(e)),
   })
@@ -185,6 +182,7 @@ export function SandboxPage() {
   const latestEvents = useMemo(() => snapshot?.latestEvents ?? [], [snapshot])
   const isRunning = snapshot?.running ?? false
   const simTimeMs = snapshot?.simTimeMs ?? null
+  const simTimeScale = snapshot?.timeScale ?? 32
   const apiConnection = scenariosQuery.isFetching ? 'connecting' : scenariosQuery.error ? 'error' : 'connected'
   const scenarioPickerError = scenariosQuery.error
     ? '后端不可用：请先启动 Hermes.Server（默认：http://localhost:5289），或设置 HERMES_BACKEND_URL。'
@@ -204,18 +202,40 @@ export function SandboxPage() {
   }, [scenarioId, scenariosQuery.data])
 
   const scenarioIdRef = useRef<number | null>(scenarioId)
+  const selectedItemIdRef = useRef<number | null>(selectedItemId)
+  const selectedVehicleIdRef = useRef<number | null>(selectedVehicleId)
+  const selectedNodeIdRef = useRef<number | null>(selectedNodeId)
   const isRunningRef = useRef(isRunning)
   const replayEnabledRef = useRef(replayOverlay.enabled)
   const focusModeRef = useRef(focusMode)
+  const sqlOpenRef = useRef(sqlOpen)
+  const replayOpenRef = useRef(replayOpen)
+  const scenarioPickerOpenRef = useRef(scenarioPickerOpen)
+  const entitiesOpenRef = useRef(entitiesOpen)
+  const actionsOpenRef = useRef(actionsOpen)
+  const timelineOpenRef = useRef(timelineOpen)
   const startPendingRef = useRef(startMutation.isPending)
   const pausePendingRef = useRef(pauseMutation.isPending)
   const startMutateRef = useRef(startMutation.mutate)
   const pauseMutateRef = useRef(pauseMutation.mutate)
   const setFocusModeRef = useRef(setFocusMode)
+  const selectItemRef = useRef(selectItem)
 
   useEffect(() => {
     scenarioIdRef.current = scenarioId
   }, [scenarioId])
+
+  useEffect(() => {
+    selectedItemIdRef.current = selectedItemId
+  }, [selectedItemId])
+
+  useEffect(() => {
+    selectedVehicleIdRef.current = selectedVehicleId
+  }, [selectedVehicleId])
+
+  useEffect(() => {
+    selectedNodeIdRef.current = selectedNodeId
+  }, [selectedNodeId])
 
   useEffect(() => {
     isRunningRef.current = isRunning
@@ -228,6 +248,30 @@ export function SandboxPage() {
   useEffect(() => {
     focusModeRef.current = focusMode
   }, [focusMode])
+
+  useEffect(() => {
+    sqlOpenRef.current = sqlOpen
+  }, [sqlOpen])
+
+  useEffect(() => {
+    replayOpenRef.current = replayOpen
+  }, [replayOpen])
+
+  useEffect(() => {
+    scenarioPickerOpenRef.current = scenarioPickerOpen
+  }, [scenarioPickerOpen])
+
+  useEffect(() => {
+    entitiesOpenRef.current = entitiesOpen
+  }, [entitiesOpen])
+
+  useEffect(() => {
+    actionsOpenRef.current = actionsOpen
+  }, [actionsOpen])
+
+  useEffect(() => {
+    timelineOpenRef.current = timelineOpen
+  }, [timelineOpen])
 
   useEffect(() => {
     startPendingRef.current = startMutation.isPending
@@ -250,6 +294,10 @@ export function SandboxPage() {
   }, [setFocusMode])
 
   useEffect(() => {
+    selectItemRef.current = selectItem
+  }, [selectItem])
+
+  useEffect(() => {
     if (!focusMode) return
     setEntitiesOpen(false)
     setActionsOpen(false)
@@ -268,53 +316,99 @@ export function SandboxPage() {
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return
-      if (isEditableTarget(e.target)) return
+      if (e.key !== 'Escape' && isEditableTarget(e.target)) return
 
       const mod = e.metaKey || e.ctrlKey
       const key = e.key.toLowerCase()
 
+      if (e.key === 'Escape') {
+        if (scenarioPickerOpenRef.current) {
+          e.preventDefault()
+          scenarioPickerOpenRef.current = false
+          setScenarioPickerOpen(false)
+          return
+        }
+        if (sqlOpenRef.current) {
+          e.preventDefault()
+          sqlOpenRef.current = false
+          setSqlOpen(false)
+          return
+        }
+        if (replayOpenRef.current) {
+          e.preventDefault()
+          replayOpenRef.current = false
+          setReplayOpen(false)
+          return
+        }
+        if (timelineOpenRef.current) {
+          e.preventDefault()
+          timelineOpenRef.current = false
+          setTimelineOpen(false)
+          return
+        }
+        if (actionsOpenRef.current) {
+          e.preventDefault()
+          actionsOpenRef.current = false
+          setActionsOpen(false)
+          return
+        }
+        if (entitiesOpenRef.current) {
+          e.preventDefault()
+          entitiesOpenRef.current = false
+          setEntitiesOpen(false)
+          return
+        }
+        if (selectedItemIdRef.current || selectedVehicleIdRef.current || selectedNodeIdRef.current) {
+          e.preventDefault()
+          selectItemRef.current(null)
+          return
+        }
+      }
+
       if (mod) {
         if (key === 'k') {
           e.preventDefault()
+          scenarioPickerOpenRef.current = true
           setScenarioPickerOpen(true)
           return
         }
         if (key === 'l') {
           e.preventDefault()
+          sqlOpenRef.current = true
           setSqlOpen(true)
           return
         }
         if (key === 'r') {
           e.preventDefault()
+          replayOpenRef.current = true
           setReplayOpen(true)
           return
         }
         if (key === 'e') {
           e.preventDefault()
-          setEntitiesOpen((prev) => {
-            const next = !prev
-            if (next) setActionsOpen(false)
-            return next
-          })
+          const next = !entitiesOpenRef.current
+          entitiesOpenRef.current = next
+          setEntitiesOpen(next)
           return
         }
         if (key === 'a') {
           e.preventDefault()
-          setActionsOpen((prev) => {
-            const next = !prev
-            if (next) setEntitiesOpen(false)
-            return next
-          })
+          const next = !actionsOpenRef.current
+          actionsOpenRef.current = next
+          setActionsOpen(next)
           return
         }
         if (key === 't') {
           e.preventDefault()
-          setTimelineOpen((prev) => !prev)
+          const next = !timelineOpenRef.current
+          timelineOpenRef.current = next
+          setTimelineOpen(next)
           return
         }
         if (key === 'm') {
           e.preventDefault()
           const next = !focusModeRef.current
+          focusModeRef.current = next
           setFocusModeRef.current(next)
           return
         }
@@ -334,8 +428,8 @@ export function SandboxPage() {
       }
     }
 
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
   }, [])
 
   useEffect(() => {
@@ -344,6 +438,27 @@ export function SandboxPage() {
   }, [setSnapshot, snapshotFallbackQuery.data])
 
   const denseHud = entitiesOpen && actionsOpen
+
+  const onSelectItemIdFromMap = (itemId: number | null) => {
+    selectItem(itemId)
+    if (itemId === null) return
+    if (focusModeRef.current) return
+    setEntitiesOpen(true)
+  }
+
+  const onSelectVehicleIdFromMap = (vehicleId: number | null) => {
+    selectVehicle(vehicleId)
+    if (vehicleId === null) return
+    if (focusModeRef.current) return
+    setEntitiesOpen(true)
+  }
+
+  const onSelectNodeIdFromMap = (nodeId: number | null) => {
+    selectNode(nodeId)
+    if (nodeId === null) return
+    if (focusModeRef.current) return
+    setEntitiesOpen(true)
+  }
 
   return (
     <div className={styles.root}>
@@ -359,9 +474,9 @@ export function SandboxPage() {
         selectedVehicleId={selectedVehicleId}
         selectedNodeId={selectedNodeId}
         followSelectedVehicle={followSelectedVehicle}
-        onSelectItemId={selectItem}
-        onSelectVehicleId={selectVehicle}
-        onSelectNodeId={selectNode}
+        onSelectItemId={onSelectItemIdFromMap}
+        onSelectVehicleId={onSelectVehicleIdFromMap}
+        onSelectNodeId={onSelectNodeIdFromMap}
       />
 
       <div className={`${styles.hudLayer} ${actionsOpen ? '' : styles.hudLayerNoRight} ${denseHud ? styles.hudLayerDense : ''}`}>
@@ -369,15 +484,23 @@ export function SandboxPage() {
           <HudCard className={styles.missionCard}>
             <Card.Header>
               <div className={styles.missionHeader}>
-                <div>
-                  <Card.Title>Hermes 沙盘</Card.Title>
+                <div className={styles.missionHeaderText}>
+                  <Card.Title>
+                    <span className={styles.missionTitle}>Hermes 沙盘</span>
+                  </Card.Title>
                   <Card.Description>
-                    <span className={styles.missionDesc} title={shortcutHint}>
-                      沉浸式 3D HUD（无传统导航栏）。{shortcutHint}
-                    </span>
+                    <span className={styles.missionDesc}>载入剧本后，可开始仿真、注入事件、创建/恢复快照。</span>
                   </Card.Description>
                 </div>
                 <div className={styles.missionHeaderActions}>
+                  <Tooltip>
+                    <Tooltip.Trigger asChild>
+                      <Button size="sm" variant="secondary" isIconOnly aria-label="快捷键">
+                        <Keyboard size={16} />
+                      </Button>
+                    </Tooltip.Trigger>
+                    <Tooltip.Content>{shortcutHint}</Tooltip.Content>
+                  </Tooltip>
                   <Tooltip>
                     <Tooltip.Trigger asChild>
                       <Button
@@ -428,11 +551,13 @@ export function SandboxPage() {
             </Card.Header>
             <Card.Content className={styles.missionContent}>
               <div className={styles.statusRow}>
-                <Chip size="sm" variant="soft" color={connectionChipColor(apiConnection)}>
-                  后端 API：{connectionStatusLabel(apiConnection)}
-                </Chip>
-                <Chip size="sm" variant="soft" color={connectionChipColor(connection)}>
-                  实时推送：{connectionStatusLabel(connection)}
+                <Chip
+                  size="sm"
+                  variant="soft"
+                  color={connectionSummaryColor(apiConnection, connection)}
+                  className={styles.hudChip}
+                >
+                  连接：API {connectionStatusLabel(apiConnection)} · 推送 {connectionStatusLabel(connection)}
                 </Chip>
                 <Chip
                   size="sm"
@@ -440,21 +565,22 @@ export function SandboxPage() {
                   color={isRunning ? 'success' : 'default'}
                   data-testid="sandbox-run-state"
                   data-state={isRunning ? 'running' : 'paused'}
+                  className={styles.hudChip}
                 >
                   {isRunning ? '运行中' : '暂停'}
                 </Chip>
                 {replayOverlay.enabled ? (
-                  <Chip size="sm" variant="soft" color="warning">
+                  <Chip size="sm" variant="soft" color="warning" className={styles.hudChip}>
                     回放中
                   </Chip>
                 ) : null}
                 {scenarioStats ? (
-                  <Chip size="sm" variant="soft" color="default">
-                    节点:{scenarioStats.nodes} 车辆:{scenarioStats.vehicles} 物品:{scenarioStats.items} 事件:{scenarioStats.eventCards}
+                  <Chip size="sm" variant="soft" color="default" className={styles.hudChip}>
+                    节点 {scenarioStats.nodes} · 车辆 {scenarioStats.vehicles} · 物品 {scenarioStats.items} · 事件 {scenarioStats.eventCards}
                   </Chip>
                 ) : null}
                 {simTimeMs ? (
-                  <Chip size="sm" variant="soft" color="default" data-testid="sim-time">
+                  <Chip size="sm" variant="soft" color="default" data-testid="sim-time" className={styles.hudChip}>
                     {dayjs(simTimeMs).format('HH:mm:ss')}
                   </Chip>
                 ) : null}
@@ -462,35 +588,56 @@ export function SandboxPage() {
 
               {!focusMode && kpisQuery.data ? (
                 <div className={styles.kpiRow} data-testid="kpi-row">
-                  <Chip size="sm" variant="soft" color="default">
+                  <Chip size="sm" variant="soft" color="default" className={styles.hudChip}>
                     运单：在途 {kpisQuery.data.itemsAssigned + kpisQuery.data.itemsInTransit} / 已送达 {kpisQuery.data.itemsDelivered}/
                     {kpisQuery.data.itemsTotal}（取消 {kpisQuery.data.itemsCancelled}）
                   </Chip>
-                  <Chip size="sm" variant="soft" color={kpisQuery.data.itemsOverdue > 0 ? 'danger' : 'default'}>
+                  <Chip
+                    size="sm"
+                    variant="soft"
+                    color={kpisQuery.data.itemsOverdue > 0 ? 'danger' : 'default'}
+                    className={styles.hudChip}
+                  >
                     超时：{kpisQuery.data.itemsOverdue}
                   </Chip>
-                  <Chip size="sm" variant="soft" color={kpisQuery.data.rerouteCount > 0 ? 'warning' : 'default'}>
+                  <Chip
+                    size="sm"
+                    variant="soft"
+                    color={kpisQuery.data.rerouteCount > 0 ? 'warning' : 'default'}
+                    className={styles.hudChip}
+                  >
                     重算：{kpisQuery.data.rerouteCount}
                   </Chip>
-                  <Chip size="sm" variant="soft" color={kpisQuery.data.activeEventCount > 0 ? 'warning' : 'default'}>
+                  <Chip
+                    size="sm"
+                    variant="soft"
+                    color={kpisQuery.data.activeEventCount > 0 ? 'warning' : 'default'}
+                    className={styles.hudChip}
+                  >
                     事件：{kpisQuery.data.activeEventCount}
                   </Chip>
-                  <Chip size="sm" variant="soft" color={kpisQuery.data.vehiclesStuck > 0 ? 'warning' : 'default'}>
+                  <Chip
+                    size="sm"
+                    variant="soft"
+                    color={kpisQuery.data.vehiclesStuck > 0 ? 'warning' : 'default'}
+                    className={styles.hudChip}
+                  >
                     车队：空闲 {kpisQuery.data.vehiclesIdle} 忙 {kpisQuery.data.vehiclesBusy} 卡住 {kpisQuery.data.vehiclesStuck} 故障{' '}
                     {kpisQuery.data.vehiclesFaulted}
                   </Chip>
                 </div>
               ) : null}
 
-              <div className={styles.scenarioRow}>
-                <button
-                  type="button"
-                  className={styles.dropdownTrigger}
-                  disabled={replayOverlay.enabled || scenariosQuery.isFetching || loadScenarioMutation.isPending}
-                  aria-label="选择场景"
-                  data-testid="scenario-trigger"
-                  onClick={() => setScenarioPickerOpen(true)}
-                >
+              {!focusMode ? (
+                <div className={styles.scenarioRow}>
+                  <button
+                    type="button"
+                    className={styles.dropdownTrigger}
+                    disabled={replayOverlay.enabled || scenariosQuery.isFetching || loadScenarioMutation.isPending}
+                    aria-label="选择场景"
+                    data-testid="scenario-trigger"
+                    onClick={() => setScenarioPickerOpen(true)}
+                  >
                     {scenarioId
                       ? `场景：${scenarioName}`
                       : scenariosQuery.isFetching
@@ -498,90 +645,89 @@ export function SandboxPage() {
                         : scenariosQuery.error
                           ? '后端未连接'
                           : '选择场景'}
-                </button>
+                  </button>
 
-                <Switch isSelected={mapMode === '3d'} onChange={(v) => setMapMode(v ? '3d' : '2d')} aria-label="切换 3D 视角">
-                  <span className={styles.switchLabel}>
-                    <Layers3 size={14} /> 3D 视角
-                  </span>
-                </Switch>
-              </div>
+                  <Switch isSelected={mapMode === '3d'} onChange={(v) => setMapMode(v ? '3d' : '2d')} aria-label="切换 3D 视角">
+                    <span className={styles.switchLabel}>
+                      <Layers3 size={14} /> 3D 视角
+                    </span>
+                  </Switch>
+                </div>
+              ) : null}
 
               {!focusMode ? (
-              <div className={styles.togglesRow}>
-                <Switch
-                  isSelected={followSelectedVehicle}
-                  onChange={(v) => setFollowSelectedVehicle(v)}
-                  aria-label="切换跟随车辆"
-                  isDisabled={!selectedVehicleId}
-                >
-                  <span className={styles.switchLabel}>
-                    <LocateFixed size={14} /> 跟随
-                  </span>
-                </Switch>
+                <div className={styles.togglesRow}>
+                  <Switch
+                    isSelected={followSelectedVehicle}
+                    onChange={(v) => setFollowSelectedVehicle(v)}
+                    aria-label="切换跟随车辆"
+                    isDisabled={!selectedVehicleId}
+                  >
+                    <span className={styles.switchLabel}>
+                      <LocateFixed size={14} /> 跟随
+                    </span>
+                  </Switch>
 
-                <Switch isSelected={showRoads} onChange={(v) => setShowRoads(v)} aria-label="切换路网显示">
-                  <span className={styles.switchLabel}>
-                    <Route size={14} /> 自建路网
-                  </span>
-                </Switch>
+                  <Switch isSelected={showRoads} onChange={(v) => setShowRoads(v)} aria-label="切换路网显示">
+                    <span className={styles.switchLabel}>
+                      <Route size={14} /> 自建路网
+                    </span>
+                  </Switch>
 
-                <div className={styles.panelToggles}>
-                  <Tooltip>
-                    <Tooltip.Trigger asChild>
-                      <Button
-                        size="sm"
-                        variant={entitiesOpen ? 'primary' : 'secondary'}
-                        isIconOnly
-                        onPress={() => {
-                          const next = !entitiesOpen
-                          setEntitiesOpen(next)
-                          if (next) setActionsOpen(false)
-                        }}
-                        aria-label="切换实体面板"
-                        data-testid="toggle-entities"
-                      >
-                        <Users size={16} />
-                      </Button>
-                    </Tooltip.Trigger>
-                    <Tooltip.Content>{entitiesOpen ? '隐藏实体面板' : '显示实体面板'}</Tooltip.Content>
-                  </Tooltip>
-                  <Tooltip>
-                    <Tooltip.Trigger asChild>
-                      <Button
-                        size="sm"
-                        variant={actionsOpen ? 'primary' : 'secondary'}
-                        isIconOnly
-                        onPress={() => {
-                          const next = !actionsOpen
-                          setActionsOpen(next)
-                          if (next) setEntitiesOpen(false)
-                        }}
-                        aria-label="切换事件/快照面板"
-                        data-testid="toggle-actions"
-                      >
-                        <Zap size={16} />
-                      </Button>
-                    </Tooltip.Trigger>
-                    <Tooltip.Content>{actionsOpen ? '隐藏事件/快照' : '显示事件/快照'}</Tooltip.Content>
-                  </Tooltip>
-                  <Tooltip>
-                    <Tooltip.Trigger asChild>
-                      <Button
-                        size="sm"
-                        variant={timelineOpen ? 'primary' : 'secondary'}
-                        isIconOnly
-                        onPress={() => setTimelineOpen((v) => !v)}
-                        aria-label="切换时间线"
-                        data-testid="toggle-timeline"
-                      >
-                        <MessageSquareText size={16} />
-                      </Button>
-                    </Tooltip.Trigger>
-                    <Tooltip.Content>{timelineOpen ? '隐藏时间线' : '显示时间线'}</Tooltip.Content>
-                  </Tooltip>
+                  <div className={styles.panelToggles}>
+                    <Tooltip>
+                      <Tooltip.Trigger asChild>
+                        <Button
+                          size="sm"
+                          variant={entitiesOpen ? 'primary' : 'secondary'}
+                          isIconOnly
+                          onPress={() => {
+                            const next = !entitiesOpen
+                            setEntitiesOpen(next)
+                          }}
+                          aria-label="切换实体面板"
+                          data-testid="toggle-entities"
+                        >
+                          <Users size={16} />
+                        </Button>
+                      </Tooltip.Trigger>
+                      <Tooltip.Content>{entitiesOpen ? '隐藏实体面板' : '显示实体面板'}</Tooltip.Content>
+                    </Tooltip>
+                    <Tooltip>
+                      <Tooltip.Trigger asChild>
+                        <Button
+                          size="sm"
+                          variant={actionsOpen ? 'primary' : 'secondary'}
+                          isIconOnly
+                          onPress={() => {
+                            const next = !actionsOpen
+                            setActionsOpen(next)
+                          }}
+                          aria-label="切换事件/快照面板"
+                          data-testid="toggle-actions"
+                        >
+                          <Zap size={16} />
+                        </Button>
+                      </Tooltip.Trigger>
+                      <Tooltip.Content>{actionsOpen ? '隐藏事件/快照' : '显示事件/快照'}</Tooltip.Content>
+                    </Tooltip>
+                    <Tooltip>
+                      <Tooltip.Trigger asChild>
+                        <Button
+                          size="sm"
+                          variant={timelineOpen ? 'primary' : 'secondary'}
+                          isIconOnly
+                          onPress={() => setTimelineOpen((v) => !v)}
+                          aria-label="切换时间线"
+                          data-testid="toggle-timeline"
+                        >
+                          <MessageSquareText size={16} />
+                        </Button>
+                      </Tooltip.Trigger>
+                      <Tooltip.Content>{timelineOpen ? '隐藏时间线' : '显示时间线'}</Tooltip.Content>
+                    </Tooltip>
+                  </div>
                 </div>
-              </div>
               ) : null}
             </Card.Content>
           </HudCard>
@@ -632,36 +778,37 @@ export function SandboxPage() {
                 ) : null}
               </div>
 
-              <div className={styles.controlsRight}>
-                <NumberField
-                  aria-label="时间倍速"
-                  value={timeScale}
-                  isDisabled={replayOverlay.enabled}
-                  onChange={(v) => {
-                    if (typeof v !== 'number') return
-                    if (!Number.isFinite(v)) return
-                    setTimeScale(v)
-                  }}
-                  minValue={0.25}
-                  maxValue={64}
-                  step={0.25}
-                >
-                  <NumberField.Group>
-                    <NumberField.DecrementButton aria-label="降低倍速">-</NumberField.DecrementButton>
-                    <NumberField.Input aria-label="时间倍速" data-testid="time-scale-input" />
-                    <NumberField.IncrementButton aria-label="提高倍速">+</NumberField.IncrementButton>
-                  </NumberField.Group>
-                </NumberField>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onPress={() => speedMutation.mutate(timeScale)}
-                  isDisabled={replayOverlay.enabled || !scenarioId || speedMutation.isPending}
-                  data-testid="btn-apply-speed"
-                >
-                  应用 ×{timeScale}
-                </Button>
-              </div>
+	              <div className={styles.controlsRight}>
+	                <Dropdown>
+	                  <Dropdown.Trigger
+	                    className={styles.dropdownTrigger}
+	                    isDisabled={replayOverlay.enabled || !scenarioId || speedMutation.isPending}
+	                    aria-label="设置时间倍速"
+	                    data-testid="speed-trigger"
+	                  >
+	                    {speedMutation.isPending ? '倍速设置中…' : `倍速 ×${simTimeScale}`}
+	                  </Dropdown.Trigger>
+	                  <Dropdown.Popover placement="top end">
+	                    <Dropdown.Menu
+	                      aria-label="设置时间倍速"
+	                      onAction={(key) => {
+	                        const ts = Number(key)
+	                        if (!Number.isFinite(ts)) return
+	                        speedMutation.mutate(ts)
+	                      }}
+	                    >
+	                      {[1, 2, 4, 8, 16, 32, 64].map((ts) => (
+	                        <Dropdown.Item key={String(ts)} id={String(ts)} textValue={`倍速 ×${ts}`} data-testid={`speed-option-${ts}`}>
+	                          <div style={{ display: 'grid', gap: 2 }}>
+	                            <strong style={{ fontSize: 13 }}>×{ts}</strong>
+	                            <span style={{ fontSize: 12, opacity: 0.7 }}>{ts === 1 ? '接近实时' : '加速仿真（演示用）'}</span>
+	                          </div>
+	                        </Dropdown.Item>
+	                      ))}
+	                    </Dropdown.Menu>
+	                  </Dropdown.Popover>
+	                </Dropdown>
+	              </div>
 
               {lastEvent ? (
                 <div className={styles.subtitle} title={lastEvent.message} data-testid="last-event">
@@ -677,46 +824,61 @@ export function SandboxPage() {
         </div>
 
         {entitiesOpen ? (
-        <div className={styles.panelLeft}>
-          <EntitiesPanel enabled={!!scenarioId} />
-        </div>
+          <div className={styles.panelLeft} data-testid="panel-entities">
+            <EntitiesPanel enabled={!!scenarioId} onClose={() => setEntitiesOpen(false)} />
+          </div>
         ) : null}
 
         {actionsOpen ? (
-        <div className={styles.panelRight}>
-          <Tabs aria-label="操作面板" defaultSelectedKey="events" data-testid="actions-tabs">
-            <Tabs.List>
-              <Tabs.Tab id="events" data-testid="actions-tab-events">
-                事件
-              </Tabs.Tab>
-              <Tabs.Tab id="snapshots" data-testid="actions-tab-snapshots">
-                快照
-              </Tabs.Tab>
-              <Tabs.Tab id="demo" data-testid="actions-tab-demo">
-                演示
-              </Tabs.Tab>
-            </Tabs.List>
-            <Tabs.Panel id="events">
-              <EventsPanel enabled={!!scenarioId} />
-            </Tabs.Panel>
-            <Tabs.Panel id="snapshots">
-              <SnapshotsPanel enabled={!!scenarioId} scenarioId={scenarioId} />
-            </Tabs.Panel>
-            <Tabs.Panel id="demo">
-              <DemoPanel
-                enabled={true}
-                scenarioId={scenarioId}
-                onScenarioLoaded={(id, b, stats) => {
-                  setScenario(id, b, stats)
-                }}
-                onExitReplay={() => {
-                  setReplayOpen(false)
-                  setReplayOverlay({ enabled: false, vehicleId: null, positions: null, cursorMs: null, follow: true })
-                }}
-              />
-            </Tabs.Panel>
-          </Tabs>
-        </div>
+          <div className={styles.panelRight} data-testid="panel-actions">
+            <Tabs aria-label="操作面板" defaultSelectedKey="events" data-testid="actions-tabs">
+              <div className={styles.panelStickyTop}>
+                <div className={styles.panelHeaderBar}>
+                  <div className={styles.panelHeaderTitle}>
+                    <h3>操作</h3>
+                    <p>事件 / 快照 / 演示</p>
+                  </div>
+                  <Button size="sm" variant="secondary" isIconOnly aria-label="关闭操作面板" onPress={() => setActionsOpen(false)}>
+                    <X size={16} />
+                  </Button>
+                </div>
+
+                <Tabs.List>
+                  <Tabs.Tab id="events" data-testid="actions-tab-events">
+                    事件
+                  </Tabs.Tab>
+                  <Tabs.Tab id="snapshots" data-testid="actions-tab-snapshots">
+                    快照
+                  </Tabs.Tab>
+                  <Tabs.Tab id="demo" data-testid="actions-tab-demo">
+                    演示
+                  </Tabs.Tab>
+                </Tabs.List>
+              </div>
+
+              <div className={styles.panelBody}>
+                <Tabs.Panel id="events">
+                  <EventsPanel enabled={!!scenarioId} />
+                </Tabs.Panel>
+                <Tabs.Panel id="snapshots">
+                  <SnapshotsPanel enabled={!!scenarioId} scenarioId={scenarioId} />
+                </Tabs.Panel>
+                <Tabs.Panel id="demo">
+                  <DemoPanel
+                    enabled={true}
+                    scenarioId={scenarioId}
+                    onScenarioLoaded={(id, b, stats) => {
+                      setScenario(id, b, stats)
+                    }}
+                    onExitReplay={() => {
+                      setReplayOpen(false)
+                      setReplayOverlay({ enabled: false, vehicleId: null, positions: null, cursorMs: null, follow: true })
+                    }}
+                  />
+                </Tabs.Panel>
+              </div>
+            </Tabs>
+          </div>
         ) : null}
 
         {timelineOpen ? (
@@ -783,18 +945,17 @@ export function SandboxPage() {
           </div>
         )}
 
-        <ReplayDrawer
-          open={replayOpen}
-          onOpenChange={setReplayOpen}
-          scenarioId={scenarioId}
-          simTimeMs={simTimeMs}
-          onSnapshotUpdate={(s) => {
-            setSnapshot(s)
-            setTimeScale(s.timeScale)
-          }}
-          overlay={replayOverlay}
-          onOverlayChange={setReplayOverlay}
-        />
+	        <ReplayDrawer
+	          open={replayOpen}
+	          onOpenChange={setReplayOpen}
+	          scenarioId={scenarioId}
+	          simTimeMs={simTimeMs}
+	          onSnapshotUpdate={(s) => {
+	            setSnapshot(s)
+	          }}
+	          overlay={replayOverlay}
+	          onOverlayChange={setReplayOverlay}
+	        />
 
         <SqlDrawer open={sqlOpen} onOpenChange={setSqlOpen} />
 
