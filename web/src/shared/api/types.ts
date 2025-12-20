@@ -191,6 +191,10 @@ export type SandboxSnapshotDto = {
   latestEvents: SandboxLatestEventDto[]
 }
 
+export type SandboxRoutingSettingsDto = {
+  bestDistancePenaltySecondsPerKm: number
+}
+
 export type SandboxSnapshotMetaDto = {
   id: string
   scenarioId: number

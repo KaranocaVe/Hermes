@@ -6,17 +6,19 @@ import type {
   ItemStatusEventDto,
   LoadScenarioResponse,
   NetworkEventDto,
+  PlanTreeDto,
   RestoreSnapshotRequest,
   SandboxSnapshotDto,
   SandboxSnapshotMetaDto,
   ScenarioSummary,
   SqlResponse,
-  TriggerNetworkEventResponse,
-  VehicleDto,
-  NodeDto,
-  VehiclePositionEventDto,
-  SandboxKpiDto,
-} from '@/shared/api/types'
+	  TriggerNetworkEventResponse,
+	  VehicleDto,
+	  NodeDto,
+	  VehiclePositionEventDto,
+	  SandboxKpiDto,
+	  SandboxRoutingSettingsDto,
+	} from '@/shared/api/types'
 
 export const hermesApi = {
   getScenarios: () => apiFetch<ScenarioSummary[]>('/api/scenarios'),
@@ -34,17 +36,24 @@ export const hermesApi = {
 
   startSandbox: () => apiFetch<SandboxSnapshotDto>('/api/sandbox/start', { method: 'POST' }),
   pauseSandbox: () => apiFetch<SandboxSnapshotDto>('/api/sandbox/pause', { method: 'POST' }),
-  stepSandbox: () => apiFetch<SandboxSnapshotDto>('/api/sandbox/step', { method: 'POST' }),
-  setSpeed: (timeScale: number) =>
-    apiFetch<SandboxSnapshotDto>('/api/sandbox/speed', {
-      method: 'POST',
-      body: JSON.stringify({ timeScale }),
-    }),
-  getSnapshot: () => apiFetch<SandboxSnapshotDto>('/api/sandbox/snapshot'),
+	  stepSandbox: () => apiFetch<SandboxSnapshotDto>('/api/sandbox/step', { method: 'POST' }),
+	  setSpeed: (timeScale: number) =>
+	    apiFetch<SandboxSnapshotDto>('/api/sandbox/speed', {
+	      method: 'POST',
+	      body: JSON.stringify({ timeScale }),
+	    }),
+	  getSnapshot: () => apiFetch<SandboxSnapshotDto>('/api/sandbox/snapshot'),
+	  getRoutingSettings: () => apiFetch<SandboxRoutingSettingsDto>('/api/sandbox/routing-settings'),
+	  setRoutingSettings: (bestDistancePenaltySecondsPerKm: number) =>
+	    apiFetch<SandboxRoutingSettingsDto>('/api/sandbox/routing-settings', {
+	      method: 'POST',
+	      body: JSON.stringify({ bestDistancePenaltySecondsPerKm }),
+	    }),
 
   getNodes: () => apiFetch<NodeDto[]>('/api/nodes'),
   getVehicles: () => apiFetch<VehicleDto[]>('/api/vehicles'),
   getItems: () => apiFetch<ItemDto[]>('/api/items'),
+  getPlanTree: () => apiFetch<PlanTreeDto>('/api/items/plan-tree'),
   getItemStatus: (itemId: number) => apiFetch<ItemStatusEventDto[]>(`/api/items/${itemId}/status`),
   cancelItem: (itemId: number) => apiFetch<SandboxSnapshotDto>(`/api/items/${itemId}/cancel`, { method: 'POST' }),
   rerouteItem: (itemId: number, planType?: string) =>

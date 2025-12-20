@@ -527,6 +527,49 @@ test('demo director: start and stop', async ({ page }) => {
 
   await page.getByTestId('actions-tab-demo').click()
   await expect(page.getByTestId('demo-start')).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByTestId('routing-settings')).toBeVisible({ timeout: 10_000 })
+
+  const initialBestPenalty = await page.evaluate(async () => {
+    const res = await fetch('/api/sandbox/routing-settings')
+    if (!res.ok) return null
+    const json = (await res.json()) as { bestDistancePenaltySecondsPerKm?: number }
+    return json.bestDistancePenaltySecondsPerKm ?? null
+  })
+  expect(typeof initialBestPenalty).toBe('number')
+
+  const bestInput = page.getByRole('textbox', { name: 'BEST 距离惩罚（秒/公里）' })
+  await expect(bestInput).toBeVisible({ timeout: 10_000 })
+
+  const nextBestPenalty = initialBestPenalty === 30 ? 80 : 30
+  await bestInput.fill(String(nextBestPenalty))
+  await page.getByTestId('best-penalty-apply').click()
+  await expect
+    .poll(
+      async () =>
+        await page.evaluate(async () => {
+          const res = await fetch('/api/sandbox/routing-settings')
+          if (!res.ok) return null
+          const json = (await res.json()) as { bestDistancePenaltySecondsPerKm?: number }
+          return json.bestDistancePenaltySecondsPerKm ?? null
+        }),
+      { timeout: 10_000, intervals: [250, 500, 900] },
+    )
+    .toBe(nextBestPenalty)
+
+  await bestInput.fill(String(initialBestPenalty))
+  await page.getByTestId('best-penalty-apply').click()
+  await expect
+    .poll(
+      async () =>
+        await page.evaluate(async () => {
+          const res = await fetch('/api/sandbox/routing-settings')
+          if (!res.ok) return null
+          const json = (await res.json()) as { bestDistancePenaltySecondsPerKm?: number }
+          return json.bestDistancePenaltySecondsPerKm ?? null
+        }),
+      { timeout: 10_000, intervals: [250, 500, 900] },
+    )
+    .toBe(initialBestPenalty)
 
   await page.getByTestId('demo-start').click()
   await expect(page.getByTestId('demo-running-chip')).toContainText('运行中', { timeout: 60_000 })
