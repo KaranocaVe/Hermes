@@ -1,7 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import maplibregl, { type Map as MapLibreMap } from 'maplibre-gl'
+import maplibregl, {
+  type LngLatLike,
+  type Map as MapLibreMap,
+  type MapGeoJSONFeature,
+  type MapLayerMouseEvent,
+  type MapMouseEvent,
+} from 'maplibre-gl'
 
-import type { Bbox, NodeDto, SandboxSnapshotDto, SandboxVehicleSnapshotDto, VehiclePositionEventDto } from '@/shared/api/types'
+import type {
+  Bbox,
+  LngLat,
+  NodeDto,
+  SandboxLatestEventDto,
+  SandboxSnapshotDto,
+  SandboxVehicleSnapshotDto,
+  VehiclePositionEventDto,
+} from '@/shared/api/types'
+import { nodeKindLabel, planTypeLabel, vehicleStatusLabel, yesNoLabel } from '@/shared/i18n/labels'
 
 type FeatureCollection = {
   type: 'FeatureCollection'
@@ -38,6 +53,87 @@ function bboxToPolygon(bbox: Bbox) {
 
 function emptyFc(): FeatureCollection {
   return { type: 'FeatureCollection', features: [] }
+}
+
+function safeNumber(value: unknown) {
+  if (typeof value === 'number' && Number.isFinite(value)) return value
+  if (typeof value === 'string' && value.trim()) {
+    const n = Number(value)
+    if (Number.isFinite(n)) return n
+  }
+  return null
+}
+
+function safeString(value: unknown) {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value)
+  return null
+}
+
+function safeBoolean(value: unknown) {
+  if (typeof value === 'boolean') return value
+  if (value === 1 || value === '1') return true
+  if (value === 0 || value === '0') return false
+  return null
+}
+
+function buildMapHoverTooltip({
+  title,
+  subtitle,
+  rows,
+  hint,
+}: {
+  title: string
+  subtitle?: string
+  rows?: Array<[key: string, value: string]>
+  hint?: string
+}) {
+  const root = document.createElement('div')
+  root.setAttribute('data-testid', 'map-hover-tooltip')
+  root.className = 'hermes-map-tooltip__content'
+
+  const titleEl = document.createElement('div')
+  titleEl.className = 'hermes-map-tooltip__title'
+  titleEl.textContent = title
+  root.appendChild(titleEl)
+
+  if (subtitle) {
+    const subtitleEl = document.createElement('div')
+    subtitleEl.className = 'hermes-map-tooltip__subtitle'
+    subtitleEl.textContent = subtitle
+    root.appendChild(subtitleEl)
+  }
+
+  if (rows && rows.length > 0) {
+    const kv = document.createElement('div')
+    kv.className = 'hermes-map-tooltip__kv'
+    for (const [key, value] of rows) {
+      const row = document.createElement('div')
+      row.className = 'hermes-map-tooltip__kv-row'
+
+      const k = document.createElement('span')
+      k.className = 'hermes-map-tooltip__kv-key'
+      k.textContent = key
+
+      const v = document.createElement('span')
+      v.className = 'hermes-map-tooltip__kv-value'
+      v.textContent = value
+
+      row.appendChild(k)
+      row.appendChild(v)
+      kv.appendChild(row)
+    }
+    root.appendChild(kv)
+  }
+
+  if (hint) {
+    const hintEl = document.createElement('div')
+    hintEl.className = 'hermes-map-tooltip__hint'
+    hintEl.textContent = hint
+    root.appendChild(hintEl)
+  }
+
+  return root
 }
 
 function getDefaultStyleUrl() {
@@ -179,6 +275,25 @@ type VehicleAnimState = {
   durationMs: number
 }
 
+type AttentionEffect =
+  | {
+      kind: 'pulse'
+      id: string
+      lng: number
+      lat: number
+      color: string
+      startRealMs: number
+      durationMs: number
+    }
+  | {
+      kind: 'route'
+      id: string
+      polyline: LngLat[]
+      color: string
+      startRealMs: number
+      durationMs: number
+    }
+
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value))
 }
@@ -242,6 +357,11 @@ export function MapViewport({
   const lastVehiclesRealMsRef = useRef<number | null>(null)
   const lastRoutesHashRef = useRef<string>('')
   const lastEventAreasHashRef = useRef<string>('')
+  const lastSelectedItemViewRef = useRef<string>('')
+  const lastSelectedVehicleViewRef = useRef<number | null>(null)
+  const attentionEffectsRef = useRef<AttentionEffect[]>([])
+  const attentionRafRef = useRef<number | null>(null)
+  const attentionSeenRef = useRef<{ set: Set<string>; order: string[] }>({ set: new Set(), order: [] })
 
   const styleUrl = useMemo(() => getDefaultStyleUrl(), [])
 
@@ -294,6 +414,8 @@ export function MapViewport({
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right')
     map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right')
 
+    const cleanups: Array<() => void> = []
+
     map.on('load', () => {
       if (mapModeRef.current === '3d') {
         try {
@@ -310,6 +432,7 @@ export function MapViewport({
       map.addSource('routes', { type: 'geojson', data: emptyFc() as never })
       map.addSource('eventAreas', { type: 'geojson', data: emptyFc() as never })
       map.addSource('nodes', { type: 'geojson', data: emptyFc() as never })
+      map.addSource('attention', { type: 'geojson', data: emptyFc() as never })
 
       map.addLayer({
         id: 'roads-line',
@@ -385,6 +508,18 @@ export function MapViewport({
           'line-color': '#ff3366',
           'line-width': ['case', ['boolean', ['get', 'active'], false], 2.5, 1.5],
           'line-opacity': ['case', ['boolean', ['get', 'active'], false], 0.75, 0.35],
+        },
+      })
+
+      map.addLayer({
+        id: 'eventAreas-hover',
+        type: 'line',
+        source: 'eventAreas',
+        filter: ['==', ['get', 'id'], -1],
+        paint: {
+          'line-color': '#ffffff',
+          'line-width': 3.5,
+          'line-opacity': 0.75,
         },
       })
 
@@ -470,6 +605,22 @@ export function MapViewport({
             ['case', ['boolean', ['get', 'selected'], false], 6, 4.3],
           ],
           'line-opacity': ['case', ['boolean', ['get', 'selected'], false], 0.92, 0.58],
+        },
+      })
+
+      map.addLayer({
+        id: 'routes-hover',
+        type: 'line',
+        source: 'routes',
+        filter: ['==', ['get', 'itemId'], -1],
+        layout: {
+          'line-join': 'round',
+          'line-cap': 'round',
+        },
+        paint: {
+          'line-color': '#ffffff',
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10, 5.5, 15, 8, 17, 10],
+          'line-opacity': 0.7,
         },
       })
 
@@ -580,6 +731,20 @@ export function MapViewport({
       })
 
       map.addLayer({
+        id: 'vehicles-hover',
+        type: 'circle',
+        source: 'vehicles',
+        filter: ['==', ['get', 'id'], -1],
+        paint: {
+          'circle-color': 'rgba(0,0,0,0)',
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 10, 15, 14, 17, 18],
+          'circle-opacity': 1,
+          'circle-stroke-color': '#ffffff',
+          'circle-stroke-width': 2.5,
+        },
+      })
+
+      map.addLayer({
         id: 'replayMarker-circle',
         type: 'circle',
         source: 'replayMarker',
@@ -671,6 +836,20 @@ export function MapViewport({
       })
 
       map.addLayer({
+        id: 'nodes-hover',
+        type: 'circle',
+        source: 'nodes',
+        filter: ['==', ['get', 'id'], -1],
+        paint: {
+          'circle-color': 'rgba(0,0,0,0)',
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 10, 15, 14, 17, 18],
+          'circle-opacity': 1,
+          'circle-stroke-color': '#ffffff',
+          'circle-stroke-width': 2.5,
+        },
+      })
+
+      map.addLayer({
         id: 'nodes-label',
         type: 'symbol',
         source: 'nodes',
@@ -689,47 +868,387 @@ export function MapViewport({
         },
       })
 
-      map.on('mouseenter', 'vehicles-circle', () => {
-        map.getCanvas().style.cursor = 'pointer'
-      })
-      map.on('mouseleave', 'vehicles-circle', () => {
-        map.getCanvas().style.cursor = ''
-      })
-      map.on('mouseenter', 'routes-line', () => {
-        map.getCanvas().style.cursor = 'pointer'
-      })
-      map.on('mouseleave', 'routes-line', () => {
-        map.getCanvas().style.cursor = ''
-      })
-      map.on('mouseenter', 'nodes-circle', () => {
-        map.getCanvas().style.cursor = 'pointer'
-      })
-      map.on('mouseleave', 'nodes-circle', () => {
-        map.getCanvas().style.cursor = ''
+      map.addLayer({
+        id: 'attention-route-glow',
+        type: 'line',
+        source: 'attention',
+        filter: ['==', ['get', 'kind'], 'route'],
+        layout: {
+          'line-join': 'round',
+          'line-cap': 'round',
+        },
+        paint: {
+          'line-color': ['coalesce', ['get', 'color'], '#ffaa33'],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10, 6, 15, 10, 17, 14],
+          'line-opacity': ['interpolate', ['linear'], ['get', 't'], 0, 0.75, 1, 0],
+          'line-blur': ['interpolate', ['linear'], ['zoom'], 10, 1.6, 16, 2.6],
+        },
       })
 
-      map.on('click', 'vehicles-circle', (e) => {
+      map.addLayer({
+        id: 'attention-route-line',
+        type: 'line',
+        source: 'attention',
+        filter: ['==', ['get', 'kind'], 'route'],
+        layout: {
+          'line-join': 'round',
+          'line-cap': 'round',
+        },
+        paint: {
+          'line-color': ['coalesce', ['get', 'color'], '#ffaa33'],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10, 3.2, 15, 5.2, 17, 6.6],
+          'line-opacity': ['interpolate', ['linear'], ['get', 't'], 0, 0.9, 1, 0],
+        },
+      })
+
+      map.addLayer({
+        id: 'attention-pulse-glow',
+        type: 'circle',
+        source: 'attention',
+        filter: ['==', ['get', 'kind'], 'pulse'],
+        paint: {
+          'circle-color': ['coalesce', ['get', 'color'], '#ffffff'],
+          'circle-radius': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            10,
+            ['+', 7, ['*', ['get', 't'], 22]],
+            15,
+            ['+', 11, ['*', ['get', 't'], 22]],
+            17,
+            ['+', 14, ['*', ['get', 't'], 22]],
+          ],
+          'circle-opacity': ['interpolate', ['linear'], ['get', 't'], 0, 0.55, 1, 0],
+          'circle-blur': 0.9,
+        },
+      })
+
+      map.addLayer({
+        id: 'attention-pulse-ring',
+        type: 'circle',
+        source: 'attention',
+        filter: ['==', ['get', 'kind'], 'pulse'],
+        paint: {
+          'circle-color': 'rgba(0,0,0,0)',
+          'circle-radius': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            10,
+            ['+', 7, ['*', ['get', 't'], 22]],
+            15,
+            ['+', 11, ['*', ['get', 't'], 22]],
+            17,
+            ['+', 14, ['*', ['get', 't'], 22]],
+          ],
+          'circle-opacity': 1,
+          'circle-stroke-color': ['coalesce', ['get', 'color'], '#ffffff'],
+          'circle-stroke-width': ['interpolate', ['linear'], ['get', 't'], 0, 3, 1, 1],
+          'circle-stroke-opacity': ['interpolate', ['linear'], ['get', 't'], 0, 0.95, 1, 0],
+        },
+      })
+
+      const hoverPopup = new maplibregl.Popup({
+        closeButton: false,
+        closeOnClick: false,
+        maxWidth: '320px',
+        className: 'hermes-map-tooltip',
+      })
+
+      cleanups.push(() => {
+        try {
+          hoverPopup.remove()
+        } catch {
+          // ignore
+        }
+      })
+
+      let hoverKey: string | null = null
+      let hoverOpen = false
+
+      const resetHoverFilters = () => {
+        try {
+          map.setFilter('vehicles-hover', ['==', ['get', 'id'], -1])
+          map.setFilter('nodes-hover', ['==', ['get', 'id'], -1])
+          map.setFilter('routes-hover', ['==', ['get', 'itemId'], -1])
+          map.setFilter('eventAreas-hover', ['==', ['get', 'id'], -1])
+        } catch {
+          // ignore
+        }
+      }
+
+      const hideHover = () => {
+        hoverKey = null
+        if (hoverOpen) {
+          try {
+            hoverPopup.remove()
+          } catch {
+            // ignore
+          }
+          hoverOpen = false
+        }
+        resetHoverFilters()
+      }
+
+      const showHover = (nextKey: string, content: HTMLElement, lngLat: LngLatLike) => {
+        if (hoverKey !== nextKey) {
+          hoverKey = nextKey
+          hoverPopup.setDOMContent(content)
+        }
+        hoverPopup.setLngLat(lngLat)
+        if (!hoverOpen) {
+          hoverPopup.addTo(map)
+          hoverOpen = true
+        }
+      }
+
+      resetHoverFilters()
+
+      const hoverPriority = ['vehicles-circle', 'nodes-circle', 'routes-line', 'eventAreas-fill'] as const
+      let hoverRaf: number | null = null
+      let pendingHover: { point: MapMouseEvent['point']; lngLat: LngLatLike } | null = null
+
+      cleanups.push(() => {
+        if (hoverRaf !== null) cancelAnimationFrame(hoverRaf)
+        hoverRaf = null
+        pendingHover = null
+      })
+
+      const processHover = () => {
+        hoverRaf = null
+        const pending = pendingHover
+        pendingHover = null
+        if (!pending) return
+
+        const mapAny = map as any
+        if (typeof mapAny.isDragging === 'function' && mapAny.isDragging()) {
+          map.getCanvas().style.cursor = ''
+          hideHover()
+          return
+        }
+
+        let hits: MapGeoJSONFeature[] = []
+        try {
+          hits = map.queryRenderedFeatures(pending.point, { layers: [...hoverPriority] })
+        } catch {
+          hits = []
+        }
+        if (!hits || hits.length === 0) {
+          map.getCanvas().style.cursor = ''
+          hideHover()
+          return
+        }
+
+        let best: MapGeoJSONFeature | null = null
+        let bestRank = Number.POSITIVE_INFINITY
+        for (const f of hits) {
+          const id = (f.layer?.id ?? '') as (typeof hoverPriority)[number] | string
+          const rank = (hoverPriority as readonly string[]).indexOf(id)
+          if (rank >= 0 && rank < bestRank) {
+            best = f
+            bestRank = rank
+          }
+        }
+
+        if (!best) {
+          map.getCanvas().style.cursor = ''
+          hideHover()
+          return
+        }
+
+        map.getCanvas().style.cursor = 'pointer'
+
+        const props = best.properties as Record<string, unknown> | null | undefined
+        const layerId = best.layer?.id
+
+        if (layerId === 'vehicles-circle') {
+          const vehicleId = safeNumber(props?.id)
+          const status = safeString(props?.status) ?? '-'
+          const currentItemId = safeNumber(props?.currentItemId)
+          if (vehicleId === null) return
+
+          const subtitle = `${vehicleStatusLabel(status)}${currentItemId ? ` · 运单 #${currentItemId}` : ''}`
+          const content = buildMapHoverTooltip({
+            title: `车辆 #${vehicleId}`,
+            subtitle,
+            rows: [['状态', vehicleStatusLabel(status)]],
+            hint: '单击：选中车辆（左侧可操作）',
+          })
+
+          try {
+            map.setFilter('vehicles-hover', ['==', ['get', 'id'], vehicleId])
+            map.setFilter('nodes-hover', ['==', ['get', 'id'], -1])
+            map.setFilter('routes-hover', ['==', ['get', 'itemId'], -1])
+            map.setFilter('eventAreas-hover', ['==', ['get', 'id'], -1])
+          } catch {
+            // ignore
+          }
+
+          showHover(`vehicle:${vehicleId}`, content, pending.lngLat)
+          return
+        }
+
+        if (layerId === 'nodes-circle') {
+          const nodeId = safeNumber(props?.id)
+          const name = safeString(props?.name) ?? ''
+          const kind = safeString(props?.kind) ?? '-'
+          const enabled = safeBoolean(props?.enabled)
+          if (nodeId === null) return
+
+          const content = buildMapHoverTooltip({
+            title: `节点 #${nodeId}`,
+            subtitle: `${name} · ${nodeKindLabel(kind)}`,
+            rows: enabled === null ? undefined : [['启用', yesNoLabel(enabled)]],
+            hint: '单击：选中节点',
+          })
+
+          try {
+            map.setFilter('vehicles-hover', ['==', ['get', 'id'], -1])
+            map.setFilter('nodes-hover', ['==', ['get', 'id'], nodeId])
+            map.setFilter('routes-hover', ['==', ['get', 'itemId'], -1])
+            map.setFilter('eventAreas-hover', ['==', ['get', 'id'], -1])
+          } catch {
+            // ignore
+          }
+
+          showHover(`node:${nodeId}`, content, pending.lngLat)
+          return
+        }
+
+        if (layerId === 'routes-line') {
+          const itemId = safeNumber(props?.itemId)
+          const planType = safeString(props?.planType) ?? '-'
+          if (itemId === null) return
+
+          const content = buildMapHoverTooltip({
+            title: `运单 #${itemId}`,
+            subtitle: `方案：${planTypeLabel(planType)}`,
+            hint: '单击：选中运单（左侧可操作）',
+          })
+
+          try {
+            map.setFilter('vehicles-hover', ['==', ['get', 'id'], -1])
+            map.setFilter('nodes-hover', ['==', ['get', 'id'], -1])
+            map.setFilter('routes-hover', ['==', ['get', 'itemId'], itemId])
+            map.setFilter('eventAreas-hover', ['==', ['get', 'id'], -1])
+          } catch {
+            // ignore
+          }
+
+          showHover(`item:${itemId}`, content, pending.lngLat)
+          return
+        }
+
+        if (layerId === 'eventAreas-fill') {
+          const areaId = safeNumber(props?.id)
+          const name = safeString(props?.name) ?? ''
+          const active = safeBoolean(props?.active)
+          if (areaId === null) return
+
+          const content = buildMapHoverTooltip({
+            title: '事件区域',
+            subtitle: `${name}${active === null ? '' : active ? ' · 生效' : ' · 未生效'}`,
+            hint: '提示：事件卡可触发/结束',
+          })
+
+          try {
+            map.setFilter('vehicles-hover', ['==', ['get', 'id'], -1])
+            map.setFilter('nodes-hover', ['==', ['get', 'id'], -1])
+            map.setFilter('routes-hover', ['==', ['get', 'itemId'], -1])
+            map.setFilter('eventAreas-hover', ['==', ['get', 'id'], areaId])
+          } catch {
+            // ignore
+          }
+
+          showHover(`area:${areaId}`, content, pending.lngLat)
+          return
+        }
+
+        map.getCanvas().style.cursor = ''
+        hideHover()
+      }
+
+      const onHoverMove = (e: MapMouseEvent) => {
+        pendingHover = { point: e.point, lngLat: e.lngLat }
+        if (hoverRaf !== null) return
+        hoverRaf = requestAnimationFrame(processHover)
+      }
+
+      map.on('mousemove', onHoverMove)
+      cleanups.push(() => {
+        try {
+          map.off('mousemove', onHoverMove)
+        } catch {
+          // ignore
+        }
+      })
+
+      const container = map.getCanvasContainer()
+      const onMouseLeave = () => {
+        map.getCanvas().style.cursor = ''
+        hideHover()
+      }
+      container.addEventListener('mouseleave', onMouseLeave)
+      cleanups.push(() => container.removeEventListener('mouseleave', onMouseLeave))
+
+      map.on('dragstart', hideHover)
+      map.on('zoomstart', hideHover)
+      cleanups.push(() => {
+        try {
+          map.off('dragstart', hideHover)
+          map.off('zoomstart', hideHover)
+        } catch {
+          // ignore
+        }
+      })
+
+      const onClickVehicle = (e: MapLayerMouseEvent) => {
         const feature = e.features?.[0]
         const id = feature?.properties?.id
         if (typeof id === 'number') onSelectVehicleIdRef.current?.(id)
         else if (typeof id === 'string' && id) onSelectVehicleIdRef.current?.(Number(id))
+      }
+      map.on('click', 'vehicles-circle', onClickVehicle)
+      cleanups.push(() => {
+        try {
+          map.off('click', 'vehicles-circle', onClickVehicle)
+        } catch {
+          // ignore
+        }
       })
 
-      map.on('click', 'routes-line', (e) => {
+      const onClickRoute = (e: MapLayerMouseEvent) => {
         const feature = e.features?.[0]
         const id = feature?.properties?.itemId
         if (typeof id === 'number') onSelectItemIdRef.current?.(id)
         else if (typeof id === 'string' && id) onSelectItemIdRef.current?.(Number(id))
+      }
+      map.on('click', 'routes-line', onClickRoute)
+      cleanups.push(() => {
+        try {
+          map.off('click', 'routes-line', onClickRoute)
+        } catch {
+          // ignore
+        }
       })
 
-      map.on('click', 'nodes-circle', (e) => {
+      const onClickNode = (e: MapLayerMouseEvent) => {
         const feature = e.features?.[0]
         const id = feature?.properties?.id
         if (typeof id === 'number') onSelectNodeIdRef.current?.(id)
         else if (typeof id === 'string' && id) onSelectNodeIdRef.current?.(Number(id))
+      }
+      map.on('click', 'nodes-circle', onClickNode)
+      cleanups.push(() => {
+        try {
+          map.off('click', 'nodes-circle', onClickNode)
+        } catch {
+          // ignore
+        }
       })
 
-      map.on('click', (e) => {
+      const onMapClick = (e: MapMouseEvent) => {
         const hit = map.queryRenderedFeatures(e.point, {
           layers: ['vehicles-circle', 'routes-line', 'nodes-circle'],
         })
@@ -737,6 +1256,14 @@ export function MapViewport({
         onSelectItemIdRef.current?.(null)
         onSelectVehicleIdRef.current?.(null)
         onSelectNodeIdRef.current?.(null)
+      }
+      map.on('click', onMapClick)
+      cleanups.push(() => {
+        try {
+          map.off('click', onMapClick)
+        } catch {
+          // ignore
+        }
       })
 
       setReady(true)
@@ -744,6 +1271,14 @@ export function MapViewport({
 
     mapRef.current = map
     return () => {
+      for (const fn of cleanups.reverse()) {
+        try {
+          fn()
+        } catch {
+          // ignore
+        }
+      }
+
       mapRef.current?.remove()
       mapRef.current = null
       setReady(false)
@@ -855,6 +1390,151 @@ export function MapViewport({
       vehicleRafRef.current = null
     }
   }, [])
+
+  useEffect(() => {
+    return () => {
+      if (attentionRafRef.current) cancelAnimationFrame(attentionRafRef.current)
+      attentionRafRef.current = null
+    }
+  }, [])
+
+  const renderAttentionFrame = useCallback(
+    (now: number) => {
+      attentionRafRef.current = null
+      const map = mapRef.current
+      if (!map) return
+      if (!ready) return
+
+      const attentionSource = map.getSource('attention') as maplibregl.GeoJSONSource | undefined
+      if (!attentionSource) return
+
+      const next: AttentionEffect[] = []
+      const features: FeatureCollection['features'] = []
+
+      for (const effect of attentionEffectsRef.current) {
+        const t = effect.durationMs <= 0 ? 1 : clamp((now - effect.startRealMs) / effect.durationMs, 0, 1)
+        if (t >= 1) continue
+        next.push(effect)
+
+        if (effect.kind === 'pulse') {
+          features.push({
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: [effect.lng, effect.lat] },
+            properties: { kind: 'pulse', color: effect.color, t },
+          })
+        } else {
+          features.push({
+            type: 'Feature',
+            geometry: { type: 'LineString', coordinates: effect.polyline },
+            properties: { kind: 'route', color: effect.color, t },
+          })
+        }
+      }
+
+      attentionEffectsRef.current = next
+
+      try {
+        attentionSource.setData({ type: 'FeatureCollection', features } as never)
+      } catch {
+        // ignore
+      }
+
+      if (next.length > 0) {
+        attentionRafRef.current = requestAnimationFrame(renderAttentionFrame)
+      }
+    },
+    [ready],
+  )
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    if (!ready) return
+
+    const attentionSource = map.getSource('attention') as maplibregl.GeoJSONSource | undefined
+    if (!attentionSource) return
+
+    if (!scenarioId || !snapshot || replay) {
+      attentionEffectsRef.current = []
+      attentionSeenRef.current = { set: new Set(), order: [] }
+      try {
+        attentionSource.setData(emptyFc() as never)
+      } catch {
+        // ignore
+      }
+      return
+    }
+
+    const colorForEvent = (e: SandboxLatestEventDto) => {
+      const msg = e.message ?? ''
+      if (msg.includes('已取货')) return '#33dd88'
+      if (msg.includes('已送达')) return '#33bbff'
+      if (msg.includes('重算路线')) return '#ffaa33'
+      if (msg.includes('故障')) return '#ff3366'
+      if (msg.includes('已恢复')) return '#33dd88'
+      return '#e7ecff'
+    }
+
+    const seen = attentionSeenRef.current
+    const markSeen = (key: string) => {
+      if (seen.set.has(key)) return false
+      seen.set.add(key)
+      seen.order.push(key)
+      if (seen.order.length > 220) {
+        const toDrop = seen.order.splice(0, seen.order.length - 180)
+        for (const k of toDrop) seen.set.delete(k)
+      }
+      return true
+    }
+
+    const vehiclesById = toVehicleMap(snapshot.vehicles)
+    const now = performance.now()
+    let spawned = false
+
+    for (const e of snapshot.latestEvents ?? []) {
+      const key = `${e.tsMs}:${e.kind}:${e.message}:${e.itemId ?? ''}:${e.vehicleId ?? ''}`
+      if (!markSeen(key)) continue
+
+      const color = colorForEvent(e)
+      const vehicleId = typeof e.vehicleId === 'number' ? e.vehicleId : null
+      const itemId = typeof e.itemId === 'number' ? e.itemId : null
+
+      if (vehicleId !== null) {
+        const v = vehiclesById.get(vehicleId)
+        if (v) {
+          attentionEffectsRef.current.push({
+            kind: 'pulse',
+            id: `pulse:${key}`,
+            lng: v.lng,
+            lat: v.lat,
+            color,
+            startRealMs: now,
+            durationMs: 1_800,
+          })
+          spawned = true
+        }
+      }
+
+      if (itemId !== null && e.message.includes('重算路线')) {
+        const route = snapshot.activeRoutes.find((r) => r.itemId === itemId)
+        if (route && route.polyline && route.polyline.length > 1) {
+          attentionEffectsRef.current.push({
+            kind: 'route',
+            id: `route:${key}`,
+            polyline: route.polyline,
+            color,
+            startRealMs: now,
+            durationMs: 2_400,
+          })
+          spawned = true
+        }
+      }
+    }
+
+    if (spawned && !attentionRafRef.current) {
+      attentionRafRef.current = requestAnimationFrame(renderAttentionFrame)
+    }
+  }, [ready, replay, renderAttentionFrame, scenarioId, snapshot])
 
   useEffect(() => {
     const map = mapRef.current
@@ -1126,9 +1806,15 @@ export function MapViewport({
     const map = mapRef.current
     if (!map) return
     if (!ready) return
-    if (followSelectedVehicle) return
+    if (followSelectedVehicle) {
+      lastSelectedItemViewRef.current = ''
+      return
+    }
     if (!snapshot) return
-    if (!selectedItemId) return
+    if (!selectedItemId) {
+      lastSelectedItemViewRef.current = ''
+      return
+    }
 
     const route = snapshot.activeRoutes.find((r) => r.itemId === selectedItemId)
     if (!route) return
@@ -1138,6 +1824,13 @@ export function MapViewport({
 
     const [firstLng, firstLat] = polyline[0]
     if (typeof firstLng !== 'number' || typeof firstLat !== 'number') return
+
+    const [lastLng, lastLat] = polyline[polyline.length - 1]
+    if (typeof lastLng !== 'number' || typeof lastLat !== 'number') return
+
+    const viewKey = `${route.itemId}:${route.planType}:${polyline.length}:${firstLng},${firstLat}:${lastLng},${lastLat}`
+    if (viewKey === lastSelectedItemViewRef.current) return
+    lastSelectedItemViewRef.current = viewKey
 
     const routeBbox = bboxOfLngLatPoints(polyline.map(([lng, lat]) => ({ lng, lat })))
     if (!routeBbox) return
@@ -1151,6 +1844,28 @@ export function MapViewport({
       { padding: 96, duration: 600 },
     )
   }, [followSelectedVehicle, ready, selectedItemId, snapshot])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    if (!ready) return
+    if (followSelectedVehicle) {
+      lastSelectedVehicleViewRef.current = null
+      return
+    }
+    if (!snapshot) return
+    if (!selectedVehicleId) {
+      lastSelectedVehicleViewRef.current = null
+      return
+    }
+    if (lastSelectedVehicleViewRef.current === selectedVehicleId) return
+    lastSelectedVehicleViewRef.current = selectedVehicleId
+
+    const vehicle = snapshot.vehicles.find((v) => v.id === selectedVehicleId)
+    if (!vehicle) return
+
+    map.easeTo({ center: [vehicle.lng, vehicle.lat], zoom: Math.max(map.getZoom(), 13), duration: 500 })
+  }, [followSelectedVehicle, ready, selectedVehicleId, snapshot])
 
   return <div ref={mapContainerRef} style={{ position: 'absolute', inset: 0, zIndex: 0 }} />
 }
