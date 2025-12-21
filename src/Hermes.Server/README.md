@@ -40,8 +40,7 @@
 
 - 架构总览：`docs/架构总览.md`
 - 开发指南：`docs/开发指南.md`
-- 答辩演示脚本：`docs/答辩速查.md`
-- 后端开工顺序：`docs/后端开工清单.md`
+- 演示脚本（内部）：`docs/_internal/答辩速查.md`
 - 接口契约（Server ↔ Web）：`docs/接口契约.md`
 - 路网数据（GeoJSON + OSM 下载）：`docs/路网数据.md`
-- 测试与演示：`docs/测试与演示.md`
+- 测试与演示（内部）：`docs/_internal/测试与演示.md`
