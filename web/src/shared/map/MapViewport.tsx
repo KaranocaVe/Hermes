@@ -325,6 +325,8 @@ export function MapViewport({
   onSelectItemId,
   onSelectVehicleId,
   onSelectNodeId,
+  boxSelectEnabled,
+  onBoxSelectBbox,
 }: {
   scenarioId: number | null
   bbox: Bbox | null
@@ -340,10 +342,18 @@ export function MapViewport({
   onSelectItemId?: (itemId: number | null) => void
   onSelectVehicleId?: (vehicleId: number | null) => void
   onSelectNodeId?: (nodeId: number | null) => void
+  boxSelectEnabled?: boolean
+  onBoxSelectBbox?: (bbox: Bbox) => void
 }) {
   const mapContainerRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const [ready, setReady] = useState(false)
+  const [boxRect, setBoxRect] = useState<{
+    left: number
+    top: number
+    width: number
+    height: number
+  } | null>(null)
   const mapModeRef = useRef<MapMode>(mapMode)
   const showRoadsRef = useRef<boolean>(showRoads)
   const selectedVehicleIdRef = useRef<number | null>(selectedVehicleId)
@@ -351,6 +361,11 @@ export function MapViewport({
   const onSelectItemIdRef = useRef(onSelectItemId)
   const onSelectVehicleIdRef = useRef(onSelectVehicleId)
   const onSelectNodeIdRef = useRef(onSelectNodeId)
+  const boxSelectEnabledRef = useRef<boolean>(boxSelectEnabled ?? false)
+  const onBoxSelectBboxRef = useRef(onBoxSelectBbox)
+  const boxSelectingRef = useRef(false)
+  const boxStartRef = useRef<{ x: number; y: number } | null>(null)
+  const boxEndRef = useRef<{ x: number; y: number } | null>(null)
   const vehicleAnimRef = useRef<VehicleAnimState | null>(null)
   const vehicleRafRef = useRef<number | null>(null)
   const lastVehiclesRef = useRef<SandboxVehicleSnapshotDto[] | null>(null)
@@ -362,6 +377,9 @@ export function MapViewport({
   const attentionEffectsRef = useRef<AttentionEffect[]>([])
   const attentionRafRef = useRef<number | null>(null)
   const attentionSeenRef = useRef<{ set: Set<string>; order: string[] }>({ set: new Set(), order: [] })
+
+  boxSelectEnabledRef.current = boxSelectEnabled ?? false
+  onBoxSelectBboxRef.current = onBoxSelectBbox
 
   const styleUrl = useMemo(() => getDefaultStyleUrl(), [])
 
@@ -1021,6 +1039,12 @@ export function MapViewport({
         pendingHover = null
         if (!pending) return
 
+        if (boxSelectEnabledRef.current) {
+          map.getCanvas().style.cursor = 'crosshair'
+          hideHover()
+          return
+        }
+
         const mapAny = map as any
         if (typeof mapAny.isDragging === 'function' && mapAny.isDragging()) {
           map.getCanvas().style.cursor = ''
@@ -1170,6 +1194,7 @@ export function MapViewport({
       }
 
       const onHoverMove = (e: MapMouseEvent) => {
+        if (boxSelectEnabledRef.current) return
         pendingHover = { point: e.point, lngLat: e.lngLat }
         if (hoverRaf !== null) return
         hoverRaf = requestAnimationFrame(processHover)
@@ -1204,6 +1229,7 @@ export function MapViewport({
       })
 
       const onClickVehicle = (e: MapLayerMouseEvent) => {
+        if (boxSelectEnabledRef.current || boxSelectingRef.current) return
         const feature = e.features?.[0]
         const id = feature?.properties?.id
         if (typeof id === 'number') onSelectVehicleIdRef.current?.(id)
@@ -1219,6 +1245,7 @@ export function MapViewport({
       })
 
       const onClickRoute = (e: MapLayerMouseEvent) => {
+        if (boxSelectEnabledRef.current || boxSelectingRef.current) return
         const feature = e.features?.[0]
         const id = feature?.properties?.itemId
         if (typeof id === 'number') onSelectItemIdRef.current?.(id)
@@ -1234,6 +1261,7 @@ export function MapViewport({
       })
 
       const onClickNode = (e: MapLayerMouseEvent) => {
+        if (boxSelectEnabledRef.current || boxSelectingRef.current) return
         const feature = e.features?.[0]
         const id = feature?.properties?.id
         if (typeof id === 'number') onSelectNodeIdRef.current?.(id)
@@ -1249,6 +1277,7 @@ export function MapViewport({
       })
 
       const onMapClick = (e: MapMouseEvent) => {
+        if (boxSelectEnabledRef.current || boxSelectingRef.current) return
         const hit = map.queryRenderedFeatures(e.point, {
           layers: ['vehicles-circle', 'routes-line', 'nodes-circle'],
         })
@@ -1264,6 +1293,122 @@ export function MapViewport({
         } catch {
           // ignore
         }
+      })
+
+      const boxSelectReset = () => {
+        boxSelectingRef.current = false
+        boxStartRef.current = null
+        boxEndRef.current = null
+        setBoxRect(null)
+      }
+
+      const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
+      const canvasContainer = map.getCanvasContainer()
+      const containerEl = map.getContainer()
+
+      const toCanvasPoint = (e: MouseEvent) => {
+        const rect = containerEl.getBoundingClientRect()
+        const x = clamp(e.clientX - rect.left, 0, rect.width)
+        const y = clamp(e.clientY - rect.top, 0, rect.height)
+        return { x, y }
+      }
+
+      const updateBoxRect = (start: { x: number; y: number }, end: { x: number; y: number }) => {
+        const left = Math.min(start.x, end.x)
+        const top = Math.min(start.y, end.y)
+        const width = Math.abs(start.x - end.x)
+        const height = Math.abs(start.y - end.y)
+        setBoxRect({ left, top, width, height })
+      }
+
+      const onBoxDown = (e: MouseEvent) => {
+        if (e.button !== 0) return
+        if (!boxSelectEnabledRef.current) return
+        if (boxSelectingRef.current) return
+
+        const start = toCanvasPoint(e)
+        boxSelectingRef.current = true
+        boxStartRef.current = start
+        boxEndRef.current = start
+        updateBoxRect(start, start)
+
+        e.preventDefault()
+        e.stopPropagation()
+      }
+
+      const onBoxMove = (e: MouseEvent) => {
+        if (!boxSelectingRef.current) return
+        const start = boxStartRef.current
+        if (!start) return
+
+        const end = toCanvasPoint(e)
+        boxEndRef.current = end
+        updateBoxRect(start, end)
+
+        e.preventDefault()
+        e.stopPropagation()
+      }
+
+      const finishBoxSelect = () => {
+        const start = boxStartRef.current
+        const end = boxEndRef.current
+        boxSelectReset()
+
+        if (!start || !end) return
+
+        const width = Math.abs(start.x - end.x)
+        const height = Math.abs(start.y - end.y)
+        if (width < 8 || height < 8) return
+
+        let a: maplibregl.LngLat
+        let b: maplibregl.LngLat
+        try {
+          a = map.unproject([start.x, start.y])
+          b = map.unproject([end.x, end.y])
+        } catch {
+          return
+        }
+
+        const out: Bbox = [Math.min(a.lat, b.lat), Math.min(a.lng, b.lng), Math.max(a.lat, b.lat), Math.max(a.lng, b.lng)]
+        onBoxSelectBboxRef.current?.(out)
+      }
+
+      const onBoxUp = (e: MouseEvent) => {
+        if (!boxSelectingRef.current) return
+        e.preventDefault()
+        e.stopPropagation()
+        finishBoxSelect()
+      }
+
+      const onBoxPointerDown = (e: PointerEvent) => onBoxDown(e)
+      const onBoxMouseDown = (e: MouseEvent) => onBoxDown(e)
+      const onBoxPointerMove = (e: PointerEvent) => onBoxMove(e)
+      const onBoxMouseMove = (e: MouseEvent) => onBoxMove(e)
+      const onBoxPointerUp = (e: PointerEvent) => onBoxUp(e)
+      const onBoxMouseUp = (e: MouseEvent) => onBoxUp(e)
+
+      const onBoxKeyDown = (e: KeyboardEvent) => {
+        if (e.key !== 'Escape') return
+        if (!boxSelectEnabledRef.current && !boxSelectingRef.current) return
+        boxSelectReset()
+      }
+
+      canvasContainer.addEventListener('pointerdown', onBoxPointerDown, true)
+      canvasContainer.addEventListener('mousedown', onBoxMouseDown, true)
+      window.addEventListener('pointermove', onBoxPointerMove, true)
+      window.addEventListener('mousemove', onBoxMouseMove, true)
+      window.addEventListener('pointerup', onBoxPointerUp, true)
+      window.addEventListener('mouseup', onBoxMouseUp, true)
+      window.addEventListener('keydown', onBoxKeyDown, true)
+      cleanups.push(() => {
+        canvasContainer.removeEventListener('pointerdown', onBoxPointerDown, true)
+        canvasContainer.removeEventListener('mousedown', onBoxMouseDown, true)
+        window.removeEventListener('pointermove', onBoxPointerMove, true)
+        window.removeEventListener('mousemove', onBoxMouseMove, true)
+        window.removeEventListener('pointerup', onBoxPointerUp, true)
+        window.removeEventListener('mouseup', onBoxMouseUp, true)
+        window.removeEventListener('keydown', onBoxKeyDown, true)
+        boxSelectReset()
       })
 
       setReady(true)
@@ -1288,6 +1433,36 @@ export function MapViewport({
       }
     }
   }, [styleUrl])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    if (!ready) return
+
+    const enabled = boxSelectEnabled ?? false
+    const canvas = map.getCanvas()
+
+    if (!enabled) {
+      boxSelectingRef.current = false
+      boxStartRef.current = null
+      boxEndRef.current = null
+      setBoxRect(null)
+      try {
+        map.dragPan.enable()
+      } catch {
+        // ignore
+      }
+      canvas.style.cursor = ''
+      return
+    }
+
+    try {
+      map.dragPan.disable()
+    } catch {
+      // ignore
+    }
+    canvas.style.cursor = 'crosshair'
+  }, [boxSelectEnabled, ready])
 
   useEffect(() => {
     const map = mapRef.current
@@ -1867,5 +2042,26 @@ export function MapViewport({
     map.easeTo({ center: [vehicle.lng, vehicle.lat], zoom: Math.max(map.getZoom(), 13), duration: 500 })
   }, [followSelectedVehicle, ready, selectedVehicleId, snapshot])
 
-  return <div ref={mapContainerRef} style={{ position: 'absolute', inset: 0, zIndex: 0 }} />
+  return (
+    <div data-testid="map-root" style={{ position: 'absolute', inset: 0, zIndex: 0 }}>
+      <div ref={mapContainerRef} style={{ position: 'absolute', inset: 0, zIndex: 0 }} />
+      {boxRect ? (
+        <div
+          data-testid="map-box-select-rect"
+          style={{
+            position: 'absolute',
+            left: boxRect.left,
+            top: boxRect.top,
+            width: boxRect.width,
+            height: boxRect.height,
+            borderRadius: 10,
+            border: '1px dashed rgba(255, 51, 102, 0.9)',
+            background: 'rgba(255, 51, 102, 0.14)',
+            boxShadow: '0 0 0 1px rgba(0, 0, 0, 0.25) inset',
+            pointerEvents: 'none',
+          }}
+        />
+      ) : null}
+    </div>
+  )
 }
