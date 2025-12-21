@@ -36,6 +36,7 @@ type FeatureCollection = {
   type: 'FeatureCollection'
   features: Array<{
     type: 'Feature'
+    id?: number | string
     geometry: { type: string; coordinates: unknown }
     properties?: Record<string, unknown>
   }>
