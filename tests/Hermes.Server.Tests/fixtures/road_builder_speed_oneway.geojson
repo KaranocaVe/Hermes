@@ -1,0 +1,28 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [104.0000, 30.0000],
+          [104.0010, 30.0000]
+        ]
+      },
+      "properties": { "osm_id": 10, "highway": "primary", "oneway": "-1", "maxspeed": "30 mph" }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [104.0000, 30.0010],
+          [104.0010, 30.0010]
+        ]
+      },
+      "properties": { "osm_id": 11, "highway": "residential", "oneway": "yes", "maxspeed": 80 }
+    }
+  ]
+}
+

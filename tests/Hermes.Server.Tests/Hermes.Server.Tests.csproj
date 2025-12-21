@@ -28,7 +28,7 @@
 
   <ItemGroup>
     <None Include="fixtures\tiny_roads.geojson" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="fixtures\road_builder_speed_oneway.geojson" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
-
