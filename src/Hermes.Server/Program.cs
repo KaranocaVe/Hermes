@@ -14,8 +14,7 @@ using Serilog;
 namespace Hermes.Server;
 
 /// <summary>
-/// Hermes.Server：后端 HTTP API 的脚手架入口。
-/// <para>当前阶段只做基础设施（日志 / 异常 / OpenAPI / 健康检查），不承载任何具体业务逻辑。</para>
+/// Hermes.Server：实验四一体化系统的后端 API 入口（沙盘仿真 + 事件注入 + SQL 抽屉 + SSE 推送）。
 /// </summary>
 public class Program
 {
@@ -65,7 +64,7 @@ public class Program
             {
                 Title = "Hermes 后端 API",
                 Version = "v1",
-                Description = "Hermes 后端 API（脚手架阶段：仅基础设施，不包含业务接口）。",
+                Description = "Hermes 后端 API（实验四一体化系统：沙盘仿真/事件/SQL/SSE）。",
             });
 
             var xmlPath = GetXmlCommentsPath();
