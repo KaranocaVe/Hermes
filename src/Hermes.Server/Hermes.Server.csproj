@@ -22,4 +22,8 @@
     <ProjectReference Include="..\Hermes.Client\Hermes.Client.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
