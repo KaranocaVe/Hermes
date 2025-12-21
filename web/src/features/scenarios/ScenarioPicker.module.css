@@ -1,84 +1,119 @@
 .backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 2100;
-  pointer-events: auto;
-  background: var(--hud-backdrop);
-  backdrop-filter: blur(6px);
-  display: flex;
-  align-items: flex-start;
-  justify-content: flex-start;
-  padding: 72px 16px 16px;
-  animation: hudOverlayFadeIn 160ms ease-out;
+    position: fixed;
+    inset: 0;
+    z-index: 2100;
+    pointer-events: auto;
+    background: var(--hud-backdrop);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 72px 16px 16px;
+    animation: hudOverlayFadeIn 160ms ease-out;
 }
 
 .panel {
-  width: min(560px, calc(100vw - 32px));
-  max-height: calc(100vh - 96px);
-  overflow: auto;
-  pointer-events: auto;
-  background: var(--hud-overlay-bg-gradient);
-  color: var(--hud-overlay-fg);
-  border: 1px solid var(--hud-overlay-border);
-  border-radius: 16px;
-  box-shadow: var(--hud-overlay-shadow), var(--hud-overlay-inner);
-  padding: 12px;
-  animation: hudPanelPopIn 180ms cubic-bezier(0.2, 0, 0, 1);
-  will-change: transform, opacity;
+    width: min(560px, calc(100vw - 32px));
+    max-height: calc(100vh - 96px);
+    overflow: auto;
+    pointer-events: auto;
+    background: var(--hud-overlay-bg-gradient);
+    color: var(--hud-overlay-fg);
+    border: 1px solid var(--hud-overlay-border);
+    border-radius: 16px;
+    box-shadow: var(--hud-overlay-shadow), var(--hud-overlay-inner);
+    padding: 12px;
+    animation: hudPanelPopIn 180ms cubic-bezier(0.2, 0, 0, 1);
+    will-change: transform, opacity;
 }
 
 .headerRow {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
 }
 
 .list {
-  display: grid;
-  gap: 8px;
+    display: grid;
+    gap: 8px;
 }
 
 .scenarioButton {
-  width: 100%;
-  justify-content: flex-start;
-  text-align: left;
+    width: 100%;
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+    text-align: left;
+    padding: 10px 12px;
+    border-radius: 14px;
+    border: 1px solid rgba(231, 236, 255, 0.12);
+    background: rgba(11, 16, 32, 0.35);
+    color: rgba(231, 236, 255, 0.92);
+    cursor: pointer;
+    transition: background 140ms ease,
+    border-color 140ms ease,
+    transform 140ms ease;
+}
+
+.scenarioButton:hover {
+    background: rgba(11, 16, 32, 0.55);
+    border-color: rgba(231, 236, 255, 0.18);
+    transform: translateY(-1px);
+}
+
+.scenarioButton:focus-visible {
+    outline: 2px solid rgba(106, 168, 255, 0.75);
+    outline-offset: 2px;
+}
+
+.scenarioButton:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
 }
 
 .scenarioMeta {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.scenarioTitle {
+    font-size: 13px;
 }
 
 .scenarioDesc {
-  opacity: 0.7;
-  font-size: 12px;
+    opacity: 0.7;
+    font-size: 12px;
+    white-space: normal;
+    line-height: 1.25;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .backdrop,
-  .panel {
-    animation: none;
-  }
+    .backdrop,
+    .panel {
+        animation: none;
+    }
 }
 
 @keyframes hudOverlayFadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
 }
 
 @keyframes hudPanelPopIn {
-  from {
-    transform: translateY(-10px);
-    opacity: 0.92;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
+    from {
+        transform: translateY(-10px);
+        opacity: 0.92;
+    }
+    to {
+        transform: translateY(0);
+        opacity: 1;
+    }
 }

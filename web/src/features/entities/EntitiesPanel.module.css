@@ -1,205 +1,205 @@
 .inspector {
-  padding: 10px;
-  border: 1px solid rgba(231, 236, 255, 0.12);
-  border-radius: 12px;
-  background: rgba(11, 16, 32, 0.42);
+    padding: 10px;
+    border: 1px solid rgba(231, 236, 255, 0.12);
+    border-radius: 12px;
+    background: rgba(11, 16, 32, 0.42);
 }
 
 .inspectorTitleRow {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
 }
 
 .inspectorTitleRow > :first-child {
-  min-width: 0;
+    min-width: 0;
 }
 
 .inspectorTitle {
-  font-size: 13px;
-  margin: 0;
+    font-size: 13px;
+    margin: 0;
 }
 
 .inspectorSubtitle {
-  font-size: 12px;
-  opacity: 0.7;
-  overflow-wrap: anywhere;
-  word-break: break-word;
+    font-size: 12px;
+    opacity: 0.7;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .kv {
-  display: grid;
-  gap: 4px;
-  margin-top: 8px;
-  font-size: 12px;
+    display: grid;
+    gap: 4px;
+    margin-top: 8px;
+    font-size: 12px;
 }
 
 .kvRow {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 10px;
-  align-items: start;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
 }
 
 .kvKey {
-  opacity: 0.65;
-  white-space: nowrap;
+    opacity: 0.65;
+    white-space: nowrap;
 }
 
 .kvValue {
-  opacity: 0.95;
-  text-align: right;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  word-break: break-word;
+    opacity: 0.95;
+    text-align: right;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .inspectorActions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  margin-top: 10px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    margin-top: 10px;
 }
 
 .planPick {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  width: 100%;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    width: 100%;
 }
 
 .headerRow {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
 }
 
 .headerRow > :first-child {
-  min-width: 0;
+    min-width: 0;
 }
 
 .stickyHeader {
-  position: sticky;
-  top: 0;
-  z-index: 4;
-  display: grid;
-  gap: 10px;
-  padding-bottom: 10px;
-  background: var(--hud-overlay-bg-gradient);
-  border-bottom: 1px solid var(--hud-overlay-border);
-  backdrop-filter: blur(14px) saturate(160%);
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    display: grid;
+    gap: 10px;
+    padding-bottom: 10px;
+    background: var(--hud-overlay-bg-gradient);
+    border-bottom: 1px solid var(--hud-overlay-border);
+    backdrop-filter: blur(14px) saturate(160%);
 }
 
 .tabs {
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
 }
 
 .tabLabel {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
 }
 
 .tabs :global(.tabs__list) {
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
 }
 
 .tabs :global(.tabs__list::-webkit-scrollbar) {
-  display: none;
+    display: none;
 }
 
 .searchRow {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 8px;
-  align-items: center;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    align-items: center;
 }
 
 .searchInput {
-  width: 100%;
-  min-width: 0;
+    width: 100%;
+    min-width: 0;
 }
 
 .list {
-  display: grid;
-  gap: 6px;
-  margin-top: 8px;
-  min-width: 0;
+    display: grid;
+    gap: 6px;
+    margin-top: 8px;
+    min-width: 0;
 }
 
 .listButton {
-  width: 100%;
-  min-width: 0;
-  justify-content: flex-start;
+    width: 100%;
+    min-width: 0;
+    justify-content: flex-start;
 }
 
 .listButtonText {
-  display: block;
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .subtle {
-  opacity: 0.7;
-  font-size: 12px;
+    opacity: 0.7;
+    font-size: 12px;
 }
 
 .planTree {
-  margin-top: 8px;
-  display: grid;
-  gap: 10px;
-  min-width: 0;
+    margin-top: 8px;
+    display: grid;
+    gap: 10px;
+    min-width: 0;
 }
 
 .planTrigger,
 .bucketTrigger {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 10px;
-  width: 100%;
-  min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
 }
 
 .planTitle,
 .bucketTitle {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .planBuckets {
-  margin-top: 8px;
+    margin-top: 8px;
 }
 
 .planItems {
-  display: grid;
-  gap: 6px;
-  margin-top: 8px;
-  min-width: 0;
+    display: grid;
+    gap: 6px;
+    margin-top: 8px;
+    min-width: 0;
 }
 
 .planItemText {
-  display: block;
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }

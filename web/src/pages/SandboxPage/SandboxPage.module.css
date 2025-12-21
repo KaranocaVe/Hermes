@@ -1,587 +1,585 @@
 .root {
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  background: #0b1020;
-  isolation: isolate;
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: #0b1020;
+    isolation: isolate;
 }
 
 .root::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background:
-    radial-gradient(1200px 700px at 30% 0%, rgba(48, 114, 255, 0.14), transparent 60%),
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: radial-gradient(1200px 700px at 30% 0%, rgba(48, 114, 255, 0.14), transparent 60%),
     radial-gradient(900px 520px at 80% 18%, rgba(255, 51, 102, 0.11), transparent 62%),
     radial-gradient(circle at 50% 45%, rgba(11, 16, 32, 0) 0%, rgba(11, 16, 32, 0.14) 60%, rgba(11, 16, 32, 0.62) 100%);
 }
 
 .hudLayer {
-  position: absolute;
-  inset: 0;
-  padding: 12px;
-  display: grid;
-  grid-template-columns: minmax(180px, 280px) 1fr minmax(180px, 280px);
-  grid-template-rows: auto 1fr auto;
-  gap: 10px;
-  pointer-events: none;
-  z-index: 2;
+    position: absolute;
+    inset: 0;
+    padding: 12px;
+    display: grid;
+    grid-template-columns: minmax(180px, 280px) 1fr minmax(180px, 280px);
+    grid-template-rows: auto 1fr auto;
+    gap: 10px;
+    pointer-events: none;
+    z-index: 2;
 }
 
 .hudLayerNoRight {
-  grid-template-columns: minmax(180px, 280px) 1fr;
+    grid-template-columns: minmax(180px, 280px) 1fr;
 }
 
 .hudLayerDense {
-  grid-template-columns: minmax(170px, 260px) 1fr minmax(170px, 260px);
+    grid-template-columns: minmax(170px, 260px) 1fr minmax(170px, 260px);
 }
 
 .hudTopLeft {
-  grid-column: 1;
-  grid-row: 1;
-  align-self: start;
-  pointer-events: auto;
+    grid-column: 1;
+    grid-row: 1;
+    align-self: start;
+    pointer-events: auto;
 }
 
 .hudBottomCenter {
-  grid-column: 2;
-  grid-row: 3;
-  align-self: end;
-  justify-self: center;
-  width: min(860px, 100%);
-  pointer-events: auto;
+    grid-column: 2;
+    grid-row: 3;
+    align-self: end;
+    justify-self: center;
+    width: min(860px, 100%);
+    pointer-events: auto;
 }
 
 .hudTopCenter {
-  grid-column: 2;
-  grid-row: 1;
-  align-self: start;
-  justify-self: center;
-  width: min(860px, 100%);
-  pointer-events: auto;
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+    justify-self: center;
+    width: min(860px, 100%);
+    pointer-events: auto;
 }
 
 .panelLeft {
-  grid-column: 1;
-  grid-row: 2;
-  align-self: stretch;
-  width: 100%;
-  height: 100%;
-  min-width: 0;
-  min-height: 0;
-  pointer-events: auto;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+    grid-column: 1;
+    grid-row: 2;
+    align-self: stretch;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
 }
 
 .panelLeft > * {
-  min-width: 0;
-  min-height: 0;
+    min-width: 0;
+    min-height: 0;
 }
 
 .panelRight {
-  grid-column: 3;
-  grid-row: 2;
-  align-self: stretch;
-  width: 100%;
-  height: 100%;
-  min-width: 0;
-  min-height: 0;
-  pointer-events: auto;
-  display: flex;
-  flex-direction: column;
-  background: var(--hud-overlay-bg-gradient);
-  border: 1px solid var(--hud-overlay-border);
-  border-radius: 16px;
-  box-shadow: var(--hud-overlay-shadow), var(--hud-overlay-inner);
-  backdrop-filter: blur(14px) saturate(160%);
-  overflow: hidden;
+    grid-column: 3;
+    grid-row: 2;
+    align-self: stretch;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    background: var(--hud-overlay-bg-gradient);
+    border: 1px solid var(--hud-overlay-border);
+    border-radius: 16px;
+    box-shadow: var(--hud-overlay-shadow), var(--hud-overlay-inner);
+    backdrop-filter: blur(14px) saturate(160%);
+    overflow: hidden;
 }
 
 .panelRight > * {
-  min-width: 0;
-  min-height: 0;
+    min-width: 0;
+    min-height: 0;
 }
 
 .panelRight :global(.tabs__list) {
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
 }
 
 .panelRight :global(.tabs__list::-webkit-scrollbar) {
-  display: none;
+    display: none;
 }
 
 .actionTabLabel {
-  display: inline-flex;
-  align-items: center;
+    display: inline-flex;
+    align-items: center;
 }
 
 .actionsTabs {
-  flex: 1 1 auto;
-  min-height: 0;
-  min-width: 0;
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
 }
 
 .timeline {
-  grid-column: 1;
-  grid-row: 3;
-  align-self: end;
-  width: 100%;
-  pointer-events: auto;
+    grid-column: 1;
+    grid-row: 3;
+    align-self: end;
+    width: 100%;
+    pointer-events: auto;
 }
 
 .panelRight :global(.tabs__panel) {
-  flex: 1 1 auto;
-  min-height: 0;
-  min-width: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-  padding: 10px 6px 10px;
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    padding: 10px 6px 10px;
 }
 
 .missionCard {
-  width: 100%;
+    width: 100%;
 }
 
 .missionHeader {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
 }
 
 .missionHeaderText {
-  min-width: 0;
+    min-width: 0;
 }
 
 .missionDesc {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
 }
 
 .missionTitle {
-  white-space: nowrap;
+    white-space: nowrap;
 }
 
 .missionHeaderActions {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
 }
 
 .hudChip {
-  white-space: nowrap;
-  flex: 0 0 auto;
+    white-space: nowrap;
+    flex: 0 0 auto;
 }
 
 .panelStickyTop {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  display: grid;
-  gap: 10px;
-  padding: 8px 6px 10px;
-  background: var(--hud-overlay-bg-gradient);
-  border-bottom: 1px solid var(--hud-overlay-border);
-  backdrop-filter: blur(14px) saturate(160%);
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: grid;
+    gap: 10px;
+    padding: 8px 6px 10px;
+    background: var(--hud-overlay-bg-gradient);
+    border-bottom: 1px solid var(--hud-overlay-border);
+    backdrop-filter: blur(14px) saturate(160%);
 }
 
 .panelHeaderBar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
 }
 
 .panelHeaderTitle {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
 }
 
 .panelHeaderTitle h3 {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 700;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
 }
 
 .panelHeaderTitle p {
-  margin: 0;
-  font-size: 12px;
-  opacity: 0.7;
+    margin: 0;
+    font-size: 12px;
+    opacity: 0.7;
 }
 
 .missionContent {
-  display: grid;
-  gap: 12px;
+    display: grid;
+    gap: 12px;
 }
 
 .statusCard {
-  width: 100%;
+    width: 100%;
 }
 
 .statusCardContent {
-  display: grid;
-  gap: 8px;
+    display: grid;
+    gap: 8px;
 }
 
 .statusLine,
 .metricsLine {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-  min-width: 0;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    min-width: 0;
 }
 
 .metricPill {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  padding: 6px 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(231, 236, 255, 0.12);
-  background: rgba(11, 16, 32, 0.35);
-  color: rgba(231, 236, 255, 0.9);
-  font-size: 12px;
-  line-height: 1;
-  white-space: nowrap;
-  max-width: 100%;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    padding: 6px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(231, 236, 255, 0.12);
+    background: rgba(11, 16, 32, 0.35);
+    color: rgba(231, 236, 255, 0.9);
+    font-size: 12px;
+    line-height: 1;
+    white-space: nowrap;
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .metricPillStrong {
-  font-weight: 700;
+    font-weight: 700;
 }
 
 .metricPillSubtle {
-  opacity: 0.7;
+    opacity: 0.7;
 }
 
 .metricPillDanger {
-  border-color: rgba(255, 51, 102, 0.28);
-  background: rgba(255, 51, 102, 0.12);
-  color: rgba(255, 199, 212, 0.95);
+    border-color: rgba(255, 51, 102, 0.28);
+    background: rgba(255, 51, 102, 0.12);
+    color: rgba(255, 199, 212, 0.95);
 }
 
 .metricPillWarning {
-  border-color: rgba(255, 170, 51, 0.28);
-  background: rgba(255, 170, 51, 0.12);
-  color: rgba(255, 226, 188, 0.95);
+    border-color: rgba(255, 170, 51, 0.28);
+    background: rgba(255, 170, 51, 0.12);
+    color: rgba(255, 226, 188, 0.95);
 }
 
 .metricPillSuccess {
-  border-color: rgba(51, 221, 136, 0.26);
-  background: rgba(51, 221, 136, 0.1);
-  color: rgba(199, 255, 230, 0.95);
+    border-color: rgba(51, 221, 136, 0.26);
+    background: rgba(51, 221, 136, 0.1);
+    color: rgba(199, 255, 230, 0.95);
 }
 
 .statusRow {
-  display: flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  gap: 8px;
-  min-width: 0;
-  max-width: 100%;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
 }
 
 .statusRow::-webkit-scrollbar {
-  display: none;
+    display: none;
 }
 
 .kpiRow {
-  display: flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  gap: 8px;
-  min-width: 0;
-  max-width: 100%;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
 }
 
 .kpiRow::-webkit-scrollbar {
-  display: none;
+    display: none;
 }
 
 .scenarioRow {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  justify-content: space-between;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: space-between;
 }
 
 .togglesRow {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  justify-content: flex-start;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: flex-start;
 }
 
 .panelToggles {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 
 .scenarioTrigger {
-  flex: 1 1 auto;
+    flex: 1 1 auto;
 }
 
 .switchLabel {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  font-size: 12px;
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    font-size: 12px;
 }
 
 .dropdownTrigger {
-  pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  max-width: 100%;
-  padding: 8px 10px;
-  border-radius: 12px;
-  border: 1px solid rgba(231, 236, 255, 0.12);
-  background: rgba(11, 16, 32, 0.45);
-  color: rgba(231, 236, 255, 0.92);
-  font-size: 13px;
-  line-height: 1.1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  cursor: pointer;
-  transition:
-    background 140ms ease,
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+    padding: 8px 10px;
+    border-radius: 12px;
+    border: 1px solid rgba(231, 236, 255, 0.12);
+    background: rgba(11, 16, 32, 0.45);
+    color: rgba(231, 236, 255, 0.92);
+    font-size: 13px;
+    line-height: 1.1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+    transition: background 140ms ease,
     border-color 140ms ease,
     transform 140ms ease;
 }
 
 .dropdownTrigger:hover {
-  background: rgba(11, 16, 32, 0.6);
-  border-color: rgba(231, 236, 255, 0.18);
-  transform: translateY(-1px);
+    background: rgba(11, 16, 32, 0.6);
+    border-color: rgba(231, 236, 255, 0.18);
+    transform: translateY(-1px);
 }
 
 .dropdownTrigger[data-disabled='true'],
 .dropdownTrigger:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
+    opacity: 0.55;
+    cursor: not-allowed;
 }
 
 .controlsCard {
-  width: 100%;
+    width: 100%;
 }
 
 .controlsContent {
-  display: grid;
-  gap: 10px;
-  align-items: center;
-  grid-template-columns: auto auto 1fr;
+    display: grid;
+    gap: 10px;
+    align-items: center;
+    grid-template-columns: auto auto 1fr;
 }
 
 .controlsLeft {
-  display: flex;
-  gap: 8px;
-  align-items: center;
+    display: flex;
+    gap: 8px;
+    align-items: center;
 }
 
 .controlsRight {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: flex-end;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: flex-end;
 }
 
 .buttonLabel {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
 }
 
 .subtitle {
-  font-size: 12px;
-  opacity: 0.9;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  justify-self: end;
-  text-align: right;
+    font-size: 12px;
+    opacity: 0.9;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    justify-self: end;
+    text-align: right;
 }
 
 .subtitleMuted {
-  font-size: 12px;
-  opacity: 0.6;
-  justify-self: end;
-  text-align: right;
+    font-size: 12px;
+    opacity: 0.6;
+    justify-self: end;
+    text-align: right;
 }
 
 @media (max-width: 860px) {
-  .controlsContent {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto auto;
-  }
+    .controlsContent {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: auto auto;
+    }
 
-  .controlsLeft {
-    flex-wrap: wrap;
-  }
+    .controlsLeft {
+        flex-wrap: wrap;
+    }
 
-  .controlsRight {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
+    .controlsRight {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
 
-  .subtitle,
-  .subtitleMuted {
-    grid-column: 1 / -1;
-    justify-self: start;
-    text-align: left;
-  }
+    .subtitle,
+    .subtitleMuted {
+        grid-column: 1 / -1;
+        justify-self: start;
+        text-align: left;
+    }
 }
 
 .timelineHeader {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
 }
 
 .timelineContent {
-  display: grid;
-  gap: 6px;
-  max-height: 220px;
-  overflow: auto;
-  overscroll-behavior: contain;
+    display: grid;
+    gap: 6px;
+    max-height: 220px;
+    overflow: auto;
+    overscroll-behavior: contain;
 }
 
 .timelineRow {
-  display: flex;
-  gap: 10px;
-  font-size: 12px;
+    display: flex;
+    gap: 10px;
+    font-size: 12px;
 }
 
 .timelineTs {
-  opacity: 0.7;
-  min-width: 68px;
+    opacity: 0.7;
+    min-width: 68px;
 }
 
 .timelineMsg {
-  opacity: 0.95;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  word-break: break-word;
+    opacity: 0.95;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .timelineEmpty {
-  opacity: 0.7;
-  font-size: 12px;
+    opacity: 0.7;
+    font-size: 12px;
 }
 
 .timelineCollapsed {
-  grid-column: 1;
-  grid-row: 3;
-  align-self: end;
-  pointer-events: auto;
+    grid-column: 1;
+    grid-row: 3;
+    align-self: end;
+    pointer-events: auto;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .hudTopLeft {
-    animation: hudFadeUp 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
+    .hudTopLeft {
+        animation: hudFadeUp 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
 
-  .hudBottomCenter {
-    animation: hudFadeUp 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
+    .hudBottomCenter {
+        animation: hudFadeUp 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
 
-  .panelLeft {
-    animation: hudSlideInLeft 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
+    .panelLeft {
+        animation: hudSlideInLeft 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
 
-  .panelRight {
-    animation: hudSlideInRight 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
+    .panelRight {
+        animation: hudSlideInRight 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
 
-  .timeline {
-    animation: hudFadeUp 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
+    .timeline {
+        animation: hudFadeUp 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
 }
 
 @keyframes hudFadeUp {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 
 @keyframes hudSlideInLeft {
-  from {
-    opacity: 0;
-    transform: translateX(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
+    from {
+        opacity: 0;
+        transform: translateX(-10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
 }
 
 @keyframes hudSlideInRight {
-  from {
-    opacity: 0;
-    transform: translateX(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
+    from {
+        opacity: 0;
+        transform: translateX(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
 }
 
 @media (max-width: 1100px) {
-  .hudLayer {
-    grid-template-columns: minmax(240px, 340px) 1fr;
-    grid-template-rows: auto 1fr auto auto;
-  }
+    .hudLayer {
+        grid-template-columns: minmax(240px, 340px) 1fr;
+        grid-template-rows: auto 1fr auto auto;
+    }
 
-  .panelRight {
-    grid-column: 1 / -1;
-    grid-row: 4;
-    max-height: 46vh;
-  }
+    .panelRight {
+        grid-column: 1 / -1;
+        grid-row: 4;
+        max-height: 46vh;
+    }
 
-  .hudBottomCenter {
-    grid-column: 1 / -1;
-  }
+    .hudBottomCenter {
+        grid-column: 1 / -1;
+    }
 
-  .timeline {
-    display: none;
-  }
+    .timeline {
+        display: none;
+    }
 
-  .timelineCollapsed {
-    grid-row: 2;
-    justify-self: start;
-  }
+    .timelineCollapsed {
+        grid-row: 2;
+        justify-self: start;
+    }
 }

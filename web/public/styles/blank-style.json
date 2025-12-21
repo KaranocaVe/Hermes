@@ -6,7 +6,9 @@
     {
       "id": "background",
       "type": "background",
-      "paint": { "background-color": "#0b1020" }
+      "paint": {
+        "background-color": "#0b1020"
+      }
     }
   ]
 }

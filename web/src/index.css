@@ -1,154 +1,154 @@
 @import '@heroui/styles';
 
 :root {
-  --hud-overlay-bg: rgba(11, 16, 32, 0.92);
-  --hud-overlay-bg-gradient: linear-gradient(180deg, rgba(11, 16, 32, 0.94), rgba(11, 16, 32, 0.86));
-  --hud-overlay-fg: rgba(231, 236, 255, 0.92);
-  --hud-overlay-border: rgba(231, 236, 255, 0.12);
-  --hud-overlay-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
-  --hud-overlay-inner: inset 0 1px 0 rgba(231, 236, 255, 0.06);
-  --hud-backdrop: rgba(0, 0, 0, 0.55);
-  /* Generic semantic colors used across HUD (keeps inline styles consistent). */
-  --danger: rgba(255, 51, 102, 0.95);
-  --warning: rgba(255, 170, 51, 0.95);
-  --success: rgba(51, 221, 136, 0.95);
-  --accent: rgba(155, 124, 255, 0.95);
+    --hud-overlay-bg: rgba(11, 16, 32, 0.92);
+    --hud-overlay-bg-gradient: linear-gradient(180deg, rgba(11, 16, 32, 0.94), rgba(11, 16, 32, 0.86));
+    --hud-overlay-fg: rgba(231, 236, 255, 0.92);
+    --hud-overlay-border: rgba(231, 236, 255, 0.12);
+    --hud-overlay-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+    --hud-overlay-inner: inset 0 1px 0 rgba(231, 236, 255, 0.06);
+    --hud-backdrop: rgba(0, 0, 0, 0.55);
+    /* Generic semantic colors used across HUD (keeps inline styles consistent). */
+    --danger: rgba(255, 51, 102, 0.95);
+    --warning: rgba(255, 170, 51, 0.95);
+    --success: rgba(51, 221, 136, 0.95);
+    --accent: rgba(155, 124, 255, 0.95);
 }
 
 :root.dark {
-  --overlay: var(--hud-overlay-bg);
-  --overlay-foreground: var(--hud-overlay-fg);
-  --overlay-shadow: var(--hud-overlay-shadow);
-  --separator: var(--hud-overlay-border);
+    --overlay: var(--hud-overlay-bg);
+    --overlay-foreground: var(--hud-overlay-fg);
+    --overlay-shadow: var(--hud-overlay-shadow);
+    --separator: var(--hud-overlay-border);
 }
 
 html,
 body,
 #root {
-  height: 100%;
+    height: 100%;
 }
 
 body {
-  margin: 0;
-  background: var(--background);
-  color: var(--foreground);
-  overflow: hidden;
+    margin: 0;
+    background: var(--background);
+    color: var(--foreground);
+    overflow: hidden;
 }
 
 * {
-  box-sizing: border-box;
+    box-sizing: border-box;
 }
 
 * {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(231, 236, 255, 0.18) transparent;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(231, 236, 255, 0.18) transparent;
 }
 
 *::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+    width: 10px;
+    height: 10px;
 }
 
 *::-webkit-scrollbar-thumb {
-  background: rgba(231, 236, 255, 0.18);
-  border-radius: 999px;
-  border: 3px solid rgba(11, 16, 32, 0.75);
+    background: rgba(231, 236, 255, 0.18);
+    border-radius: 999px;
+    border: 3px solid rgba(11, 16, 32, 0.75);
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background: rgba(231, 236, 255, 0.26);
+    background: rgba(231, 236, 255, 0.26);
 }
 
 *::-webkit-scrollbar-track {
-  background: transparent;
+    background: transparent;
 }
 
 .maplibregl-ctrl-group {
-  background: rgba(11, 16, 32, 0.68);
-  border: 1px solid rgba(231, 236, 255, 0.12);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
-  backdrop-filter: blur(12px) saturate(160%);
+    background: rgba(11, 16, 32, 0.68);
+    border: 1px solid rgba(231, 236, 255, 0.12);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+    backdrop-filter: blur(12px) saturate(160%);
 }
 
 .maplibregl-ctrl-group button.maplibregl-ctrl-icon {
-  filter: invert(1);
+    filter: invert(1);
 }
 
 .maplibregl-ctrl.maplibregl-ctrl-attrib {
-  background: rgba(11, 16, 32, 0.68);
-  border: 1px solid rgba(231, 236, 255, 0.12);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
-  backdrop-filter: blur(12px) saturate(160%);
-  color: rgba(231, 236, 255, 0.85);
+    background: rgba(11, 16, 32, 0.68);
+    border: 1px solid rgba(231, 236, 255, 0.12);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+    backdrop-filter: blur(12px) saturate(160%);
+    color: rgba(231, 236, 255, 0.85);
 }
 
 .maplibregl-ctrl-attrib a {
-  color: rgba(231, 236, 255, 0.9);
+    color: rgba(231, 236, 255, 0.9);
 }
 
 .maplibregl-popup.hermes-map-tooltip {
-  pointer-events: none;
+    pointer-events: none;
 }
 
 .maplibregl-popup.hermes-map-tooltip .maplibregl-popup-content {
-  background: var(--hud-overlay-bg-gradient);
-  color: var(--hud-overlay-fg);
-  border: 1px solid var(--hud-overlay-border);
-  border-radius: 14px;
-  box-shadow: var(--hud-overlay-shadow), var(--hud-overlay-inner);
-  padding: 10px 10px 9px;
-  backdrop-filter: blur(14px) saturate(160%);
+    background: var(--hud-overlay-bg-gradient);
+    color: var(--hud-overlay-fg);
+    border: 1px solid var(--hud-overlay-border);
+    border-radius: 14px;
+    box-shadow: var(--hud-overlay-shadow), var(--hud-overlay-inner);
+    padding: 10px 10px 9px;
+    backdrop-filter: blur(14px) saturate(160%);
 }
 
 .maplibregl-popup.hermes-map-tooltip .maplibregl-popup-tip {
-  border-top-color: rgba(11, 16, 32, 0.86);
+    border-top-color: rgba(11, 16, 32, 0.86);
 }
 
 .hermes-map-tooltip__content {
-  display: grid;
-  gap: 6px;
-  min-width: 180px;
-  max-width: 280px;
+    display: grid;
+    gap: 6px;
+    min-width: 180px;
+    max-width: 280px;
 }
 
 .hermes-map-tooltip__title {
-  font-size: 13px;
-  font-weight: 700;
+    font-size: 13px;
+    font-weight: 700;
 }
 
 .hermes-map-tooltip__subtitle {
-  font-size: 12px;
-  opacity: 0.8;
-  overflow-wrap: anywhere;
-  word-break: break-word;
+    font-size: 12px;
+    opacity: 0.8;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .hermes-map-tooltip__kv {
-  display: grid;
-  gap: 4px;
-  font-size: 12px;
+    display: grid;
+    gap: 4px;
+    font-size: 12px;
 }
 
 .hermes-map-tooltip__kv-row {
-  display: flex;
-  gap: 10px;
-  justify-content: space-between;
+    display: flex;
+    gap: 10px;
+    justify-content: space-between;
 }
 
 .hermes-map-tooltip__kv-key {
-  opacity: 0.65;
+    opacity: 0.65;
 }
 
 .hermes-map-tooltip__kv-value {
-  opacity: 0.95;
-  text-align: right;
-  overflow-wrap: anywhere;
-  word-break: break-word;
+    opacity: 0.95;
+    text-align: right;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .hermes-map-tooltip__hint {
-  font-size: 11px;
-  opacity: 0.65;
-  border-top: 1px solid rgba(231, 236, 255, 0.12);
-  padding-top: 6px;
+    font-size: 11px;
+    opacity: 0.65;
+    border-top: 1px solid rgba(231, 236, 255, 0.12);
+    padding-top: 6px;
 }

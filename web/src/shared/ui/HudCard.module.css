@@ -1,36 +1,35 @@
 .root {
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  background: linear-gradient(180deg, rgba(11, 16, 32, 0.74), rgba(11, 16, 32, 0.6));
-  border: 1px solid rgba(231, 236, 255, 0.14);
-  border-radius: 16px;
-  box-shadow:
-    0 18px 50px rgba(0, 0, 0, 0.38),
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    background: linear-gradient(180deg, rgba(11, 16, 32, 0.74), rgba(11, 16, 32, 0.6));
+    border: 1px solid rgba(231, 236, 255, 0.14);
+    border-radius: 16px;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.38),
     inset 0 1px 0 rgba(231, 236, 255, 0.06);
-  backdrop-filter: blur(14px) saturate(160%);
+    backdrop-filter: blur(14px) saturate(160%);
 }
 
 .scrollable {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 0;
-  min-width: 0;
-  height: 100%;
-  max-height: 100%;
-  overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    height: 100%;
+    max-height: 100%;
+    overflow: hidden;
 }
 
 .scrollable :global([data-slot='card-header']),
 .scrollable :global([data-slot='card-footer']) {
-  flex: 0 0 auto;
+    flex: 0 0 auto;
 }
 
 .scrollable :global([data-slot='card-content']) {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
 }
