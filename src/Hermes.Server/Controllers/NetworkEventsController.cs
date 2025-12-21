@@ -22,6 +22,10 @@ public sealed class NetworkEventsController : ControllerBase
 
     public sealed record TriggerResponse(int[] AffectedItemIds, int[] ReroutedItemIds, int[] CreatedItemIds);
 
+    public sealed record CreateBoxRoadClosureRequest(double[] Bbox, long? DurationMs);
+
+    public sealed record CreateBoxRoadClosureResponse(int EventId, int[] AffectedItemIds, int[] ReroutedItemIds, int[] CreatedItemIds);
+
     [HttpPost("{id:int}/trigger")]
     public async Task<ActionResult<TriggerResponse>> Trigger([FromRoute] int id, [FromBody] TriggerRequest? request, CancellationToken cancellationToken)
     {
@@ -45,6 +49,24 @@ public sealed class NetworkEventsController : ControllerBase
             return Ok(new TriggerResponse(result.AffectedItemIds, result.ReroutedItemIds, result.CreatedItemIds));
         }
         catch (InvalidOperationException ex)
+        {
+            return Problem(title: "请求错误", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
+        }
+    }
+
+    [HttpPost("box/road-closure")]
+    public async Task<ActionResult<CreateBoxRoadClosureResponse>> CreateBoxRoadClosure([FromBody] CreateBoxRoadClosureRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await _sandbox.CreateBoxRoadClosureAsync(request.Bbox, request.DurationMs, cancellationToken).ConfigureAwait(false);
+            return Ok(new CreateBoxRoadClosureResponse(result.EventId, result.AffectedItemIds, result.ReroutedItemIds, result.CreatedItemIds));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Problem(title: "请求错误", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
+        }
+        catch (ArgumentOutOfRangeException ex)
         {
             return Problem(title: "请求错误", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
         }
