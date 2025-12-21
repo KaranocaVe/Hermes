@@ -8,6 +8,7 @@ import toast from 'react-hot-toast'
 import { hermesApi } from '@/shared/api/hermesApi'
 import { ApiError } from '@/shared/api/http'
 import { useSandboxStore } from '@/features/sandbox/sandboxStore'
+import { ITEM_STATUSES, PLAN_TYPES, VEHICLE_STATUSES } from '@/shared/domain/constants'
 import { HudCard } from '@/shared/ui/HudCard'
 import styles from '@/features/entities/EntitiesPanel.module.css'
 import {
@@ -26,10 +27,10 @@ function includesInsensitive(value: string, search: string) {
 }
 
 const REROUTE_PLAN_TYPES = [
-  { id: 'FASTEST', label: '最短时间', short: '时效' },
-  { id: 'CHEAPEST', label: '最低成本', short: '成本' },
-  { id: 'BEST', label: '综合最优', short: '综合' },
-  { id: 'AIR_ONLY', label: '航空优先', short: '航空' },
+  { id: PLAN_TYPES.FASTEST, label: '最短时间', short: '时效' },
+  { id: PLAN_TYPES.CHEAPEST, label: '最低成本', short: '成本' },
+  { id: PLAN_TYPES.BEST, label: '综合最优', short: '综合' },
+  { id: PLAN_TYPES.AIR_ONLY, label: '航空优先', short: '航空' },
 ] as const
 
 type ReroutePlanType = (typeof REROUTE_PLAN_TYPES)[number]['id']
@@ -137,7 +138,7 @@ export function EntitiesPanel({ enabled, onClose }: { enabled: boolean; onClose?
 
   const [search, setSearch] = useState('')
   const [tabKey, setTabKey] = useState<'items' | 'vehicles' | 'nodes' | 'plans'>('items')
-  const [reroutePlanType, setReroutePlanType] = useState<ReroutePlanType>('FASTEST')
+  const [reroutePlanType, setReroutePlanType] = useState<ReroutePlanType>(PLAN_TYPES.FASTEST)
 
   useEffect(() => {
     if (tabKey === 'plans') return
@@ -148,8 +149,9 @@ export function EntitiesPanel({ enabled, onClose }: { enabled: boolean; onClose?
 
   useEffect(() => {
     const plan = selectedItem?.planType
-    if (plan === 'FASTEST' || plan === 'CHEAPEST' || plan === 'BEST' || plan === 'AIR_ONLY') setReroutePlanType(plan)
-    else if (selectedItem) setReroutePlanType('FASTEST')
+    if (plan === PLAN_TYPES.FASTEST || plan === PLAN_TYPES.CHEAPEST || plan === PLAN_TYPES.BEST || plan === PLAN_TYPES.AIR_ONLY)
+      setReroutePlanType(plan)
+    else if (selectedItem) setReroutePlanType(PLAN_TYPES.FASTEST)
   }, [selectedItem?.id, selectedItem?.planType])
 
   const items = useMemo(() => {
@@ -356,14 +358,14 @@ export function EntitiesPanel({ enabled, onClose }: { enabled: boolean; onClose?
 	                          variant={reroutePlanType === p.id ? 'primary' : 'secondary'}
 	                          onPress={() => setReroutePlanType(p.id)}
 	                          aria-label={p.label}
-	                          isDisabled={
-	                            !enabled ||
-	                            rerouteItemMutation.isPending ||
-	                            cancelItemMutation.isPending ||
-	                            selectedItem.status === 'delivered' ||
-	                            selectedItem.status === 'cancelled' ||
-	                            !selectedItem.assignedVehicleId
-	                          }
+		                          isDisabled={
+		                            !enabled ||
+		                            rerouteItemMutation.isPending ||
+		                            cancelItemMutation.isPending ||
+		                            selectedItem.status === ITEM_STATUSES.DELIVERED ||
+		                            selectedItem.status === ITEM_STATUSES.CANCELLED ||
+		                            !selectedItem.assignedVehicleId
+		                          }
 	                          data-testid={`item-plan-${p.id}`}
 	                        >
 	                          {p.short}
@@ -374,14 +376,14 @@ export function EntitiesPanel({ enabled, onClose }: { enabled: boolean; onClose?
 	                      size="sm"
 	                      variant="secondary"
 	                      onPress={() => rerouteItemMutation.mutate({ itemId: selectedItem.id, planType: reroutePlanType })}
-	                      isDisabled={
-	                        !enabled ||
-	                        rerouteItemMutation.isPending ||
-	                        cancelItemMutation.isPending ||
-                        selectedItem.status === 'delivered' ||
-                        selectedItem.status === 'cancelled' ||
-                        !selectedItem.assignedVehicleId
-                      }
+		                      isDisabled={
+		                        !enabled ||
+		                        rerouteItemMutation.isPending ||
+		                        cancelItemMutation.isPending ||
+	                        selectedItem.status === ITEM_STATUSES.DELIVERED ||
+	                        selectedItem.status === ITEM_STATUSES.CANCELLED ||
+	                        !selectedItem.assignedVehicleId
+	                      }
                       data-testid="item-reroute"
                     >
                       手动重算
@@ -390,13 +392,13 @@ export function EntitiesPanel({ enabled, onClose }: { enabled: boolean; onClose?
                       size="sm"
                       variant="danger-soft"
                       onPress={() => cancelItemMutation.mutate(selectedItem.id)}
-                      isDisabled={
-                        !enabled ||
-                        cancelItemMutation.isPending ||
-                        rerouteItemMutation.isPending ||
-                        selectedItem.status === 'delivered' ||
-                        selectedItem.status === 'cancelled'
-                      }
+	                      isDisabled={
+	                        !enabled ||
+	                        cancelItemMutation.isPending ||
+	                        rerouteItemMutation.isPending ||
+	                        selectedItem.status === ITEM_STATUSES.DELIVERED ||
+	                        selectedItem.status === ITEM_STATUSES.CANCELLED
+	                      }
                       data-testid="item-cancel"
                     >
                       取消运单
@@ -414,10 +416,10 @@ export function EntitiesPanel({ enabled, onClose }: { enabled: boolean; onClose?
                     >
                       {followSelectedVehicle ? '已跟随' : '跟随车辆'}
                     </Button>
-                    {selectedVehicle.status === 'faulted' ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
+	                    {selectedVehicle.status === VEHICLE_STATUSES.FAULTED ? (
+	                      <Button
+	                        size="sm"
+	                        variant="secondary"
                         onPress={() => recoverVehicleMutation.mutate(selectedVehicle.id)}
                         isDisabled={!enabled || recoverVehicleMutation.isPending || faultVehicleMutation.isPending}
                         data-testid="vehicle-recover"

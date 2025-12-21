@@ -7,14 +7,15 @@ import { useMemo, useState } from 'react'
 import { hermesApi } from '@/shared/api/hermesApi'
 import { ApiError } from '@/shared/api/http'
 import { useSandboxStore } from '@/features/sandbox/sandboxStore'
+import { NETWORK_EVENT_TYPES } from '@/shared/domain/constants'
 import { eventTypeLabel } from '@/shared/i18n/labels'
 
 function eventChipColor(eventType: string) {
-  if (eventType === 'RoadClosure') return 'danger'
-  if (eventType === 'SpeedLimit') return 'warning'
-  if (eventType === 'PriorityLane') return 'accent'
-  if (eventType === 'NoFlyZone') return 'danger'
-  if (eventType === 'NewOrders') return 'success'
+  if (eventType === NETWORK_EVENT_TYPES.ROAD_CLOSURE) return 'danger'
+  if (eventType === NETWORK_EVENT_TYPES.SPEED_LIMIT) return 'warning'
+  if (eventType === NETWORK_EVENT_TYPES.PRIORITY_LANE) return 'accent'
+  if (eventType === NETWORK_EVENT_TYPES.NO_FLY_ZONE) return 'danger'
+  if (eventType === NETWORK_EVENT_TYPES.NEW_ORDERS) return 'success'
   return 'default'
 }
 
@@ -106,7 +107,7 @@ export function EventsPanel({ enabled }: { enabled: boolean }) {
                 ) : null}
               </div>
 
-              {e.eventType !== 'NewOrders' ? (
+              {e.eventType !== NETWORK_EVENT_TYPES.NEW_ORDERS ? (
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                   <span style={{ fontSize: 12, opacity: 0.75 }}>持续</span>
                   {durationOptions.map((ms) => (
@@ -145,7 +146,7 @@ export function EventsPanel({ enabled }: { enabled: boolean }) {
                       triggerMutation.mutate({
                         id: e.id,
                         durationMs:
-                          e.eventType === 'NewOrders'
+                          e.eventType === NETWORK_EVENT_TYPES.NEW_ORDERS
                             ? undefined
                             : durationById[e.id] === null
                               ? undefined
