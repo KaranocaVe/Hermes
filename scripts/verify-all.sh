@@ -6,7 +6,8 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 echo "[verify] workdir=${ROOT_DIR}"
 
 echo "[verify] dotnet test"
-dotnet test "${ROOT_DIR}/Hermes.sln" -c Release
+dotnet restore "${ROOT_DIR}/Hermes.sln"
+dotnet test "${ROOT_DIR}/Hermes.sln" -c Release --no-restore
 
 echo "[verify] web deps (npm ci)"
 npm -C "${ROOT_DIR}/web" ci
