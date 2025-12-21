@@ -1,49 +1,51 @@
 using Hermes.Server.Sandbox;
 using Microsoft.AspNetCore.Mvc;
 
-namespace Hermes.Server.Controllers;
-
-[ApiController]
-[Route("api/network-events")]
-public sealed class NetworkEventsController : ControllerBase
+namespace Hermes.Server.Controllers
 {
-    private readonly SandboxRuntime _sandbox;
-
-    public NetworkEventsController(SandboxRuntime sandbox)
+    [ApiController, Route("api/network-events")]
+    public sealed class NetworkEventsController : ControllerBase
     {
-        _sandbox = sandbox ?? throw new ArgumentNullException(nameof(sandbox));
-    }
+        private readonly SandboxRuntime _sandbox;
 
-    [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<NetworkEventDto>>> List(CancellationToken cancellationToken)
-        => Ok(await _sandbox.ListNetworkEventsAsync().ConfigureAwait(false));
+        public NetworkEventsController(SandboxRuntime sandbox)
+        {
+            _sandbox = sandbox ?? throw new ArgumentNullException(nameof(sandbox));
+        }
 
-    public sealed record TriggerRequest(long? DurationMs);
+        [HttpGet]
+        public async Task<ActionResult<IReadOnlyList<NetworkEventDto>>> List(CancellationToken cancellationToken)
+        {
+            return Ok(await _sandbox.ListNetworkEventsAsync().ConfigureAwait(false));
+        }
 
-    public sealed record TriggerResponse(int[] AffectedItemIds, int[] ReroutedItemIds, int[] CreatedItemIds);
+        public sealed record TriggerRequest(long? DurationMs);
 
-    public sealed record CreateBoxRoadClosureRequest(double[] Bbox, long? DurationMs);
+        public sealed record TriggerResponse(int[] AffectedItemIds, int[] ReroutedItemIds, int[] CreatedItemIds);
 
-    public sealed record CreateBoxRoadClosureResponse(int EventId, int[] AffectedItemIds, int[] ReroutedItemIds, int[] CreatedItemIds);
+        public sealed record CreateBoxRoadClosureRequest(double[] Bbox, long? DurationMs);
 
-    [HttpPost("{id:int}/trigger")]
-    public async Task<ActionResult<TriggerResponse>> Trigger([FromRoute] int id, [FromBody] TriggerRequest? request, CancellationToken cancellationToken)
-    {
-        var result = await _sandbox.TriggerNetworkEventAsync(id, request?.DurationMs, cancellationToken).ConfigureAwait(false);
-        return Ok(new TriggerResponse(result.AffectedItemIds, result.ReroutedItemIds, result.CreatedItemIds));
-    }
+        public sealed record CreateBoxRoadClosureResponse(int EventId, int[] AffectedItemIds, int[] ReroutedItemIds, int[] CreatedItemIds);
 
-    [HttpPost("{id:int}/deactivate")]
-    public async Task<ActionResult<TriggerResponse>> Deactivate([FromRoute] int id, CancellationToken cancellationToken)
-    {
-        var result = await _sandbox.DeactivateNetworkEventAsync(id, cancellationToken).ConfigureAwait(false);
-        return Ok(new TriggerResponse(result.AffectedItemIds, result.ReroutedItemIds, result.CreatedItemIds));
-    }
+        [HttpPost("{id:int}/trigger")]
+        public async Task<ActionResult<TriggerResponse>> Trigger([FromRoute] int id, [FromBody] TriggerRequest? request, CancellationToken cancellationToken)
+        {
+            TriggerEventResult result = await _sandbox.TriggerNetworkEventAsync(id, request?.DurationMs, cancellationToken).ConfigureAwait(false);
+            return Ok(new TriggerResponse(result.AffectedItemIds, result.ReroutedItemIds, result.CreatedItemIds));
+        }
 
-    [HttpPost("box/road-closure")]
-    public async Task<ActionResult<CreateBoxRoadClosureResponse>> CreateBoxRoadClosure([FromBody] CreateBoxRoadClosureRequest request, CancellationToken cancellationToken)
-    {
-        var result = await _sandbox.CreateBoxRoadClosureAsync(request.Bbox, request.DurationMs, cancellationToken).ConfigureAwait(false);
-        return Ok(new CreateBoxRoadClosureResponse(result.EventId, result.AffectedItemIds, result.ReroutedItemIds, result.CreatedItemIds));
+        [HttpPost("{id:int}/deactivate")]
+        public async Task<ActionResult<TriggerResponse>> Deactivate([FromRoute] int id, CancellationToken cancellationToken)
+        {
+            TriggerEventResult result = await _sandbox.DeactivateNetworkEventAsync(id, cancellationToken).ConfigureAwait(false);
+            return Ok(new TriggerResponse(result.AffectedItemIds, result.ReroutedItemIds, result.CreatedItemIds));
+        }
+
+        [HttpPost("box/road-closure")]
+        public async Task<ActionResult<CreateBoxRoadClosureResponse>> CreateBoxRoadClosure([FromBody] CreateBoxRoadClosureRequest request, CancellationToken cancellationToken)
+        {
+            CreateNetworkEventResult result = await _sandbox.CreateBoxRoadClosureAsync(request.Bbox, request.DurationMs, cancellationToken).ConfigureAwait(false);
+            return Ok(new CreateBoxRoadClosureResponse(result.EventId, result.AffectedItemIds, result.ReroutedItemIds, result.CreatedItemIds));
+        }
     }
 }

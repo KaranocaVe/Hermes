@@ -1,21 +1,22 @@
 using Hermes.Server.Sandbox;
 using Microsoft.AspNetCore.Mvc;
 
-namespace Hermes.Server.Controllers;
-
-[ApiController]
-[Route("api/kpis")]
-public sealed class KpisController : ControllerBase
+namespace Hermes.Server.Controllers
 {
-    private readonly SandboxRuntime _sandbox;
-
-    public KpisController(SandboxRuntime sandbox)
+    [ApiController, Route("api/kpis")]
+    public sealed class KpisController : ControllerBase
     {
-        _sandbox = sandbox ?? throw new ArgumentNullException(nameof(sandbox));
+        private readonly SandboxRuntime _sandbox;
+
+        public KpisController(SandboxRuntime sandbox)
+        {
+            _sandbox = sandbox ?? throw new ArgumentNullException(nameof(sandbox));
+        }
+
+        [HttpGet]
+        public ActionResult<SandboxKpiDto> Get()
+        {
+            return Ok(_sandbox.GetKpis());
+        }
     }
-
-    [HttpGet]
-    public ActionResult<SandboxKpiDto> Get()
-        => Ok(_sandbox.GetKpis());
 }
-

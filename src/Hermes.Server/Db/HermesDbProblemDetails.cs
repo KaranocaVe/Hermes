@@ -1,32 +1,33 @@
 using Hermes.Client;
 using Microsoft.AspNetCore.Mvc;
 
-namespace Hermes.Server.Db;
-
-public static class HermesDbProblemDetails
+namespace Hermes.Server.Db
 {
-    public static ProblemDetails FromException(HermesDbException ex)
+    public static class HermesDbProblemDetails
     {
-        if (ex is null)
+        public static ProblemDetails FromException(HermesDbException ex)
         {
-            throw new ArgumentNullException(nameof(ex));
+            if (ex is null)
+            {
+                throw new ArgumentNullException(nameof(ex));
+            }
+
+            int status = ex.Code switch
+            {
+                "bad_request" => StatusCodes.Status400BadRequest,
+                "unknown_request" => StatusCodes.Status400BadRequest,
+                "protocol_error" => StatusCodes.Status502BadGateway,
+                "exception" => StatusCodes.Status500InternalServerError,
+                _ => StatusCodes.Status500InternalServerError
+            };
+
+            return new ProblemDetails
+            {
+                Title = $"HermesDB 错误：{ex.Code}",
+                Status = status,
+                Detail = ex.Details is null ? ex.Message : $"{ex.Message}\n{ex.Details}",
+                Type = $"urn:hermesdb:{ex.Code}"
+            };
         }
-
-        var status = ex.Code switch
-        {
-            "bad_request" => StatusCodes.Status400BadRequest,
-            "unknown_request" => StatusCodes.Status400BadRequest,
-            "protocol_error" => StatusCodes.Status502BadGateway,
-            "exception" => StatusCodes.Status500InternalServerError,
-            _ => StatusCodes.Status500InternalServerError,
-        };
-
-        return new ProblemDetails
-        {
-            Title = $"HermesDB 错误：{ex.Code}",
-            Status = status,
-            Detail = ex.Details is null ? ex.Message : $"{ex.Message}\n{ex.Details}",
-            Type = $"urn:hermesdb:{ex.Code}",
-        };
     }
 }

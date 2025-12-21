@@ -1,9 +1,9 @@
-namespace Hermes.Server.Scenarios;
-
-public interface IScenarioCatalog
+namespace Hermes.Server.Scenarios
 {
-    IReadOnlyList<ScenarioDefinition> List();
+    public interface IScenarioCatalog
+    {
+        IReadOnlyList<ScenarioDefinition> List();
 
-    ScenarioDefinition? Get(int id);
+        ScenarioDefinition? Get(int id);
+    }
 }
-

@@ -3,118 +3,121 @@ using Hermes.Client;
 using Hermes.Protocol;
 using Microsoft.Extensions.Options;
 
-namespace Hermes.Server.Db;
-
-/// <summary>
-/// DbSession：作为单例复用一个 NamedPipe 连接，所有请求串行通过 DbWorker 执行（底层数据库也是串行一致性模型）。
-/// </summary>
-public sealed class HermesDbSession : IHermesDbSession, IAsyncDisposable
+namespace Hermes.Server.Db
 {
-    private readonly IOptionsMonitor<HermesDbOptions> _options;
-    private DbClient? _client;
-    private readonly SemaphoreSlim _clientLock = new(1, 1);
-
-    public HermesDbSession(IOptionsMonitor<HermesDbOptions> options)
+    /// <summary>
+    /// DbSession：作为单例复用一个 NamedPipe 连接，所有请求串行通过 DbWorker 执行（底层数据库也是串行一致性模型）。
+    /// </summary>
+    public sealed class HermesDbSession : IHermesDbSession, IAsyncDisposable
     {
-        _options = options ?? throw new ArgumentNullException(nameof(options));
-    }
+        private readonly IOptionsMonitor<HermesDbOptions> _options;
+        private DbClient? _client;
+        private readonly SemaphoreSlim _clientLock = new(1, 1);
 
-    public async Task<string> PingAsync(CancellationToken cancellationToken = default)
-    {
-        var client = await GetClientAsync(cancellationToken).ConfigureAwait(false);
-        try
+        public HermesDbSession(IOptionsMonitor<HermesDbOptions> options)
         {
-            return await client.PingAsync(cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (IsBrokenPipe(ex))
-        {
-            await ResetClientAsync(client).ConfigureAwait(false);
-            client = await GetClientAsync(cancellationToken).ConfigureAwait(false);
-            return await client.PingAsync(cancellationToken).ConfigureAwait(false);
-        }
-    }
-
-    public async Task<ExecuteSqlResult> ExecuteSqlAsync(string sql, CancellationToken cancellationToken = default)
-    {
-        var client = await GetClientAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            return await client.ExecuteSqlAsync(sql, cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (IsBrokenPipe(ex))
-        {
-            await ResetClientAsync(client).ConfigureAwait(false);
-            client = await GetClientAsync(cancellationToken).ConfigureAwait(false);
-            return await client.ExecuteSqlAsync(sql, cancellationToken).ConfigureAwait(false);
-        }
-    }
-
-    private async Task<DbClient> GetClientAsync(CancellationToken cancellationToken)
-    {
-        if (_client is not null)
-        {
-            return _client;
+            _options = options ?? throw new ArgumentNullException(nameof(options));
         }
 
-        await _clientLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
+        public async Task<string> PingAsync(CancellationToken cancellationToken = default)
+        {
+            DbClient client = await GetClientAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                return await client.PingAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (IsBrokenPipe(ex))
+            {
+                await ResetClientAsync(client).ConfigureAwait(false);
+                client = await GetClientAsync(cancellationToken).ConfigureAwait(false);
+                return await client.PingAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        public async Task<ExecuteSqlResult> ExecuteSqlAsync(string sql, CancellationToken cancellationToken = default)
+        {
+            DbClient client = await GetClientAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                return await client.ExecuteSqlAsync(sql, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (IsBrokenPipe(ex))
+            {
+                await ResetClientAsync(client).ConfigureAwait(false);
+                client = await GetClientAsync(cancellationToken).ConfigureAwait(false);
+                return await client.ExecuteSqlAsync(sql, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        private async Task<DbClient> GetClientAsync(CancellationToken cancellationToken)
         {
             if (_client is not null)
             {
                 return _client;
             }
 
-            var opt = _options.CurrentValue;
-            _client = new DbClient(new DbClientOptions
+            await _clientLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
             {
-                PipeName = opt.PipeName,
-                ServerName = opt.ServerName,
-                ConnectTimeout = TimeSpan.FromMilliseconds(Math.Max(1, opt.ConnectTimeoutMs)),
-            });
-            return _client;
-        }
-        finally
-        {
-            _clientLock.Release();
-        }
-    }
+                if (_client is not null)
+                {
+                    return _client;
+                }
 
-    private async Task ResetClientAsync(DbClient client)
-    {
-        await _clientLock.WaitAsync(CancellationToken.None).ConfigureAwait(false);
-        try
-        {
-            if (_client != client)
+                HermesDbOptions opt = _options.CurrentValue;
+                _client = new DbClient(new DbClientOptions
+                {
+                    PipeName = opt.PipeName,
+                    ServerName = opt.ServerName,
+                    ConnectTimeout = TimeSpan.FromMilliseconds(Math.Max(1, opt.ConnectTimeoutMs))
+                });
+                return _client;
+            }
+            finally
             {
-                return;
+                _clientLock.Release();
+            }
+        }
+
+        private async Task ResetClientAsync(DbClient client)
+        {
+            await _clientLock.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+            try
+            {
+                if (_client != client)
+                {
+                    return;
+                }
+
+                _client = null;
+            }
+            finally
+            {
+                _clientLock.Release();
             }
 
-            _client = null;
-        }
-        finally
-        {
-            _clientLock.Release();
-        }
-
-        try
-        {
-            await client.DisposeAsync().ConfigureAwait(false);
-        }
-        catch
-        {
-        }
-    }
-
-    private static bool IsBrokenPipe(Exception ex)
-        => ex is IOException or EndOfStreamException or ObjectDisposedException;
-
-    public async ValueTask DisposeAsync()
-    {
-        if (_client is not null)
-        {
-            await _client.DisposeAsync().ConfigureAwait(false);
+            try
+            {
+                await client.DisposeAsync().ConfigureAwait(false);
+            }
+            catch
+            {
+            }
         }
 
-        _clientLock.Dispose();
+        private static bool IsBrokenPipe(Exception ex)
+        {
+            return ex is IOException or EndOfStreamException or ObjectDisposedException;
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            if (_client is not null)
+            {
+                await _client.DisposeAsync().ConfigureAwait(false);
+            }
+
+            _clientLock.Dispose();
+        }
     }
 }

@@ -1,30 +1,36 @@
 using Hermes.Server.Sandbox;
 using Microsoft.AspNetCore.Mvc;
 
-namespace Hermes.Server.Controllers;
-
-[ApiController]
-[Route("api/vehicles")]
-public sealed class VehiclesController : ControllerBase
+namespace Hermes.Server.Controllers
 {
-    private readonly SandboxRuntime _sandbox;
-
-    public VehiclesController(SandboxRuntime sandbox)
+    [ApiController, Route("api/vehicles")]
+    public sealed class VehiclesController : ControllerBase
     {
-        _sandbox = sandbox ?? throw new ArgumentNullException(nameof(sandbox));
+        private readonly SandboxRuntime _sandbox;
+
+        public VehiclesController(SandboxRuntime sandbox)
+        {
+            _sandbox = sandbox ?? throw new ArgumentNullException(nameof(sandbox));
+        }
+
+        [HttpGet]
+        public async Task<ActionResult<IReadOnlyList<VehicleDto>>> List(CancellationToken cancellationToken)
+        {
+            return Ok(await _sandbox.ListVehiclesAsync().ConfigureAwait(false));
+        }
+
+        public sealed record FaultRequest(string? Reason);
+
+        [HttpPost("{vehicleId:int}/fault")]
+        public async Task<ActionResult<SandboxSnapshotDto>> Fault([FromRoute] int vehicleId, [FromBody] FaultRequest? request, CancellationToken cancellationToken)
+        {
+            return Ok(await _sandbox.SetVehicleFaultAsync(vehicleId, request?.Reason, cancellationToken).ConfigureAwait(false));
+        }
+
+        [HttpPost("{vehicleId:int}/recover")]
+        public async Task<ActionResult<SandboxSnapshotDto>> Recover([FromRoute] int vehicleId, CancellationToken cancellationToken)
+        {
+            return Ok(await _sandbox.RecoverVehicleAsync(vehicleId, cancellationToken).ConfigureAwait(false));
+        }
     }
-
-    [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<VehicleDto>>> List(CancellationToken cancellationToken)
-        => Ok(await _sandbox.ListVehiclesAsync().ConfigureAwait(false));
-
-    public sealed record FaultRequest(string? Reason);
-
-    [HttpPost("{vehicleId:int}/fault")]
-    public async Task<ActionResult<SandboxSnapshotDto>> Fault([FromRoute] int vehicleId, [FromBody] FaultRequest? request, CancellationToken cancellationToken)
-        => Ok(await _sandbox.SetVehicleFaultAsync(vehicleId, request?.Reason, cancellationToken).ConfigureAwait(false));
-
-    [HttpPost("{vehicleId:int}/recover")]
-    public async Task<ActionResult<SandboxSnapshotDto>> Recover([FromRoute] int vehicleId, CancellationToken cancellationToken)
-        => Ok(await _sandbox.RecoverVehicleAsync(vehicleId, cancellationToken).ConfigureAwait(false));
 }

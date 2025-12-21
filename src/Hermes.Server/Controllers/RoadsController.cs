@@ -1,47 +1,46 @@
 using Hermes.Server.Road;
 using Microsoft.AspNetCore.Mvc;
 
-namespace Hermes.Server.Controllers;
-
-[ApiController]
-[Route("api/roads")]
-public sealed class RoadsController : ControllerBase
+namespace Hermes.Server.Controllers
 {
-    private readonly RoadGraphStore _store;
-
-    public RoadsController(RoadGraphStore store)
+    [ApiController, Route("api/roads")]
+    public sealed class RoadsController : ControllerBase
     {
-        _store = store ?? throw new ArgumentNullException(nameof(store));
-    }
+        private readonly RoadGraphStore _store;
 
-    [HttpGet]
-    public IActionResult GeoJson()
-    {
-        var stats = _store.CurrentStats;
-        if (stats is null || _store.CurrentScenarioId is null)
+        public RoadsController(RoadGraphStore store)
         {
-            return Problem(title: "请求错误", detail: "场景未加载。", statusCode: StatusCodes.Status400BadRequest);
+            _store = store ?? throw new ArgumentNullException(nameof(store));
         }
 
-        if (!System.IO.File.Exists(stats.SourcePath))
+        [HttpGet]
+        public IActionResult GeoJson()
         {
-            return Problem(title: "未找到", detail: $"路网 GeoJSON 文件不存在：{stats.SourcePath}", statusCode: StatusCodes.Status404NotFound);
+            RoadGraphBuildStats? stats = _store.CurrentStats;
+            if (stats is null || _store.CurrentScenarioId is null)
+            {
+                return Problem(title: "请求错误", detail: "场景未加载。", statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            if (!System.IO.File.Exists(stats.SourcePath))
+            {
+                return Problem(title: "未找到", detail: $"路网 GeoJSON 文件不存在：{stats.SourcePath}", statusCode: StatusCodes.Status404NotFound);
+            }
+
+            Response.Headers.CacheControl = "public, max-age=3600";
+            return PhysicalFile(stats.SourcePath, "application/geo+json");
         }
 
-        Response.Headers.CacheControl = "public, max-age=3600";
-        return PhysicalFile(stats.SourcePath, "application/geo+json");
-    }
-
-    [HttpGet("stats")]
-    public ActionResult<RoadGraphBuildStats> Stats()
-    {
-        var stats = _store.CurrentStats;
-        if (stats is null || _store.CurrentScenarioId is null)
+        [HttpGet("stats")]
+        public ActionResult<RoadGraphBuildStats> Stats()
         {
-            return Problem(title: "请求错误", detail: "场景未加载。", statusCode: StatusCodes.Status400BadRequest);
-        }
+            RoadGraphBuildStats? stats = _store.CurrentStats;
+            if (stats is null || _store.CurrentScenarioId is null)
+            {
+                return Problem(title: "请求错误", detail: "场景未加载。", statusCode: StatusCodes.Status400BadRequest);
+            }
 
-        return Ok(stats);
+            return Ok(stats);
+        }
     }
 }
-

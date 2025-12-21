@@ -1,9 +1,10 @@
-namespace Hermes.Server.Road;
-
-public enum RoutePlanType
+namespace Hermes.Server.Road
 {
-    Fastest = 0,
-    Cheapest = 1,
-    Best = 2,
-    AirOnly = 3,
+    public enum RoutePlanType
+    {
+        Fastest = 0,
+        Cheapest = 1,
+        Best = 2,
+        AirOnly = 3
+    }
 }
