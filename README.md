@@ -9,11 +9,16 @@ Hermes 的目标是做一个**可演示、可回归**的“物流沙盘”：
 - 关键数据可用 SQL 查询（SQL 控制台以 Drawer 形式嵌在沙盘页）
 
 **演示闭环（建议顺序）**
-1. 载入剧本（成都-暴雨夜）
+1. 载入剧本（推荐：成都-暴雨夜；可选：成都-演唱会散场 / 成都-地震救援）
 2. 开始仿真：车辆移动 + 状态事件流增长
 3. 触发事件卡：封路/限速 → 路线重算可见
 4. 打开 SQL Drawer：查询 items/events/... 解释系统决策
 5. 快照/恢复（可选）：时间旅行，保证演示可复现
+
+内置剧本（可复现）：
+- `#1` 成都-暴雨夜
+- `#2` 成都-演唱会散场
+- `#3` 成都-地震救援
 
 ## 架构概览
 
@@ -37,15 +42,15 @@ Hermes 的目标是做一个**可演示、可回归**的“物流沙盘”：
 首次运行（安装前端依赖）：
 - `npm -C web install`
 
-启动（DbWorker + Server + Web）：
-- `chmod +x ./scripts/dev.sh && ./scripts/dev.sh start`
+开发模式（Debug + Vite dev）：
+- 启动：`chmod +x ./scripts/dev.sh && ./scripts/dev.sh start`
+- 停止：`./scripts/dev.sh stop`
+- 打开：Web（Vite）`http://localhost:5173`；Swagger `http://localhost:5289/swagger`
 
-停止：
-- `./scripts/dev.sh stop`
-
-打开：
-- Web（Vite）：`http://localhost:5173`
-- Swagger：`http://localhost:5289/swagger`
+生产模式（Release publish + Vite preview，可选）：
+- 启动：`chmod +x ./scripts/prod.sh && ./scripts/prod.sh start`
+- 停止：`./scripts/prod.sh stop`
+- 打开：Web `http://localhost:8080`；API `http://localhost:5289/health`（Production 环境默认不启用 Swagger）
 
 ### 2) 手动启动（3 个终端）
 
@@ -77,7 +82,7 @@ CI 对齐：`.github/workflows/ci.yml`。
 - `tests/`：xUnit 单元/集成测试（Storage/SQL/Worker/Server）
 - `web/`：React HUD（HeroUI + MapLibre；`vitest` + `playwright`）
 - `docs/`：文档集（从 `docs/README.md` 进入）
-- `scripts/`：开发与验收脚本（`dev.sh`、`verify-all.sh`、OSM 下载脚本）
+- `scripts/`：启动与验收脚本（`dev.sh`、`prod.sh`、`verify-all.sh`、OSM 下载脚本）
 
 说明：RoadNet 仅作为参考实现思路（真实路网获取 + MapLibre 2D/3D 验证），不作为最终交付前端。
 
