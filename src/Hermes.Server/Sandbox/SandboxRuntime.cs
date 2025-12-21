@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Hermes.Core;
+using Hermes.Server.Domain;
 using Hermes.Server.Db;
 using Hermes.Server.Road;
 using Hermes.Server.Scenarios;
@@ -95,20 +96,20 @@ public sealed class SandboxRuntime
 
             foreach (var item in state.ItemsById.Values)
             {
-                if (item.Status == "created") created++;
-                else if (item.Status == "assigned") assigned++;
-                else if (item.Status == "in_transit") inTransit++;
-                else if (item.Status == "delivered") delivered++;
-                else if (item.Status == "cancelled") cancelled++;
+                if (item.Status == ItemStatuses.Created) created++;
+                else if (item.Status == ItemStatuses.Assigned) assigned++;
+                else if (item.Status == ItemStatuses.InTransit) inTransit++;
+                else if (item.Status == ItemStatuses.Delivered) delivered++;
+                else if (item.Status == ItemStatuses.Cancelled) cancelled++;
 
-                if (item.Status != "delivered" && sim > item.DeadlineAtMs)
+                if (item.Status != ItemStatuses.Delivered && sim > item.DeadlineAtMs)
                 {
                     overdue++;
                 }
 
                 if (item.AssignedVehicleId is not null
                     && state.VehiclesById.TryGetValue(item.AssignedVehicleId.Value, out var v)
-                    && string.Equals(v.Status, "stuck", StringComparison.OrdinalIgnoreCase))
+                    && string.Equals(v.Status, VehicleStatuses.Stuck, StringComparison.OrdinalIgnoreCase))
                 {
                     stuckItems++;
                 }
@@ -146,9 +147,9 @@ public sealed class SandboxRuntime
 
             var vehiclesEnabled = state.VehiclesById.Values.Where(v => v.Enabled).ToArray();
             var vehiclesTotal = vehiclesEnabled.Length;
-            var vehiclesIdle = vehiclesEnabled.Count(v => string.Equals(v.Status, "idle", StringComparison.OrdinalIgnoreCase));
-            var vehiclesStuck = vehiclesEnabled.Count(v => string.Equals(v.Status, "stuck", StringComparison.OrdinalIgnoreCase));
-            var vehiclesFaulted = vehiclesEnabled.Count(v => string.Equals(v.Status, "faulted", StringComparison.OrdinalIgnoreCase));
+            var vehiclesIdle = vehiclesEnabled.Count(v => string.Equals(v.Status, VehicleStatuses.Idle, StringComparison.OrdinalIgnoreCase));
+            var vehiclesStuck = vehiclesEnabled.Count(v => string.Equals(v.Status, VehicleStatuses.Stuck, StringComparison.OrdinalIgnoreCase));
+            var vehiclesFaulted = vehiclesEnabled.Count(v => string.Equals(v.Status, VehicleStatuses.Faulted, StringComparison.OrdinalIgnoreCase));
             var vehiclesBusy = vehiclesTotal - vehiclesIdle - vehiclesStuck - vehiclesFaulted;
 
             return new SandboxKpiDto(
@@ -436,11 +437,11 @@ public sealed class SandboxRuntime
                 continue;
             }
 
-            var targetKind = string.Equals(v.Status, "to_pickup", StringComparison.OrdinalIgnoreCase) ? "pickup"
-                : string.Equals(v.Status, "delivering", StringComparison.OrdinalIgnoreCase) ? "dropoff"
-                : string.Equals(v.Status, "faulted", StringComparison.OrdinalIgnoreCase)
-                    ? string.Equals(item.Status, "assigned", StringComparison.OrdinalIgnoreCase) ? "pickup"
-                    : string.Equals(item.Status, "in_transit", StringComparison.OrdinalIgnoreCase) ? "dropoff"
+            var targetKind = string.Equals(v.Status, VehicleStatuses.ToPickup, StringComparison.OrdinalIgnoreCase) ? RouteTargetKinds.Pickup
+                : string.Equals(v.Status, VehicleStatuses.Delivering, StringComparison.OrdinalIgnoreCase) ? RouteTargetKinds.Dropoff
+                : string.Equals(v.Status, VehicleStatuses.Faulted, StringComparison.OrdinalIgnoreCase)
+                    ? string.Equals(item.Status, ItemStatuses.Assigned, StringComparison.OrdinalIgnoreCase) ? RouteTargetKinds.Pickup
+                    : string.Equals(item.Status, ItemStatuses.InTransit, StringComparison.OrdinalIgnoreCase) ? RouteTargetKinds.Dropoff
                     : null
                 : null;
             if (targetKind is null)
@@ -449,7 +450,7 @@ public sealed class SandboxRuntime
                 continue;
             }
 
-            var targetNodeId = string.Equals(targetKind, "pickup", StringComparison.OrdinalIgnoreCase) ? item.FromNodeId : item.ToNodeId;
+            var targetNodeId = string.Equals(targetKind, RouteTargetKinds.Pickup, StringComparison.OrdinalIgnoreCase) ? item.FromNodeId : item.ToNodeId;
             if (!TryBuildRouteProgress(item.Id, item.RoutePoints, v.Position, targetNodeId, targetKind, out var rp))
             {
                 v.RouteProgress = null;
@@ -1044,7 +1045,7 @@ public sealed class SandboxRuntime
             affected = GetAffectedItemsLocked(_state, ev);
             rerouted = Array.Empty<int>();
 
-            if (ev.EventType == "NewOrders")
+            if (string.Equals(ev.EventType, NetworkEventTypes.NewOrders, StringComparison.OrdinalIgnoreCase))
             {
                 created = CreateNewOrdersLocked(_state, ev);
                 affected = created;
@@ -1192,7 +1193,7 @@ public sealed class SandboxRuntime
             {
                 Id = eventId,
                 Name = name,
-                EventType = "RoadClosure",
+                EventType = NetworkEventTypes.RoadClosure,
                 Scope = scopeDoc.RootElement.Clone(),
                 Params = paramsDoc.RootElement.Clone(),
                 Active = true,
@@ -1243,12 +1244,12 @@ public sealed class SandboxRuntime
                 throw new InvalidOperationException($"物品不存在：{itemId}");
             }
 
-            if (string.Equals(item.Status, "delivered", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(item.Status, ItemStatuses.Delivered, StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidOperationException($"物品 {itemId} 已送达，无法取消。");
             }
 
-            if (string.Equals(item.Status, "cancelled", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(item.Status, ItemStatuses.Cancelled, StringComparison.OrdinalIgnoreCase))
             {
                 return Task.FromResult(BuildSnapshotLocked(_state));
             }
@@ -1261,21 +1262,21 @@ public sealed class SandboxRuntime
 
             var pos = vehicle?.Position ?? _state.NodesById[item.FromNodeId].Position;
 
-            item.Status = "cancelled";
+            item.Status = ItemStatuses.Cancelled;
             item.AssignedVehicleId = null;
             item.RoutePoints = null;
 
             _writer.TryEnqueue($"""
-                UPDATE items SET status='cancelled', assigned_vehicle_id=NULL, route_json=NULL, updated_at_ms={_state.SimTimeMs} WHERE id={item.Id};
+                UPDATE items SET status={Lit(ItemStatuses.Cancelled)}, assigned_vehicle_id=NULL, route_json=NULL, updated_at_ms={_state.SimTimeMs} WHERE id={item.Id};
                 """);
 
             if (vehicle is not null && vehicle.CurrentItemId == item.Id)
             {
-                vehicle.Status = "idle";
+                vehicle.Status = VehicleStatuses.Idle;
                 vehicle.CurrentItemId = null;
                 vehicle.RouteProgress = null;
                 _writer.TryEnqueue($"""
-                    UPDATE vehicles SET status='idle', current_item_id=NULL, updated_at_ms={_state.SimTimeMs} WHERE id={vehicle.Id};
+                    UPDATE vehicles SET status={Lit(VehicleStatuses.Idle)}, current_item_id=NULL, updated_at_ms={_state.SimTimeMs} WHERE id={vehicle.Id};
                     """);
                 EnqueueVehiclePositionEventLocked(_state, vehicle);
             }
@@ -1309,7 +1310,7 @@ public sealed class SandboxRuntime
                 throw new InvalidOperationException($"物品不存在：{itemId}");
             }
 
-            if (string.Equals(item.Status, "delivered", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(item.Status, ItemStatuses.Delivered, StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidOperationException($"物品 {itemId} 已送达，无需重算。");
             }
@@ -1319,12 +1320,12 @@ public sealed class SandboxRuntime
                 throw new InvalidOperationException($"物品 {itemId} 尚未分配车辆。");
             }
 
-            var targetKind = string.Equals(item.Status, "assigned", StringComparison.OrdinalIgnoreCase) ? "pickup"
-                : string.Equals(item.Status, "in_transit", StringComparison.OrdinalIgnoreCase) ? "dropoff"
-                : string.Equals(vehicle.Status, "to_pickup", StringComparison.OrdinalIgnoreCase) ? "pickup"
-                : "dropoff";
+            var targetKind = string.Equals(item.Status, ItemStatuses.Assigned, StringComparison.OrdinalIgnoreCase) ? RouteTargetKinds.Pickup
+                : string.Equals(item.Status, ItemStatuses.InTransit, StringComparison.OrdinalIgnoreCase) ? RouteTargetKinds.Dropoff
+                : string.Equals(vehicle.Status, VehicleStatuses.ToPickup, StringComparison.OrdinalIgnoreCase) ? RouteTargetKinds.Pickup
+                : RouteTargetKinds.Dropoff;
 
-            var targetNodeId = string.Equals(targetKind, "pickup", StringComparison.OrdinalIgnoreCase) ? item.FromNodeId : item.ToNodeId;
+            var targetNodeId = string.Equals(targetKind, RouteTargetKinds.Pickup, StringComparison.OrdinalIgnoreCase) ? item.FromNodeId : item.ToNodeId;
             var targetPos = _state.NodesById[targetNodeId].Position;
 	            var isDrone = string.Equals(vehicle.VehicleType, "drone", StringComparison.OrdinalIgnoreCase);
 
@@ -1334,10 +1335,10 @@ public sealed class SandboxRuntime
 	            var overridePlanRaw = string.IsNullOrWhiteSpace(planType) ? null : planType.Trim();
 	            if (overridePlanRaw is not null)
 	            {
-	                if (!TryParsePlanType(overridePlanRaw, out var parsed))
-	                {
-	                    throw new InvalidOperationException($"未知的方案类型：{overridePlanRaw}（支持：FASTEST/CHEAPEST/BEST/AIR_ONLY）");
-	                }
+	                    if (!TryParsePlanType(overridePlanRaw, out var parsed))
+		                {
+		                    throw new InvalidOperationException($"未知的方案类型：{overridePlanRaw}（支持：{RoutePlanTypes.Fastest}/{RoutePlanTypes.Cheapest}/{RoutePlanTypes.Best}/{RoutePlanTypes.AirOnly}）");
+		                }
 
 	                if (parsed == RoutePlanType.AirOnly && !isDrone)
 	                {
@@ -1359,25 +1360,25 @@ public sealed class SandboxRuntime
 		            RouteResult? route;
 		            if (isDrone)
 		            {
-		                var planForGround = string.Equals(targetKind, "pickup", StringComparison.OrdinalIgnoreCase)
-		                    ? RoutePlanType.Fastest
-		                    : itemPlanType;
+			                var planForGround = string.Equals(targetKind, RouteTargetKinds.Pickup, StringComparison.OrdinalIgnoreCase)
+			                    ? RoutePlanType.Fastest
+			                    : itemPlanType;
 		                route = TryRouteDroneWithNoFlyFallbackLocked(vehicle, item, vehicle.Position, targetPos, planForGround, roadEffects, noFlyBboxes);
 		            }
 		            else
 		            {
-		                var plan = string.Equals(targetKind, "pickup", StringComparison.OrdinalIgnoreCase)
-		                    ? RoutePlanType.Fastest
-		                    : itemPlanType;
+			                var plan = string.Equals(targetKind, RouteTargetKinds.Pickup, StringComparison.OrdinalIgnoreCase)
+			                    ? RoutePlanType.Fastest
+			                    : itemPlanType;
 	                route = _routing.TryRoute(vehicle.Position, targetPos, plan, roadEffects, item.Category);
 	            }
 
             if (route is null)
             {
-                vehicle.Status = "stuck";
+	                vehicle.Status = VehicleStatuses.Stuck;
                 vehicle.RouteProgress = null;
                 _writer.TryEnqueue($"""
-                    UPDATE vehicles SET status='stuck', updated_at_ms={_state.SimTimeMs} WHERE id={vehicle.Id};
+                    UPDATE vehicles SET status={Lit(VehicleStatuses.Stuck)}, updated_at_ms={_state.SimTimeMs} WHERE id={vehicle.Id};
                     """);
                 EnqueueVehiclePositionEventLocked(_state, vehicle);
                 AppendItemStatusLocked(_state, item.Id, "规划失败", vehicle.Position, detailJson: LitJson(new { reason = "manual" }));
@@ -1397,16 +1398,16 @@ public sealed class SandboxRuntime
                     SegmentOffsetMeters = 0,
                 };
 
-                if (string.Equals(targetKind, "pickup", StringComparison.OrdinalIgnoreCase))
-                {
-                    item.Status = "assigned";
-                    vehicle.Status = "to_pickup";
-                }
-                else
-                {
-                    item.Status = "in_transit";
-                    vehicle.Status = "delivering";
-                }
+	                if (string.Equals(targetKind, RouteTargetKinds.Pickup, StringComparison.OrdinalIgnoreCase))
+	                {
+	                    item.Status = ItemStatuses.Assigned;
+	                    vehicle.Status = VehicleStatuses.ToPickup;
+	                }
+	                else
+	                {
+	                    item.Status = ItemStatuses.InTransit;
+	                    vehicle.Status = VehicleStatuses.Delivering;
+	                }
 
                 _writer.TryEnqueue($"""
                     UPDATE items SET status={Lit(item.Status)}, route_json={Lit(RoadRouter.ToRouteJson(route))}, updated_at_ms={_state.SimTimeMs} WHERE id={item.Id};
@@ -1446,9 +1447,9 @@ public sealed class SandboxRuntime
                 throw new InvalidOperationException($"车辆不存在：{vehicleId}");
             }
 
-            v.Status = "faulted";
+            v.Status = VehicleStatuses.Faulted;
             _writer.TryEnqueue($"""
-                UPDATE vehicles SET status='faulted', updated_at_ms={_state.SimTimeMs} WHERE id={v.Id};
+                UPDATE vehicles SET status={Lit(VehicleStatuses.Faulted)}, updated_at_ms={_state.SimTimeMs} WHERE id={v.Id};
                 """);
             EnqueueVehiclePositionEventLocked(_state, v);
             PushUiLocked(_state, "event", $"{v.Name} 故障{(string.IsNullOrWhiteSpace(reason) ? string.Empty : $"：{reason.Trim()}")}", itemId: v.CurrentItemId, vehicleId: v.Id);
@@ -1479,22 +1480,24 @@ public sealed class SandboxRuntime
                 throw new InvalidOperationException($"车辆不存在：{vehicleId}");
             }
 
-            if (!string.Equals(v.Status, "faulted", StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(v.Status, VehicleStatuses.Faulted, StringComparison.OrdinalIgnoreCase))
             {
                 return Task.FromResult(BuildSnapshotLocked(_state));
             }
 
             if (v.CurrentItemId is null)
             {
-                v.Status = "idle";
+                v.Status = VehicleStatuses.Idle;
             }
             else if (v.RouteProgress is not null)
             {
-                v.Status = string.Equals(v.RouteProgress.TargetKind, "pickup", StringComparison.OrdinalIgnoreCase) ? "to_pickup" : "delivering";
+                v.Status = string.Equals(v.RouteProgress.TargetKind, RouteTargetKinds.Pickup, StringComparison.OrdinalIgnoreCase)
+                    ? VehicleStatuses.ToPickup
+                    : VehicleStatuses.Delivering;
             }
             else
             {
-                v.Status = "stuck";
+                v.Status = VehicleStatuses.Stuck;
             }
 
             _writer.TryEnqueue($"""
@@ -1827,14 +1830,14 @@ public sealed class SandboxRuntime
 
     private void AssignPendingItemsLocked(SandboxState state)
     {
-        var idleVehicles = state.VehiclesById.Values.Where(v => v.Enabled && v.Status == "idle").ToArray();
+        var idleVehicles = state.VehiclesById.Values.Where(v => v.Enabled && v.Status == VehicleStatuses.Idle).ToArray();
         if (idleVehicles.Length == 0)
         {
             return;
         }
 
         var pending = state.ItemsById.Values
-            .Where(i => i.Status == "created" && i.AssignedVehicleId is null)
+            .Where(i => i.Status == ItemStatuses.Created && i.AssignedVehicleId is null)
             .OrderByDescending(i => i.Priority)
             .ThenBy(i => i.Id)
             .ToArray();
@@ -1854,7 +1857,7 @@ public sealed class SandboxRuntime
 
             var vehicle = assignment.Vehicle;
             item.RoutePoints = assignment.PickupPoints;
-            vehicle.Status = "to_pickup";
+            vehicle.Status = VehicleStatuses.ToPickup;
             vehicle.CurrentItemId = item.Id;
             vehicle.RouteProgress = assignment.PickupPoints.Length == 0
                 ? null
@@ -1863,21 +1866,21 @@ public sealed class SandboxRuntime
                     ItemId = item.Id,
                     Points = assignment.PickupPoints,
                     TargetNodeId = item.FromNodeId,
-                    TargetKind = "pickup",
+                    TargetKind = RouteTargetKinds.Pickup,
                     SegmentIndex = 0,
                     SegmentOffsetMeters = 0,
                 };
             vehicle.LastPersistedAtMs = state.SimTimeMs;
 
             item.AssignedVehicleId = vehicle.Id;
-            item.Status = "assigned";
+            item.Status = ItemStatuses.Assigned;
 
             var routeJson = item.RoutePoints is null ? "NULL" : Lit(RoadRouter.ToRouteJson(new RouteResult(item.RoutePoints, 0, 0)));
             _writer.TryEnqueue($"""
-                UPDATE items SET status='assigned', assigned_vehicle_id={vehicle.Id}, route_json={routeJson}, updated_at_ms={state.SimTimeMs} WHERE id={item.Id};
+                UPDATE items SET status={Lit(ItemStatuses.Assigned)}, assigned_vehicle_id={vehicle.Id}, route_json={routeJson}, updated_at_ms={state.SimTimeMs} WHERE id={item.Id};
                 """);
             _writer.TryEnqueue($"""
-                UPDATE vehicles SET status='to_pickup', current_item_id={item.Id}, lng={D(vehicle.Position.Lng)}, lat={D(vehicle.Position.Lat)}, updated_at_ms={state.SimTimeMs} WHERE id={vehicle.Id};
+                UPDATE vehicles SET status={Lit(VehicleStatuses.ToPickup)}, current_item_id={item.Id}, lng={D(vehicle.Position.Lng)}, lat={D(vehicle.Position.Lat)}, updated_at_ms={state.SimTimeMs} WHERE id={vehicle.Id};
                 """);
             EnqueueVehiclePositionEventLocked(state, vehicle);
 
@@ -1963,7 +1966,7 @@ public sealed class SandboxRuntime
 
 	        foreach (var v in idleVehicles)
 	        {
-            if (!v.Enabled || v.Status != "idle")
+            if (!v.Enabled || v.Status != VehicleStatuses.Idle)
             {
                 continue;
             }
@@ -2095,7 +2098,7 @@ public sealed class SandboxRuntime
                 continue;
             }
 
-            if (string.Equals(v.Status, "faulted", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(v.Status, VehicleStatuses.Faulted, StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
@@ -2107,7 +2110,7 @@ public sealed class SandboxRuntime
 
             if (!state.ItemsById.TryGetValue(v.CurrentItemId.Value, out var item))
             {
-                v.Status = "idle";
+                v.Status = VehicleStatuses.Idle;
                 v.CurrentItemId = null;
                 v.RouteProgress = null;
                 continue;
@@ -2129,7 +2132,7 @@ public sealed class SandboxRuntime
 
             if (v.RouteProgress is not null && IsRouteFinished(v.RouteProgress))
             {
-                if (string.Equals(v.RouteProgress.TargetKind, "pickup", StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(v.RouteProgress.TargetKind, RouteTargetKinds.Pickup, StringComparison.OrdinalIgnoreCase))
                 {
                     ArrivePickupLocked(state, v, item);
                 }
@@ -2148,8 +2151,8 @@ public sealed class SandboxRuntime
             return;
         }
 
-        item.Status = "in_transit";
-        v.Status = "delivering";
+        item.Status = ItemStatuses.InTransit;
+        v.Status = VehicleStatuses.Delivering;
 
         var roadEffects = GetActiveRoadEffectsLocked(state);
         var noFlyBboxes = GetActiveNoFlyBboxesLocked(state);
@@ -2159,14 +2162,14 @@ public sealed class SandboxRuntime
 	        var route = isDrone
 	            ? TryRouteDroneWithNoFlyFallbackLocked(v, item, v.Position, dropPos, plan, roadEffects, noFlyBboxes)
 	            : _routing.TryRoute(v.Position, dropPos, plan, roadEffects, item.Category);
-        if (route is null)
-        {
-            // 无法继续算路：保留任务与车辆占用，等待人工处理（前端可做“手动重算/取消”）。
-            v.Status = "stuck";
-            v.RouteProgress = null;
-            PushUiLocked(state, "item", $"物品 {item.Id} 无法规划到目的地", item.Id, v.Id);
-            return;
-        }
+            if (route is null)
+            {
+                // 无法继续算路：保留任务与车辆占用，等待人工处理（前端可做“手动重算/取消”）。
+                v.Status = VehicleStatuses.Stuck;
+                v.RouteProgress = null;
+                PushUiLocked(state, "item", $"物品 {item.Id} 无法规划到目的地", item.Id, v.Id);
+                return;
+            }
 
         item.RoutePoints = route.Points.ToArray();
         v.RouteProgress = new VehicleRouteProgress
@@ -2174,16 +2177,16 @@ public sealed class SandboxRuntime
             ItemId = item.Id,
             Points = item.RoutePoints,
             TargetNodeId = item.ToNodeId,
-            TargetKind = "dropoff",
+            TargetKind = RouteTargetKinds.Dropoff,
             SegmentIndex = 0,
             SegmentOffsetMeters = 0,
         };
 
         _writer.TryEnqueue($"""
-            UPDATE items SET status='in_transit', route_json={Lit(RoadRouter.ToRouteJson(route))}, updated_at_ms={state.SimTimeMs} WHERE id={item.Id};
+            UPDATE items SET status={Lit(ItemStatuses.InTransit)}, route_json={Lit(RoadRouter.ToRouteJson(route))}, updated_at_ms={state.SimTimeMs} WHERE id={item.Id};
             """);
         _writer.TryEnqueue($"""
-            UPDATE vehicles SET status='delivering', lng={D(v.Position.Lng)}, lat={D(v.Position.Lat)}, updated_at_ms={state.SimTimeMs} WHERE id={v.Id};
+            UPDATE vehicles SET status={Lit(VehicleStatuses.Delivering)}, lng={D(v.Position.Lng)}, lat={D(v.Position.Lat)}, updated_at_ms={state.SimTimeMs} WHERE id={v.Id};
             """);
         EnqueueVehiclePositionEventLocked(state, v);
 
@@ -2198,16 +2201,16 @@ public sealed class SandboxRuntime
             return;
         }
 
-        item.Status = "delivered";
-        v.Status = "idle";
+        item.Status = ItemStatuses.Delivered;
+        v.Status = VehicleStatuses.Idle;
         v.CurrentItemId = null;
         v.RouteProgress = null;
 
         _writer.TryEnqueue($"""
-            UPDATE items SET status='delivered', updated_at_ms={state.SimTimeMs} WHERE id={item.Id};
+            UPDATE items SET status={Lit(ItemStatuses.Delivered)}, updated_at_ms={state.SimTimeMs} WHERE id={item.Id};
             """);
         _writer.TryEnqueue($"""
-            UPDATE vehicles SET status='idle', current_item_id=NULL, updated_at_ms={state.SimTimeMs} WHERE id={v.Id};
+            UPDATE vehicles SET status={Lit(VehicleStatuses.Idle)}, current_item_id=NULL, updated_at_ms={state.SimTimeMs} WHERE id={v.Id};
             """);
         EnqueueVehiclePositionEventLocked(state, v);
 
@@ -2262,7 +2265,7 @@ public sealed class SandboxRuntime
             return Array.Empty<int>();
         }
 
-        var isNoFly = string.Equals(ev.EventType, "NoFlyZone", StringComparison.OrdinalIgnoreCase);
+        var isNoFly = string.Equals(ev.EventType, NetworkEventTypes.NoFlyZone, StringComparison.OrdinalIgnoreCase);
         var isRoad = ev.IsRoadEffect;
 
         var list = new List<int>();
@@ -2309,7 +2312,7 @@ public sealed class SandboxRuntime
                 continue;
             }
 
-            if (string.Equals(item.Status, "delivered", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(item.Status, ItemStatuses.Delivered, StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
@@ -2407,7 +2410,7 @@ public sealed class SandboxRuntime
                 continue;
             }
 
-            if (!string.Equals(item.Status, "created", StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(item.Status, ItemStatuses.Created, StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
@@ -2469,9 +2472,9 @@ public sealed class SandboxRuntime
             }
 
             var targetKind = v.RouteProgress.TargetKind;
-            var targetNodeId = string.Equals(targetKind, "pickup", StringComparison.OrdinalIgnoreCase) ? item.FromNodeId : item.ToNodeId;
+            var targetNodeId = string.Equals(targetKind, RouteTargetKinds.Pickup, StringComparison.OrdinalIgnoreCase) ? item.FromNodeId : item.ToNodeId;
             var targetPos = state.NodesById[targetNodeId].Position;
-	            var plan = string.Equals(targetKind, "pickup", StringComparison.OrdinalIgnoreCase) ? RoutePlanType.Fastest : ParsePlanType(item.PlanType);
+	            var plan = string.Equals(targetKind, RouteTargetKinds.Pickup, StringComparison.OrdinalIgnoreCase) ? RoutePlanType.Fastest : ParsePlanType(item.PlanType);
 	            var isDrone = string.Equals(v.VehicleType, "drone", StringComparison.OrdinalIgnoreCase);
 	            var route = isDrone
 	                ? TryRouteDroneWithNoFlyFallbackLocked(v, item, v.Position, targetPos, plan, roadEffects, noFlyBboxes)
@@ -2519,21 +2522,21 @@ public sealed class SandboxRuntime
             var id = state.NextItemId++;
             var (from, to, title, category) = kind switch
             {
-                "medical" => (rng.Next(0, 2) == 0 ? 1 : 2, rng.Next(0, 2) == 0 ? 3 : 4, $"医疗急单#{id}", "medical"),
-                "venue" => (10, 7, $"场馆补给#{id}", "venue"),
-                _ => (rng.Next(0, 3) switch { 0 => 1, 1 => 2, _ => 10 }, new[] { 5, 6, 11 }[rng.Next(3)], $"新订单#{id}", "relief"),
+                ItemCategories.Medical => (rng.Next(0, 2) == 0 ? 1 : 2, rng.Next(0, 2) == 0 ? 3 : 4, $"医疗急单#{id}", ItemCategories.Medical),
+                ItemCategories.Venue => (10, 7, $"场馆补给#{id}", ItemCategories.Venue),
+                _ => (rng.Next(0, 3) switch { 0 => 1, 1 => 2, _ => 10 }, new[] { 5, 6, 11 }[rng.Next(3)], $"新订单#{id}", ItemCategories.Relief),
             };
 
             var deadline = state.SimTimeMs + deadlineMinutes * 60_000L;
 
             var (weightKg, declaredValue) = kind switch
             {
-                "medical" => (0.6 + rng.NextDouble() * 3.0, 3500 + rng.NextDouble() * 7000),
-                "venue" => (6.0 + rng.NextDouble() * 18.0, 600 + rng.NextDouble() * 2500),
+                ItemCategories.Medical => (0.6 + rng.NextDouble() * 3.0, 3500 + rng.NextDouble() * 7000),
+                ItemCategories.Venue => (6.0 + rng.NextDouble() * 18.0, 600 + rng.NextDouble() * 2500),
                 _ => (4.0 + rng.NextDouble() * 35.0, 200 + rng.NextDouble() * 1500),
             };
 
-            var allowAir = kind == "medical"
+            var allowAir = kind == ItemCategories.Medical
                 ? weightKg <= _dispatchSettings.MaxAirWeightKg && rng.NextDouble() < 0.55
                 : weightKg <= _dispatchSettings.MaxAirWeightKg && rng.NextDouble() < 0.12;
 
@@ -2552,7 +2555,7 @@ public sealed class SandboxRuntime
                 DeclaredValue = declaredValue,
                 Priority = decision.Priority,
                 PlanType = decision.PlanType,
-                Status = "created",
+                Status = ItemStatuses.Created,
                 AssignedVehicleId = null,
                 RoutePoints = null,
             };
@@ -2562,7 +2565,7 @@ public sealed class SandboxRuntime
 
             _writer.TryEnqueue($"""
                 INSERT INTO items (id, title, category, from_node_id, to_node_id, allow_air, deadline_at_ms, weight_kg, declared_value, priority, plan_type, status, assigned_vehicle_id, route_json, created_at_ms, updated_at_ms)
-                VALUES ({id}, {Lit(title)}, {Lit(category)}, {from}, {to}, {allowAir.ToString().ToUpperInvariant()}, {deadline}, {D(item.WeightKg)}, {D(item.DeclaredValue)}, {D(item.Priority)}, {Lit(item.PlanType)}, 'created', NULL, NULL, {state.SimTimeMs}, {state.SimTimeMs});
+                VALUES ({id}, {Lit(title)}, {Lit(category)}, {from}, {to}, {allowAir.ToString().ToUpperInvariant()}, {deadline}, {D(item.WeightKg)}, {D(item.DeclaredValue)}, {D(item.Priority)}, {Lit(item.PlanType)}, {Lit(item.Status)}, NULL, NULL, {state.SimTimeMs}, {state.SimTimeMs});
                 """);
         }
 
@@ -2667,7 +2670,7 @@ public sealed class SandboxRuntime
             .ToArray();
 
         var routes = state.ItemsById.Values
-            .Where(i => i.RoutePoints is not null && i.AssignedVehicleId is not null && i.Status != "delivered")
+            .Where(i => i.RoutePoints is not null && i.AssignedVehicleId is not null && i.Status != ItemStatuses.Delivered)
             .Select(i => new SandboxRouteDto(
                 i.Id,
                 i.PlanType,
@@ -2718,13 +2721,13 @@ public sealed class SandboxRuntime
                 continue;
             }
 
-            if (string.Equals(ev.EventType, "SpeedLimit", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(ev.EventType, NetworkEventTypes.SpeedLimit, StringComparison.OrdinalIgnoreCase))
             {
                 factor *= 1.0 / Math.Max(0.1, ev.TimeFactor);
                 continue;
             }
 
-            if (string.Equals(ev.EventType, "PriorityLane", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(ev.EventType, NetworkEventTypes.PriorityLane, StringComparison.OrdinalIgnoreCase))
             {
                 if (ev.ForCategory is null || string.Equals(item.Category, ev.ForCategory, StringComparison.OrdinalIgnoreCase))
                 {
@@ -2745,9 +2748,9 @@ public sealed class SandboxRuntime
 
         return category.ToLowerInvariant() switch
         {
-            "medical" => 120.0,
-            "venue" => 40.0,
-            "relief" => 20.0,
+            ItemCategories.Medical => 120.0,
+            ItemCategories.Venue => 40.0,
+            ItemCategories.Relief => 20.0,
             _ => 10.0,
         };
     }
@@ -2762,25 +2765,25 @@ public sealed class SandboxRuntime
         }
 
         plan = plan.Trim();
-        if (string.Equals(plan, "FASTEST", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(plan, RoutePlanTypes.Fastest, StringComparison.OrdinalIgnoreCase))
         {
             planType = RoutePlanType.Fastest;
             return true;
         }
 
-        if (string.Equals(plan, "CHEAPEST", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(plan, RoutePlanTypes.Cheapest, StringComparison.OrdinalIgnoreCase))
         {
             planType = RoutePlanType.Cheapest;
             return true;
         }
 
-        if (string.Equals(plan, "BEST", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(plan, RoutePlanTypes.Best, StringComparison.OrdinalIgnoreCase))
         {
             planType = RoutePlanType.Best;
             return true;
         }
 
-        if (string.Equals(plan, "AIR_ONLY", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(plan, RoutePlanTypes.AirOnly, StringComparison.OrdinalIgnoreCase))
         {
             planType = RoutePlanType.AirOnly;
             return true;
@@ -2797,18 +2800,18 @@ public sealed class SandboxRuntime
         }
 
         plan = plan?.Trim() ?? string.Empty;
-        _logger.LogWarning("Unknown route plan type: {PlanType}. Falling back to FASTEST.", plan);
+        _logger.LogWarning("Unknown route plan type: {PlanType}. Falling back to {Fallback}.", plan, RoutePlanTypes.Fastest);
         return RoutePlanType.Fastest;
     }
 
     private static string PlanTypeToString(RoutePlanType planType)
         => planType switch
         {
-            RoutePlanType.Fastest => "FASTEST",
-            RoutePlanType.Cheapest => "CHEAPEST",
-            RoutePlanType.Best => "BEST",
-            RoutePlanType.AirOnly => "AIR_ONLY",
-            _ => "FASTEST",
+            RoutePlanType.Fastest => RoutePlanTypes.Fastest,
+            RoutePlanType.Cheapest => RoutePlanTypes.Cheapest,
+            RoutePlanType.Best => RoutePlanTypes.Best,
+            RoutePlanType.AirOnly => RoutePlanTypes.AirOnly,
+            _ => RoutePlanTypes.Fastest,
         };
 
     private static string EndOrNull(long? ms) => ms is null ? "NULL" : ms.Value.ToString(CultureInfo.InvariantCulture);
