@@ -1334,7 +1334,22 @@ export function MapViewport({
         features,
       }
 
-      vehiclesSource.setData(vehiclesFc as never)
+      const updateData = (vehiclesSource as any)?.updateData as undefined | ((diff: any) => unknown)
+      if (typeof updateData === 'function') {
+        const updates = features.map((f) => ({
+          id: (f as any).id,
+          newGeometry: f.geometry,
+          addOrUpdateProperties: Object.entries(f.properties ?? {}).map(([key, value]) => ({ key, value })),
+        }))
+
+        try {
+          updateData.call(vehiclesSource, { update: updates })
+        } catch {
+          vehiclesSource.setData(vehiclesFc as never)
+        }
+      } else {
+        vehiclesSource.setData(vehiclesFc as never)
+      }
 
       if (followSelectedVehicleRef.current && selectedPos) {
         try {
