@@ -215,25 +215,42 @@ test('map interaction: click route selects item', async ({ page }) => {
       try {
         const features = map.queryRenderedFeatures({ layers: ['routes-line'] })
         for (const f of features) {
+          const itemId = Number(f?.properties?.itemId)
+          if (!Number.isFinite(itemId)) continue
+
           const coords = f?.geometry?.coordinates as unknown
           if (!Array.isArray(coords) || coords.length < 2) continue
 
-          const step = Math.max(1, Math.floor(coords.length / 8))
-          for (let i = Math.floor(coords.length / 2); i < coords.length; i += step) {
-            const pt = coords[i] as unknown
-            if (!Array.isArray(pt) || pt.length < 2) continue
-            const lng = pt[0]
-            const lat = pt[1]
-            if (typeof lng !== 'number' || typeof lat !== 'number') continue
+          const step = Math.max(1, Math.floor((coords.length - 1) / 10))
+          for (let i = 0; i < coords.length - 1; i += step) {
+            const a = coords[i] as unknown
+            const b = coords[i + 1] as unknown
+            if (!Array.isArray(a) || a.length < 2) continue
+            if (!Array.isArray(b) || b.length < 2) continue
+
+            const aLng = a[0]
+            const aLat = a[1]
+            const bLng = b[0]
+            const bLat = b[1]
+            if (typeof aLng !== 'number' || typeof aLat !== 'number') continue
+            if (typeof bLng !== 'number' || typeof bLat !== 'number') continue
+
+            const lng = (aLng + bLng) / 2
+            const lat = (aLat + bLat) / 2
 
             const projected = map.project([lng, lat])
-            const x = Math.round(rect.left + projected.x)
-            const y = Math.round(rect.top + projected.y)
+            const cx = Math.round(projected.x)
+            const cy = Math.round(projected.y)
+            const x = Math.round(rect.left + cx)
+            const y = Math.round(rect.top + cy)
             const el = document.elementFromPoint(x, y)
             if (!el || !container.contains(el)) continue
 
-            const itemId = Number(f?.properties?.itemId)
-            if (!Number.isFinite(itemId)) continue
+            const blockers = map.queryRenderedFeatures([cx, cy], { layers: ['nodes-circle', 'vehicles-circle'] })
+            if (blockers.length > 0) continue
+
+            const hits = map.queryRenderedFeatures([cx, cy], { layers: ['routes-line'] })
+            if (!hits.some((hit: any) => Number(hit?.properties?.itemId) === itemId)) continue
             return { x, y, itemId }
           }
         }
