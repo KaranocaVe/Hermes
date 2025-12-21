@@ -1,3 +1,5 @@
+import { ITEM_CATEGORIES, ITEM_STATUSES, NETWORK_EVENT_TYPES, PLAN_TYPES, VEHICLE_STATUSES } from '@/shared/domain/constants'
+
 export function connectionStatusLabel(status: string) {
   if (status === 'connected') return '已连接'
   if (status === 'connecting') return '连接中'
@@ -7,28 +9,28 @@ export function connectionStatusLabel(status: string) {
 }
 
 export function planTypeLabel(planType: string) {
-  if (planType === 'FASTEST') return '最短时间'
-  if (planType === 'CHEAPEST') return '最低成本'
-  if (planType === 'BEST') return '综合最优'
-  if (planType === 'AIR_ONLY') return '航空优先'
+  if (planType === PLAN_TYPES.FASTEST) return '最短时间'
+  if (planType === PLAN_TYPES.CHEAPEST) return '最低成本'
+  if (planType === PLAN_TYPES.BEST) return '综合最优'
+  if (planType === PLAN_TYPES.AIR_ONLY) return '航空优先'
   return planType
 }
 
 export function itemStatusLabel(status: string) {
-  if (status === 'created') return '已创建'
-  if (status === 'assigned') return '已分配'
-  if (status === 'in_transit') return '运输中'
-  if (status === 'delivered') return '已送达'
-  if (status === 'cancelled') return '已取消'
+  if (status === ITEM_STATUSES.CREATED) return '已创建'
+  if (status === ITEM_STATUSES.ASSIGNED) return '已分配'
+  if (status === ITEM_STATUSES.IN_TRANSIT) return '运输中'
+  if (status === ITEM_STATUSES.DELIVERED) return '已送达'
+  if (status === ITEM_STATUSES.CANCELLED) return '已取消'
   return status
 }
 
 export function vehicleStatusLabel(status: string) {
-  if (status === 'idle') return '空闲'
-  if (status === 'to_pickup') return '前往取货'
-  if (status === 'delivering') return '配送中'
-  if (status === 'stuck') return '受阻'
-  if (status === 'faulted') return '故障'
+  if (status === VEHICLE_STATUSES.IDLE) return '空闲'
+  if (status === VEHICLE_STATUSES.TO_PICKUP) return '前往取货'
+  if (status === VEHICLE_STATUSES.DELIVERING) return '配送中'
+  if (status === VEHICLE_STATUSES.STUCK) return '受阻'
+  if (status === VEHICLE_STATUSES.FAULTED) return '故障'
   return status
 }
 
@@ -41,18 +43,18 @@ export function vehicleTypeLabel(vehicleType: string) {
 }
 
 export function itemCategoryLabel(category: string) {
-  if (category === 'medical') return '医疗'
-  if (category === 'venue') return '场馆'
-  if (category === 'relief') return '应急'
+  if (category === ITEM_CATEGORIES.MEDICAL) return '医疗'
+  if (category === ITEM_CATEGORIES.VENUE) return '场馆'
+  if (category === ITEM_CATEGORIES.RELIEF) return '应急'
   return category
 }
 
 export function eventTypeLabel(eventType: string) {
-  if (eventType === 'RoadClosure') return '封路'
-  if (eventType === 'SpeedLimit') return '限速/拥堵'
-  if (eventType === 'PriorityLane') return '优先通道'
-  if (eventType === 'NoFlyZone') return '禁飞区'
-  if (eventType === 'NewOrders') return '新增订单'
+  if (eventType === NETWORK_EVENT_TYPES.ROAD_CLOSURE) return '封路'
+  if (eventType === NETWORK_EVENT_TYPES.SPEED_LIMIT) return '限速/拥堵'
+  if (eventType === NETWORK_EVENT_TYPES.PRIORITY_LANE) return '优先通道'
+  if (eventType === NETWORK_EVENT_TYPES.NO_FLY_ZONE) return '禁飞区'
+  if (eventType === NETWORK_EVENT_TYPES.NEW_ORDERS) return '新增订单'
   return eventType
 }
 
