@@ -343,6 +343,37 @@ public sealed class SandboxApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task DispatchSettings_Get_And_Set_Works()
+    {
+        var client = _client ?? throw new InvalidOperationException("Client not ready.");
+
+        var initial = await client.GetFromJsonAsync<JsonElement>("/api/sandbox/dispatch-settings");
+        var maxAir = initial.GetProperty("maxAirWeightKg").GetDouble();
+        var minValue = initial.GetProperty("airOnlyMinDeclaredValue").GetDouble();
+        var minDensity = initial.GetProperty("airOnlyMinValueDensity").GetDouble();
+
+        var set = await client.PostAsJsonAsync("/api/sandbox/dispatch-settings", new
+        {
+            maxAirWeightKg = 1.0,
+            airOnlyMinDeclaredValue = minValue,
+            airOnlyMinValueDensity = minDensity,
+            recomputeCreatedItems = false,
+        });
+        Assert.True(set.IsSuccessStatusCode);
+        var updated = await set.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(1.0, updated.GetProperty("maxAirWeightKg").GetDouble());
+
+        var restore = await client.PostAsJsonAsync("/api/sandbox/dispatch-settings", new
+        {
+            maxAirWeightKg = maxAir,
+            airOnlyMinDeclaredValue = minValue,
+            airOnlyMinValueDensity = minDensity,
+            recomputeCreatedItems = false,
+        });
+        Assert.True(restore.IsSuccessStatusCode);
+    }
+
+    [Fact]
     public async Task PlanTree_Works()
     {
         var client = _client ?? throw new InvalidOperationException("Client not ready.");
