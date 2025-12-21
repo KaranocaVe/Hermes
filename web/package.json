@@ -13,6 +13,8 @@
     "e2e:full": "node scripts/e2e-full.mjs",
     "e2e:ui": "playwright test --ui",
     "e2e:install": "playwright install chromium",
+    "screenshots": "playwright test -c playwright.screenshots.config.ts",
+    "screenshots:full": "node scripts/screenshots-full.mjs",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "preview": "vite preview"

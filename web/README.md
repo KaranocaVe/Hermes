@@ -24,12 +24,20 @@
 
 - 安装依赖：`npm install`
 - 启动前端：`npm run dev`
-  - 默认把 `/api/*` 代理到 `http://localhost:5289`（后端 `Hermes.Server`）
-  - 可通过环境变量覆盖：`HERMES_BACKEND_URL=http://localhost:5289 npm run dev`
+    - 默认把 `/api/*` 代理到 `http://localhost:5289`（后端 `Hermes.Server`）
+    - 可通过环境变量覆盖：`HERMES_BACKEND_URL=http://localhost:5289 npm run dev`
 - 单测：`npm test`
 - e2e：`npm run e2e:install`（首次安装浏览器）→ `npm run e2e`
+- 报告截图（Playwright，4K PNG）：`npm run screenshots:full`
+    - 输出目录：`artifacts/report-screenshots/<timestamp>/screenshots`
+    - 清单：`artifacts/report-screenshots/<timestamp>/index.md` + `manifest.json`
+    - 常用参数：`HERMES_SCREENSHOT_WIDTH=1920 HERMES_SCREENSHOT_HEIGHT=1080 HERMES_SCREENSHOT_DPR=2 HERMES_SCREENSHOT_HEADED=1`
+    - 底图：默认 Carto Dark Matter；可用 `VITE_MAP_STYLE_URL=<url>` 覆盖，或用 `HERMES_SCREENSHOT_BLANK_MAP=1` 强制空白底图（离线用）
+    - 默认隐藏 React Query Devtools：可用 `VITE_REACT_QUERY_DEVTOOLS=on` 打开
+    - 若后端已在运行：`HERMES_BACKEND_URL=http://localhost:5289 npm run screenshots`（仅启动前端并截图）
 
 后端需要另起终端：
+
 - DbWorker：`dotnet run --project src/Hermes.DbWorker -- --db ./hermes.db --pipe hermesdb`
 - Server：`dotnet run --project src/Hermes.Server`
 
