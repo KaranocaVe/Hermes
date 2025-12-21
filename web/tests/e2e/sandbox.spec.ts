@@ -206,9 +206,9 @@ test('map interaction: click route selects item', async ({ page }) => {
       const map = (window as any).__hermes_map as any
       if (!map) return null
 
-      const canvas = map.getCanvasContainer?.() as HTMLElement | undefined
-      if (!canvas) return null
-      const rect = canvas.getBoundingClientRect()
+      const container = map.getContainer?.() as HTMLElement | undefined
+      if (!container) return null
+      const rect = container.getBoundingClientRect()
 
       try {
         const features = map.queryRenderedFeatures({ layers: ['routes-line'] })
@@ -228,7 +228,7 @@ test('map interaction: click route selects item', async ({ page }) => {
             const x = Math.round(rect.left + projected.x)
             const y = Math.round(rect.top + projected.y)
             const el = document.elementFromPoint(x, y)
-            if (!el || !canvas.contains(el)) continue
+            if (!el || !container.contains(el)) continue
 
             const itemId = Number(f?.properties?.itemId)
             if (!Number.isFinite(itemId)) continue
@@ -246,6 +246,113 @@ test('map interaction: click route selects item', async ({ page }) => {
 
   await expect(page.getByTestId('entity-inspector')).toContainText(`物品 #${clickInfo.itemId}`, { timeout: 10_000 })
 
+  expect(getProblems()).toEqual([])
+})
+
+test('map interaction: box select creates road closure', async ({ page }) => {
+  test.setTimeout(120_000)
+  const getProblems = installConsoleGuard(page)
+  await page.goto('/sandbox')
+
+  await loadChengduScenarioOrSkip(page)
+
+  await page.getByTestId('btn-start-pause').click()
+  await expect(page.getByTestId('sandbox-run-state')).toHaveAttribute('data-state', 'running', { timeout: 10_000 })
+
+  await expect(page.getByTestId('map-root')).toBeVisible({ timeout: 30_000 })
+  const mapBox = await page.getByTestId('map-root').boundingBox()
+  if (!mapBox) throw new Error('Map root bounding box missing')
+
+  const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
+  const sx = Math.round(mapBox.x + mapBox.width * 0.6)
+  const sy = Math.round(mapBox.y + mapBox.height * 0.55)
+  const ex = Math.round(clamp(sx + 240, mapBox.x + 30, mapBox.x + mapBox.width - 30))
+  const ey = Math.round(clamp(sy + 180, mapBox.y + 30, mapBox.y + mapBox.height - 30))
+
+  const beforeAreas = await page.evaluate(() => {
+    const map = (window as any).__hermes_map as any
+    if (!map) return 0
+    try {
+      return map.queryRenderedFeatures({ layers: ['eventAreas-fill'] }).length as number
+    } catch {
+      return 0
+    }
+  })
+
+  const beforeClosures = await page.evaluate(async () => {
+    const res = await fetch('/api/network-events')
+    if (!res.ok) return 0
+    const list = (await res.json()) as Array<{ name: string }>
+    return list.filter((e) => typeof e?.name === 'string' && e.name.includes('框选封路')).length
+  })
+
+  await page.getByTestId('toggle-box-closure').click()
+  await expect(page.getByTestId('toggle-box-closure')).toHaveAttribute('aria-pressed', 'true')
+
+  const createResponse = page.waitForResponse(
+    (res) =>
+      res.request().method() === 'POST' &&
+      res.url().includes('/api/network-events/box/road-closure') &&
+      res.status() === 200,
+    { timeout: 30_000 },
+  )
+
+  await page.mouse.move(sx, sy)
+  await page.mouse.down()
+  await page.mouse.move(ex, ey, { steps: 10 })
+  await expect(page.locator('[data-testid="map-box-select-rect"]')).toHaveCount(1, { timeout: 5_000 })
+  const rectSize = await page.evaluate(() => {
+    const el = document.querySelector('[data-testid="map-box-select-rect"]') as HTMLElement | null
+    if (!el) return null
+    const cs = window.getComputedStyle(el)
+    return { width: Number.parseFloat(cs.width), height: Number.parseFloat(cs.height) }
+  })
+  expect(rectSize?.width ?? 0).toBeGreaterThan(8)
+  expect(rectSize?.height ?? 0).toBeGreaterThan(8)
+  await page.mouse.up()
+
+  const createJson = await createResponse.then((r) => r.json())
+  expect(createJson).toMatchObject({ eventId: expect.any(Number) })
+
+  await expect(page.locator('[data-testid="map-box-select-rect"]')).toHaveCount(0, { timeout: 5_000 })
+  await expect(page.getByTestId('toggle-box-closure')).toHaveAttribute('aria-pressed', 'false', { timeout: 10_000 })
+
+  await expect
+    .poll(
+      async () =>
+        await page.evaluate(async () => {
+          const res = await fetch('/api/network-events')
+          if (!res.ok) return 0
+          const list = (await res.json()) as Array<{ name: string }>
+          return list.filter((e) => typeof e?.name === 'string' && e.name.includes('框选封路')).length
+        }),
+      { timeout: 30_000, intervals: [250, 500, 900] },
+    )
+    .toBeGreaterThan(beforeClosures)
+
+  await expect
+    .poll(
+      async () =>
+        await page.evaluate(() => {
+          const map = (window as any).__hermes_map as any
+          if (!map) return 0
+          try {
+            return map.queryRenderedFeatures({ layers: ['eventAreas-fill'] }).length as number
+          } catch {
+            return 0
+          }
+        }),
+      { timeout: 30_000, intervals: [250, 500, 900] },
+    )
+    .toBeGreaterThan(beforeAreas)
+
+  const created = await page.evaluate(async () => {
+    const res = await fetch('/api/network-events')
+    if (!res.ok) return null
+    return (await res.json()) as Array<{ id: number; name: string; eventType: string; active: boolean }>
+  })
+
+  expect(created?.some((e) => e.active && e.eventType === 'RoadClosure' && e.name.includes('框选封路'))).toBe(true)
   expect(getProblems()).toEqual([])
 })
 
@@ -288,9 +395,9 @@ test('map hover: shows tooltip for vehicle', async ({ page }) => {
       const map = (window as any).__hermes_map as any
       if (!map) return null
 
-      const canvas = map.getCanvasContainer?.() as HTMLElement | undefined
-      if (!canvas) return null
-      const rect = canvas.getBoundingClientRect()
+      const container = map.getContainer?.() as HTMLElement | undefined
+      if (!container) return null
+      const rect = container.getBoundingClientRect()
 
       try {
         const features = map.queryRenderedFeatures({ layers: ['vehicles-circle'] })
@@ -305,7 +412,7 @@ test('map hover: shows tooltip for vehicle', async ({ page }) => {
           const x = Math.round(rect.left + projected.x)
           const y = Math.round(rect.top + projected.y)
           const el = document.elementFromPoint(x, y)
-          if (!el || !canvas.contains(el)) continue
+          if (!el || !container.contains(el)) continue
 
           const vehicleId = Number(f?.properties?.id)
           if (!Number.isFinite(vehicleId)) continue
@@ -505,6 +612,39 @@ test('layout: HUD cards stay within viewport across widths', async ({ page }) =>
   await expect(page.getByTestId('hud-controls')).toBeVisible({ timeout: 10_000 })
   expect(await checkHud()).toEqual([])
 
+  expect(getProblems()).toEqual([])
+})
+
+test('layout: status/KPI rows are nowrap scroll containers', async ({ page }) => {
+  test.setTimeout(120_000)
+  const getProblems = installConsoleGuard(page)
+
+  await page.setViewportSize({ width: 920, height: 720 })
+  await page.goto('/sandbox')
+  await loadChengduScenarioOrSkip(page)
+
+  const layout = await page.evaluate(() => {
+    const status = document.querySelector('[data-testid="status-row"]') as HTMLElement | null
+    const kpi = document.querySelector('[data-testid="kpi-row"]') as HTMLElement | null
+    if (!status || !kpi) return null
+
+    const pick = (el: HTMLElement) => {
+      const cs = window.getComputedStyle(el)
+      return {
+        flexWrap: cs.flexWrap,
+        overflowX: cs.overflowX,
+        overflowY: cs.overflowY,
+      }
+    }
+
+    return { status: pick(status), kpi: pick(kpi) }
+  })
+
+  expect(layout).not.toBeNull()
+  expect(layout?.status.flexWrap).toBe('nowrap')
+  expect(layout?.kpi.flexWrap).toBe('nowrap')
+  expect(layout?.status.overflowX).toMatch(/auto|scroll/)
+  expect(layout?.kpi.overflowX).toMatch(/auto|scroll/)
   expect(getProblems()).toEqual([])
 })
 
@@ -882,6 +1022,104 @@ test('demo director: start and stop', async ({ page }) => {
 
   await page.getByTestId('demo-stop').click()
   await expect(page.getByTestId('demo-running-chip')).not.toContainText('运行中', { timeout: 30_000 })
+
+  expect(getProblems()).toEqual([])
+})
+
+test('dispatch settings: recompute plan tree removes AIR_ONLY when max weight lowered', async ({ page }) => {
+  test.setTimeout(180_000)
+  const getProblems = installConsoleGuard(page)
+  await page.goto('/sandbox')
+
+  await loadChengduScenarioOrSkip(page)
+
+  await page.getByTestId('toggle-entities').click()
+  await page.getByTestId('entities-tab-plans').click()
+  await expect(page.getByTestId('plan-tree')).toBeVisible({ timeout: 15_000 })
+
+  await expect(page.getByTestId('plan-node-AIR_ONLY')).toBeVisible({ timeout: 10_000 })
+
+  await page.getByTestId('toggle-actions').click()
+  await page.getByTestId('actions-tab-demo').click()
+  await expect(page.getByTestId('dispatch-settings')).toBeVisible({ timeout: 10_000 })
+
+  const initial = await page.evaluate(async () => {
+    const res = await fetch('/api/sandbox/dispatch-settings')
+    if (!res.ok) return null
+    const json = (await res.json()) as {
+      maxAirWeightKg?: number
+      airOnlyMinDeclaredValue?: number
+      airOnlyMinValueDensity?: number
+    }
+    return json
+  })
+  expect(initial).toBeTruthy()
+
+  // Presets should be usable (1-click apply).
+  await page.getByTestId('dispatch-preset-conservative').click()
+  await expect
+    .poll(
+      async () =>
+        await page.evaluate(async () => {
+          const res = await fetch('/api/sandbox/dispatch-settings')
+          if (!res.ok) return null
+          const json = (await res.json()) as { maxAirWeightKg?: number }
+          return json.maxAirWeightKg ?? null
+        }),
+      { timeout: 10_000, intervals: [250, 500, 900] },
+    )
+    .toBe(2)
+
+  await page.getByTestId('dispatch-preset-default').click()
+  await expect
+    .poll(
+      async () =>
+        await page.evaluate(async () => {
+          const res = await fetch('/api/sandbox/dispatch-settings')
+          if (!res.ok) return null
+          const json = (await res.json()) as { maxAirWeightKg?: number }
+          return json.maxAirWeightKg ?? null
+        }),
+      { timeout: 10_000, intervals: [250, 500, 900] },
+    )
+    .toBe((initial as any).maxAirWeightKg as number)
+
+  const maxAirInput = page.getByTestId('air-max-weight-input')
+  await maxAirInput.fill('1')
+  await page.getByTestId('dispatch-settings-apply').click()
+
+  await expect
+    .poll(
+      async () =>
+        await page.evaluate(async () => {
+          const res = await fetch('/api/sandbox/dispatch-settings')
+          if (!res.ok) return null
+          const json = (await res.json()) as { maxAirWeightKg?: number }
+          return json.maxAirWeightKg ?? null
+        }),
+      { timeout: 10_000, intervals: [250, 500, 900] },
+    )
+    .toBe(1)
+
+  await expect(page.getByTestId('plan-node-AIR_ONLY')).toHaveCount(0, { timeout: 20_000 })
+
+  const maxAir = (initial as any).maxAirWeightKg as number
+  const minValue = (initial as any).airOnlyMinDeclaredValue as number
+  const minDensity = (initial as any).airOnlyMinValueDensity as number
+
+  // Restore to the original settings via preset when possible, otherwise fall back to manual fill.
+  const isDefaultPreset =
+    Math.abs(maxAir - 4.5) < 1e-6 && Math.abs(minValue - 8000) < 1e-6 && Math.abs(minDensity - 2500) < 1e-6
+  if (isDefaultPreset) {
+    await page.getByTestId('dispatch-preset-default').click()
+  } else {
+    await maxAirInput.fill(String(maxAir))
+    await page.getByTestId('air-min-value-input').fill(String(minValue))
+    await page.getByTestId('air-min-density-input').fill(String(minDensity))
+    await page.getByTestId('dispatch-settings-apply').click()
+  }
+
+  await expect(page.getByTestId('plan-node-AIR_ONLY')).toBeVisible({ timeout: 20_000 })
 
   expect(getProblems()).toEqual([])
 })
