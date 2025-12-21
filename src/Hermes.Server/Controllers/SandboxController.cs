@@ -73,6 +73,29 @@ public sealed class SandboxController : ControllerBase
         }
     }
 
+    [HttpGet("dispatch-settings")]
+    public ActionResult<SandboxDispatchSettingsDto> DispatchSettings()
+        => Ok(_sandbox.GetDispatchSettings());
+
+    public sealed record SetDispatchSettingsRequest(double MaxAirWeightKg, double AirOnlyMinDeclaredValue, double AirOnlyMinValueDensity, bool RecomputeCreatedItems = true);
+
+    [HttpPost("dispatch-settings")]
+    public ActionResult<SandboxDispatchSettingsDto> SetDispatchSettings([FromBody] SetDispatchSettingsRequest request)
+    {
+        try
+        {
+            return Ok(_sandbox.SetDispatchSettings(
+                request.MaxAirWeightKg,
+                request.AirOnlyMinDeclaredValue,
+                request.AirOnlyMinValueDensity,
+                request.RecomputeCreatedItems));
+        }
+        catch (ArgumentOutOfRangeException ex)
+        {
+            return Problem(title: "请求错误", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
+        }
+    }
+
     [HttpGet("snapshot")]
     public ActionResult<SandboxSnapshotDto> Snapshot() => Ok(_sandbox.GetSnapshot());
 
