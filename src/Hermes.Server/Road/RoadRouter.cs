@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text.Json;
 
 namespace Hermes.Server.Road;
@@ -22,121 +23,130 @@ public sealed class RoadRouter
             return null;
         }
 
-        var dist = new double[_graph.NodeCount];
-        var prev = new int[_graph.NodeCount];
-        Array.Fill(dist, double.PositiveInfinity);
-        Array.Fill(prev, -1);
-        dist[startNode] = 0;
-
-        var pq = new PriorityQueue<int, double>();
-        pq.Enqueue(startNode, 0);
-
-        while (pq.TryDequeue(out var node, out var d))
+        var nodeCount = _graph.NodeCount;
+        var dist = ArrayPool<double>.Shared.Rent(nodeCount);
+        var prev = ArrayPool<int>.Shared.Rent(nodeCount);
+        try
         {
-            if (d > dist[node])
-            {
-                continue;
-            }
+            dist.AsSpan(0, nodeCount).Fill(double.PositiveInfinity);
+            prev.AsSpan(0, nodeCount).Fill(-1);
+            dist[startNode] = 0;
 
-            if (node == endNode)
-            {
-                break;
-            }
+            var pq = new PriorityQueue<int, double>();
+            pq.Enqueue(startNode, 0);
 
-            foreach (var edge in _graph.GetOutgoingEdges(node))
+            while (pq.TryDequeue(out var node, out var d))
             {
-                if (!IsEdgeAllowed(edge, effects, itemCategory))
+                if (d > dist[node])
                 {
                     continue;
                 }
 
-                var w = GetEdgeWeight(edge, planType, effects, itemCategory, _bestCostSecondsPerMeter);
-                if (!double.IsFinite(w))
+                if (node == endNode)
                 {
-                    continue;
+                    break;
                 }
 
-                var alt = d + w;
-                if (alt < dist[edge.To])
+                foreach (var edge in _graph.GetOutgoingEdges(node))
                 {
-                    dist[edge.To] = alt;
-                    prev[edge.To] = node;
-                    pq.Enqueue(edge.To, alt);
+                    if (!IsEdgeAllowed(edge, effects, itemCategory))
+                    {
+                        continue;
+                    }
+
+                    var w = GetEdgeWeight(edge, planType, effects, itemCategory, _bestCostSecondsPerMeter);
+                    if (!double.IsFinite(w))
+                    {
+                        continue;
+                    }
+
+                    var alt = d + w;
+                    if (alt < dist[edge.To])
+                    {
+                        dist[edge.To] = alt;
+                        prev[edge.To] = node;
+                        pq.Enqueue(edge.To, alt);
+                    }
                 }
             }
-        }
 
-        if (startNode != endNode && prev[endNode] == -1)
-        {
-            return null;
-        }
-
-        var path = new List<int>();
-        var cur = endNode;
-        path.Add(cur);
-        while (cur != startNode && cur >= 0)
-        {
-            cur = prev[cur];
-            if (cur < 0)
+            if (startNode != endNode && prev[endNode] == -1)
             {
-                break;
+                return null;
             }
+
+            var path = new List<int>();
+            var cur = endNode;
             path.Add(cur);
-        }
-        path.Reverse();
-
-        var points = new List<GeoPoint>(path.Count + 2);
-        points.Add(start);
-        foreach (var id in path)
-        {
-            points.Add(_graph.GetNode(id));
-        }
-        points.Add(end);
-
-        // 统计距离/时间：优先用 edge 的统计（更稳定），首尾吸附段用测地距离估算。
-        var totalMeters = 0.0;
-        var totalSeconds = 0.0;
-
-        if (path.Count >= 2)
-        {
-            // start -> first snapped node
-            var headMeters = GeoUtils.HaversineDistanceMeters(start, _graph.GetNode(path[0]));
-            totalMeters += headMeters;
-            totalSeconds += headMeters / 10.0;
-
-            for (var i = 0; i < path.Count - 1; i++)
+            while (cur != startNode && cur >= 0)
             {
-                var u = path[i];
-                var v = path[i + 1];
-                if (TryGetEdge(u, v, out var edge))
+                cur = prev[cur];
+                if (cur < 0)
                 {
-                    totalMeters += edge.LengthMeters;
-                    totalSeconds += edge.BaseTravelTimeSeconds * GetTimeFactor(edge, effects, itemCategory);
+                    break;
                 }
-                else
+                path.Add(cur);
+            }
+            path.Reverse();
+
+            var points = new List<GeoPoint>(path.Count + 2);
+            points.Add(start);
+            foreach (var id in path)
+            {
+                points.Add(_graph.GetNode(id));
+            }
+            points.Add(end);
+
+            // 统计距离/时间：优先用 edge 的统计（更稳定），首尾吸附段用测地距离估算。
+            var totalMeters = 0.0;
+            var totalSeconds = 0.0;
+
+            if (path.Count >= 2)
+            {
+                // start -> first snapped node
+                var headMeters = GeoUtils.HaversineDistanceMeters(start, _graph.GetNode(path[0]));
+                totalMeters += headMeters;
+                totalSeconds += headMeters / 10.0;
+
+                for (var i = 0; i < path.Count - 1; i++)
                 {
-                    var a = _graph.GetNode(u);
-                    var b = _graph.GetNode(v);
-                    var dMeters = GeoUtils.HaversineDistanceMeters(a, b);
-                    totalMeters += dMeters;
-                    totalSeconds += dMeters / Math.Max(0.1, 30 * (1000.0 / 3600.0));
+                    var u = path[i];
+                    var v = path[i + 1];
+                    if (TryGetEdge(u, v, out var edge))
+                    {
+                        totalMeters += edge.LengthMeters;
+                        totalSeconds += edge.BaseTravelTimeSeconds * GetTimeFactor(edge, effects, itemCategory);
+                    }
+                    else
+                    {
+                        var a = _graph.GetNode(u);
+                        var b = _graph.GetNode(v);
+                        var dMeters = GeoUtils.HaversineDistanceMeters(a, b);
+                        totalMeters += dMeters;
+                        totalSeconds += dMeters / Math.Max(0.1, 30 * (1000.0 / 3600.0));
+                    }
                 }
+
+                // last snapped node -> end
+                var lastSnapped = _graph.GetNode(path[^1]);
+                var tailMeters = GeoUtils.HaversineDistanceMeters(lastSnapped, end);
+                totalMeters += tailMeters;
+                totalSeconds += tailMeters / 10.0;
+            }
+            else
+            {
+                var d = GeoUtils.HaversineDistanceMeters(start, end);
+                totalMeters = d;
+                totalSeconds = d / Math.Max(0.1, 30 * (1000.0 / 3600.0));
             }
 
-            // last snapped node -> end
-            var lastSnapped = _graph.GetNode(path[^1]);
-            var tailMeters = GeoUtils.HaversineDistanceMeters(lastSnapped, end);
-            totalMeters += tailMeters;
-            totalSeconds += tailMeters / 10.0;
+            return new RouteResult(points, totalMeters, totalSeconds);
         }
-        else
+        finally
         {
-            var d = GeoUtils.HaversineDistanceMeters(start, end);
-            totalMeters = d;
-            totalSeconds = d / Math.Max(0.1, 30 * (1000.0 / 3600.0));
+            ArrayPool<double>.Shared.Return(dist);
+            ArrayPool<int>.Shared.Return(prev);
         }
-
-        return new RouteResult(points, totalMeters, totalSeconds);
     }
 
     public static string ToRouteJson(RouteResult route)

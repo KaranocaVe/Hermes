@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Globalization;
 
 namespace Hermes.Server.Road;
 
@@ -14,6 +15,8 @@ public sealed class RoadGraphBuilder
             throw new ArgumentException("必须提供 GeoJSON 路网文件路径。", nameof(geoJsonPath));
         }
 
+        ValidateBbox(bbox);
+
         if (!File.Exists(geoJsonPath))
         {
             throw new FileNotFoundException($"GeoJSON 文件不存在：{geoJsonPath}", geoJsonPath);
@@ -25,7 +28,6 @@ public sealed class RoadGraphBuilder
 
         var featuresUsed = 0;
         var featuresSkipped = 0;
-        var edges = 0;
 
         await using var stream = File.OpenRead(geoJsonPath);
         using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -53,7 +55,7 @@ public sealed class RoadGraphBuilder
 
             var oneway = TryGetOneway(props);
             var highway = TryGetString(props, "highway");
-            var speed = InferSpeedKmph(highway);
+            var speed = TryGetMaxSpeedKmph(props, out var maxSpeedKmph) ? maxSpeedKmph : InferSpeedKmph(highway);
 
             if (!geom.TryGetProperty("coordinates", out var coordsEl))
             {
@@ -65,7 +67,7 @@ public sealed class RoadGraphBuilder
                 if (TryReadLineString(coordsEl, out var line, out var lineBounds) && GeoUtils.BboxIntersects(bbox, lineBounds.minLng, lineBounds.minLat, lineBounds.maxLng, lineBounds.maxLat))
                 {
                     featuresUsed++;
-                    edges += AddLineEdges(line, oneway, speed, nodeByKey, nodes, outgoing);
+                    AddLineEdges(line, oneway, speed, nodeByKey, nodes, outgoing);
                 }
                 else
                 {
@@ -86,7 +88,7 @@ public sealed class RoadGraphBuilder
                     if (TryReadLineString(part, out var line, out var lineBounds) && GeoUtils.BboxIntersects(bbox, lineBounds.minLng, lineBounds.minLat, lineBounds.maxLng, lineBounds.maxLat))
                     {
                         anyUsed = true;
-                        edges += AddLineEdges(line, oneway, speed, nodeByKey, nodes, outgoing);
+                        AddLineEdges(line, oneway, speed, nodeByKey, nodes, outgoing);
                     }
                 }
 
@@ -115,7 +117,7 @@ public sealed class RoadGraphBuilder
 
     private static int AddLineEdges(
         IReadOnlyList<GeoPoint> points,
-        bool oneway,
+        OnewayMode oneway,
         double speedKmph,
         Dictionary<long, int> nodeByKey,
         List<GeoPoint> nodes,
@@ -146,12 +148,18 @@ public sealed class RoadGraphBuilder
                 continue;
             }
 
-            var mid = GeoUtils.Lerp(a, b, 0.5);
-            outgoing[fromId].Add(new RoadEdge(toId, len, speedKmph, mid.Lng, mid.Lat));
-            added++;
-            if (!oneway)
+            if (oneway == OnewayMode.Reverse)
             {
-                outgoing[toId].Add(new RoadEdge(fromId, len, speedKmph, mid.Lng, mid.Lat));
+                (fromId, toId) = (toId, fromId);
+            }
+
+            var midLng = (a.Lng + b.Lng) * 0.5;
+            var midLat = (a.Lat + b.Lat) * 0.5;
+            outgoing[fromId].Add(new RoadEdge(toId, len, speedKmph, midLng, midLat));
+            added++;
+            if (oneway == OnewayMode.No)
+            {
+                outgoing[toId].Add(new RoadEdge(fromId, len, speedKmph, midLng, midLat));
                 added++;
             }
         }
@@ -220,36 +228,50 @@ public sealed class RoadGraphBuilder
         return points.Count >= 2 && double.IsFinite(bounds.minLng);
     }
 
-    private static bool TryGetOneway(JsonElement props)
+    private enum OnewayMode
+    {
+        No = 0,
+        Forward = 1,
+        Reverse = 2,
+    }
+
+    private static OnewayMode TryGetOneway(JsonElement props)
     {
         if (props.ValueKind != JsonValueKind.Object)
         {
-            return false;
+            return OnewayMode.No;
         }
 
         if (!props.TryGetProperty("oneway", out var el))
         {
-            return false;
+            return OnewayMode.No;
         }
 
         return el.ValueKind switch
         {
-            JsonValueKind.True => true,
-            JsonValueKind.False => false,
-            JsonValueKind.Number => el.TryGetInt32(out var i) && i != 0,
-            JsonValueKind.String => IsOnewayString(el.GetString()),
-            _ => false,
+            JsonValueKind.True => OnewayMode.Forward,
+            JsonValueKind.False => OnewayMode.No,
+            JsonValueKind.Number => el.TryGetInt32(out var i) ? (i < 0 ? OnewayMode.Reverse : i > 0 ? OnewayMode.Forward : OnewayMode.No) : OnewayMode.No,
+            JsonValueKind.String => ParseOnewayString(el.GetString()),
+            _ => OnewayMode.No,
         };
     }
 
-    private static bool IsOnewayString(string? s)
+    private static OnewayMode ParseOnewayString(string? value)
     {
-        if (string.IsNullOrWhiteSpace(s))
+        if (string.IsNullOrWhiteSpace(value))
         {
-            return false;
+            return OnewayMode.No;
         }
 
-        return s.Trim().ToLowerInvariant() is "yes" or "true" or "1";
+        var s = value.Trim().ToLowerInvariant();
+        return s switch
+        {
+            "yes" or "true" or "1" => OnewayMode.Forward,
+            "-1" or "reverse" or "backward" => OnewayMode.Reverse,
+            "no" or "false" or "0" => OnewayMode.No,
+            _ => OnewayMode.No,
+        };
     }
 
     private static string? TryGetString(JsonElement props, string key)
@@ -296,5 +318,143 @@ public sealed class RoadGraphBuilder
             "living_street" => 15,
             _ => 30,
         };
+    }
+
+    private static bool TryGetMaxSpeedKmph(JsonElement props, out double speedKmph)
+    {
+        speedKmph = default;
+        if (props.ValueKind != JsonValueKind.Object)
+        {
+            return false;
+        }
+
+        if (!props.TryGetProperty("maxspeed", out var el))
+        {
+            return false;
+        }
+
+        var ok = el.ValueKind switch
+        {
+            JsonValueKind.Number => el.TryGetDouble(out speedKmph),
+            JsonValueKind.String => TryParseMaxSpeedString(el.GetString(), out speedKmph),
+            _ => false,
+        };
+
+        if (!ok)
+        {
+            speedKmph = default;
+            return false;
+        }
+
+        // OSM 中偶尔会出现非常大的值或异常字符串；这里做个保守裁剪。
+        if (!double.IsFinite(speedKmph) || speedKmph <= 1 || speedKmph > 200)
+        {
+            speedKmph = default;
+            return false;
+        }
+
+        return true;
+    }
+
+    private static bool TryParseMaxSpeedString(string? value, out double speedKmph)
+    {
+        speedKmph = default;
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return false;
+        }
+
+        var text = value.Trim();
+        if (text.Equals("none", StringComparison.OrdinalIgnoreCase)
+            || text.Equals("signals", StringComparison.OrdinalIgnoreCase)
+            || text.Equals("walk", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (!TryParseFirstNumber(text.AsSpan(), out var number))
+        {
+            return false;
+        }
+
+        if (text.Contains("mph", StringComparison.OrdinalIgnoreCase))
+        {
+            number *= 1.60934;
+        }
+
+        speedKmph = number;
+        return true;
+    }
+
+    private static bool TryParseFirstNumber(ReadOnlySpan<char> text, out double number)
+    {
+        number = default;
+        text = text.Trim();
+        if (text.IsEmpty)
+        {
+            return false;
+        }
+
+        var start = -1;
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (char.IsDigit(text[i]))
+            {
+                start = i;
+                break;
+            }
+        }
+
+        if (start < 0)
+        {
+            return false;
+        }
+
+        var end = start;
+        while (end < text.Length && (char.IsDigit(text[end]) || text[end] == '.'))
+        {
+            end++;
+        }
+
+        var slice = text[start..end];
+        return double.TryParse(slice, NumberStyles.Float, CultureInfo.InvariantCulture, out number);
+    }
+
+    private static void ValidateBbox(double[] bbox)
+    {
+        if (bbox is null || bbox.Length != 4)
+        {
+            throw new ArgumentOutOfRangeException(nameof(bbox), "bbox 必须是 [south, west, north, east] 四元数组。");
+        }
+
+        var south = bbox[0];
+        var west = bbox[1];
+        var north = bbox[2];
+        var east = bbox[3];
+
+        if (!double.IsFinite(south) || !double.IsFinite(west) || !double.IsFinite(north) || !double.IsFinite(east))
+        {
+            throw new ArgumentOutOfRangeException(nameof(bbox), "bbox 坐标必须是有限数字。");
+        }
+
+        if (south < -90 || south > 90 || north < -90 || north > 90)
+        {
+            throw new ArgumentOutOfRangeException(nameof(bbox), "bbox 纬度范围应为 [-90, 90]。");
+        }
+
+        if (west < -180 || west > 180 || east < -180 || east > 180)
+        {
+            throw new ArgumentOutOfRangeException(nameof(bbox), "bbox 经度范围应为 [-180, 180]。");
+        }
+
+        if (north <= south)
+        {
+            throw new ArgumentOutOfRangeException(nameof(bbox), "bbox north 必须大于 south。");
+        }
+
+        if (east <= west)
+        {
+            throw new ArgumentOutOfRangeException(nameof(bbox), "bbox east 必须大于 west。");
+        }
     }
 }
