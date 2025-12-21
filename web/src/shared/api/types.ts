@@ -170,6 +170,10 @@ export type TriggerNetworkEventResponse = {
   createdItemIds: number[]
 }
 
+export type CreateBoxRoadClosureResponse = TriggerNetworkEventResponse & {
+  eventId: number
+}
+
 export type ItemStatusEventDto = {
   id: number
   itemId: number
@@ -222,6 +226,12 @@ export type SandboxSnapshotDto = {
 
 export type SandboxRoutingSettingsDto = {
   bestDistancePenaltySecondsPerKm: number
+}
+
+export type SandboxDispatchSettingsDto = {
+  maxAirWeightKg: number
+  airOnlyMinDeclaredValue: number
+  airOnlyMinValueDensity: number
 }
 
 export type SandboxSnapshotMetaDto = {

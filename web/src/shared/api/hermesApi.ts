@@ -1,5 +1,7 @@
 import { apiFetch } from '@/shared/api/http'
 import type {
+  Bbox,
+  CreateBoxRoadClosureResponse,
   DemoStartResult,
   DemoStatusDto,
   ItemDto,
@@ -12,13 +14,14 @@ import type {
   SandboxSnapshotMetaDto,
   ScenarioSummary,
   SqlResponse,
-	  TriggerNetworkEventResponse,
-	  VehicleDto,
-	  NodeDto,
-	  VehiclePositionEventDto,
-	  SandboxKpiDto,
-	  SandboxRoutingSettingsDto,
-	} from '@/shared/api/types'
+  TriggerNetworkEventResponse,
+  VehicleDto,
+  NodeDto,
+  VehiclePositionEventDto,
+  SandboxKpiDto,
+  SandboxRoutingSettingsDto,
+  SandboxDispatchSettingsDto,
+} from '@/shared/api/types'
 
 export const hermesApi = {
   getScenarios: () => apiFetch<ScenarioSummary[]>('/api/scenarios'),
@@ -36,19 +39,25 @@ export const hermesApi = {
 
   startSandbox: () => apiFetch<SandboxSnapshotDto>('/api/sandbox/start', { method: 'POST' }),
   pauseSandbox: () => apiFetch<SandboxSnapshotDto>('/api/sandbox/pause', { method: 'POST' }),
-	  stepSandbox: () => apiFetch<SandboxSnapshotDto>('/api/sandbox/step', { method: 'POST' }),
-	  setSpeed: (timeScale: number) =>
-	    apiFetch<SandboxSnapshotDto>('/api/sandbox/speed', {
-	      method: 'POST',
-	      body: JSON.stringify({ timeScale }),
-	    }),
-	  getSnapshot: () => apiFetch<SandboxSnapshotDto>('/api/sandbox/snapshot'),
-	  getRoutingSettings: () => apiFetch<SandboxRoutingSettingsDto>('/api/sandbox/routing-settings'),
-	  setRoutingSettings: (bestDistancePenaltySecondsPerKm: number) =>
-	    apiFetch<SandboxRoutingSettingsDto>('/api/sandbox/routing-settings', {
-	      method: 'POST',
-	      body: JSON.stringify({ bestDistancePenaltySecondsPerKm }),
-	    }),
+  stepSandbox: () => apiFetch<SandboxSnapshotDto>('/api/sandbox/step', { method: 'POST' }),
+  setSpeed: (timeScale: number) =>
+    apiFetch<SandboxSnapshotDto>('/api/sandbox/speed', {
+      method: 'POST',
+      body: JSON.stringify({ timeScale }),
+    }),
+  getSnapshot: () => apiFetch<SandboxSnapshotDto>('/api/sandbox/snapshot'),
+  getRoutingSettings: () => apiFetch<SandboxRoutingSettingsDto>('/api/sandbox/routing-settings'),
+  setRoutingSettings: (bestDistancePenaltySecondsPerKm: number) =>
+    apiFetch<SandboxRoutingSettingsDto>('/api/sandbox/routing-settings', {
+      method: 'POST',
+      body: JSON.stringify({ bestDistancePenaltySecondsPerKm }),
+    }),
+  getDispatchSettings: () => apiFetch<SandboxDispatchSettingsDto>('/api/sandbox/dispatch-settings'),
+  setDispatchSettings: (settings: SandboxDispatchSettingsDto & { recomputeCreatedItems?: boolean }) =>
+    apiFetch<SandboxDispatchSettingsDto>('/api/sandbox/dispatch-settings', {
+      method: 'POST',
+      body: JSON.stringify(settings),
+    }),
 
   getNodes: () => apiFetch<NodeDto[]>('/api/nodes'),
   getVehicles: () => apiFetch<VehicleDto[]>('/api/vehicles'),
@@ -72,6 +81,11 @@ export const hermesApi = {
     apiFetch<TriggerNetworkEventResponse>(`/api/network-events/${id}/deactivate`, {
       method: 'POST',
       body: '{}',
+    }),
+  createBoxRoadClosure: (bbox: Bbox, durationMs?: number | null) =>
+    apiFetch<CreateBoxRoadClosureResponse>('/api/network-events/box/road-closure', {
+      method: 'POST',
+      body: JSON.stringify({ bbox, durationMs: durationMs ?? null }),
     }),
 
   execSql: (sql: string) =>
