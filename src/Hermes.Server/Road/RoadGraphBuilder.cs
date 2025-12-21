@@ -3,6 +3,16 @@ using System.Globalization;
 
 namespace Hermes.Server.Road;
 
+/// <summary>
+/// 从 GeoJSON（OSM/Overpass 导出的 LineString/MultiLineString）构建用于算路的 <see cref="RoadGraph"/>。
+/// <para/>
+/// 设计目标：
+/// <list type="bullet">
+/// <item><description>开箱即用：输入一个 GeoJSON 文件即可构图。</description></item>
+/// <item><description>可控规模：只取与场景 bbox 相交的道路要素，避免全量构图拖慢演示。</description></item>
+/// <item><description>可解释权重：支持 <c>oneway</c>/<c>maxspeed</c>；缺省按 <c>highway</c> 推导经验速度。</description></item>
+/// </list>
+/// </summary>
 public sealed class RoadGraphBuilder
 {
     // 1e-5 deg ≈ 1.1m（纬度方向），用于去重/合并相同坐标点。

@@ -2,6 +2,12 @@ using Hermes.Server.Scenarios;
 
 namespace Hermes.Server.Road;
 
+/// <summary>
+/// RoadGraph 的缓存与加载器：按 Scenario 的路网文件路径构图，并提供“开箱即用”的路径兜底策略。
+/// <para/>
+/// 说明：答辩/演示场景里，经常会遇到“运行目录不同 / publish 输出目录没有仓库结构 / docker 镜像内无 data 目录”。
+/// 因此这里会在找不到配置路径时，回退到发布产物自带的 <c>Assets/roads</c> 小路网。
+/// </summary>
 public sealed class RoadGraphStore
 {
     private readonly RoadGraphBuilder _builder;

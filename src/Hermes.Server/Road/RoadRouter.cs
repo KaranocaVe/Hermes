@@ -3,6 +3,14 @@ using System.Text.Json;
 
 namespace Hermes.Server.Road;
 
+/// <summary>
+/// 基于 <see cref="RoadGraph"/> 的算路器（Dijkstra），支持：
+/// <list type="bullet">
+/// <item><description>路线策略：<see cref="RoutePlanType.Fastest"/> / <see cref="RoutePlanType.Cheapest"/> / <see cref="RoutePlanType.Best"/>。</description></item>
+/// <item><description>事件叠加：封路/限速/应急通道等对边权/可用性的动态影响（按 bbox 命中）。</description></item>
+/// <item><description>低分配：使用 <see cref="ArrayPool{T}"/> 复用 dist/prev 数组，避免高频重算导致 GC 抖动。</description></item>
+/// </list>
+/// </summary>
 public sealed class RoadRouter
 {
     private readonly RoadGraph _graph;
@@ -11,6 +19,7 @@ public sealed class RoadRouter
     public RoadRouter(RoadGraph graph, int bestDistancePenaltySecondsPerKm = 30)
     {
         _graph = graph ?? throw new ArgumentNullException(nameof(graph));
+        // BEST = 时间 + 距离惩罚；这里把“每公里惩罚秒数”换算成“每米惩罚秒数”，便于直接参与边权计算。
         _bestCostSecondsPerMeter = Math.Max(0.0, bestDistancePenaltySecondsPerKm) / 1000.0;
     }
 
