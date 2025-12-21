@@ -66,8 +66,25 @@ public sealed class RoadGraphStore
                 throw;
             }
 
-            var fallback = Path.Combine("src", "Hermes.Server", "Assets", "roads", fileName);
-            return ResolvePath(fallback);
+            // 运行在 publish/docker 镜像中时，仓库目录结构可能不存在；优先尝试发布产物中的 Assets。
+            var candidates = new[]
+            {
+                Path.Combine("Assets", "roads", fileName),
+                Path.Combine("src", "Hermes.Server", "Assets", "roads", fileName),
+            };
+
+            foreach (var candidate in candidates)
+            {
+                try
+                {
+                    return ResolvePath(candidate);
+                }
+                catch (FileNotFoundException)
+                {
+                }
+            }
+
+            throw;
         }
     }
 
@@ -78,6 +95,7 @@ public sealed class RoadGraphStore
             return path;
         }
 
+        // 1) 相对 cwd：本机开发/脚本启动最常见。
         var cwd = Directory.GetCurrentDirectory();
         var fromCwd = Path.GetFullPath(Path.Combine(cwd, path));
         if (File.Exists(fromCwd))
@@ -85,7 +103,17 @@ public sealed class RoadGraphStore
             return fromCwd;
         }
 
+        // 运行于 dotnet publish 输出目录时，配置/资源通常随 dll 一起放在 BaseDirectory。
+        // 2) 相对 BaseDirectory：publish/docker 最常见。
+        var baseDir = AppContext.BaseDirectory;
+        var fromBase = Path.GetFullPath(Path.Combine(baseDir, path));
+        if (File.Exists(fromBase))
+        {
+            return fromBase;
+        }
+
         // 尝试向上找 Hermes.sln，便于测试/不同启动目录。
+        // 3) 相对仓库根目录：便于在 IDE/测试中从任意子目录启动。
         var dir = new DirectoryInfo(cwd);
         while (dir is not null)
         {
@@ -104,6 +132,6 @@ public sealed class RoadGraphStore
             dir = dir.Parent;
         }
 
-        throw new FileNotFoundException($"无法解析路网文件路径：{path}（当前工作目录={cwd}）");
+        throw new FileNotFoundException($"无法解析路网文件路径：{path}（cwd={cwd}, baseDir={baseDir}）");
     }
 }
