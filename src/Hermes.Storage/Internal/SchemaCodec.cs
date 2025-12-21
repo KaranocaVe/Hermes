@@ -1,63 +1,64 @@
 using Hermes.Core;
 
-namespace Hermes.Storage;
-
-/// <summary>
-/// TableSchema 的二进制编解码（写入 WAL/快照用）。
-/// <para/>
-/// 约定：字符串使用 UTF8，数值使用 little-endian。
-/// </summary>
-internal static class SchemaCodec
+namespace Hermes.Storage
 {
-    public static byte[] Encode(TableSchema schema)
+    /// <summary>
+    /// TableSchema 的二进制编解码（写入 WAL/快照用）。
+    /// <para/>
+    /// 约定：字符串使用 UTF8，数值使用 little-endian。
+    /// </summary>
+    internal static class SchemaCodec
     {
-        using var ms = new MemoryStream();
-        DbBinary.WriteString(ms, schema.Name);
-        DbBinary.WriteString(ms, schema.PrimaryKey);
-        DbBinary.WriteInt32(ms, schema.Columns.Count);
-        foreach (var col in schema.Columns)
+        public static byte[] Encode(TableSchema schema)
         {
-            DbBinary.WriteString(ms, col.Name);
-            ms.WriteByte((byte)col.Type);
-            DbBinary.WriteBool(ms, col.Nullable);
+            using MemoryStream ms = new();
+            DbBinary.WriteString(ms, schema.Name);
+            DbBinary.WriteString(ms, schema.PrimaryKey);
+            DbBinary.WriteInt32(ms, schema.Columns.Count);
+            foreach (var col in schema.Columns)
+            {
+                DbBinary.WriteString(ms, col.Name);
+                ms.WriteByte((byte)col.Type);
+                DbBinary.WriteBool(ms, col.Nullable);
+            }
+
+            DbBinary.WriteInt32(ms, schema.Indexes.Count);
+            foreach (var index in schema.Indexes)
+            {
+                DbBinary.WriteString(ms, index.Name);
+                DbBinary.WriteString(ms, index.Column);
+                DbBinary.WriteBool(ms, index.Unique);
+            }
+
+            return ms.ToArray();
         }
 
-        DbBinary.WriteInt32(ms, schema.Indexes.Count);
-        foreach (var index in schema.Indexes)
+        public static TableSchema Decode(ReadOnlySpan<byte> bytes)
         {
-            DbBinary.WriteString(ms, index.Name);
-            DbBinary.WriteString(ms, index.Column);
-            DbBinary.WriteBool(ms, index.Unique);
+            using MemoryStream ms = new(bytes.ToArray(), false);
+            string name = DbBinary.ReadString(ms);
+            string pk = DbBinary.ReadString(ms);
+            int colCount = DbBinary.ReadInt32(ms);
+            List<ColumnSchema> cols = new(colCount);
+            for (int i = 0; i < colCount; i++)
+            {
+                string colName = DbBinary.ReadString(ms);
+                ColumnType type = (ColumnType)ms.ReadByte();
+                bool nullable = DbBinary.ReadBool(ms);
+                cols.Add(new ColumnSchema(colName, type, nullable));
+            }
+
+            int indexCount = DbBinary.ReadInt32(ms);
+            List<IndexSchema> indexes = new(indexCount);
+            for (int i = 0; i < indexCount; i++)
+            {
+                string indexName = DbBinary.ReadString(ms);
+                string columnName = DbBinary.ReadString(ms);
+                bool unique = DbBinary.ReadBool(ms);
+                indexes.Add(new IndexSchema(indexName, columnName, unique));
+            }
+
+            return new TableSchema(name, cols, pk, indexes);
         }
-
-        return ms.ToArray();
-    }
-
-    public static TableSchema Decode(ReadOnlySpan<byte> bytes)
-    {
-        using var ms = new MemoryStream(bytes.ToArray(), writable: false);
-        var name = DbBinary.ReadString(ms);
-        var pk = DbBinary.ReadString(ms);
-        var colCount = DbBinary.ReadInt32(ms);
-        var cols = new List<ColumnSchema>(colCount);
-        for (var i = 0; i < colCount; i++)
-        {
-            var colName = DbBinary.ReadString(ms);
-            var type = (ColumnType)ms.ReadByte();
-            var nullable = DbBinary.ReadBool(ms);
-            cols.Add(new ColumnSchema(colName, type, nullable));
-        }
-
-        var indexCount = DbBinary.ReadInt32(ms);
-        var indexes = new List<IndexSchema>(indexCount);
-        for (var i = 0; i < indexCount; i++)
-        {
-            var indexName = DbBinary.ReadString(ms);
-            var columnName = DbBinary.ReadString(ms);
-            var unique = DbBinary.ReadBool(ms);
-            indexes.Add(new IndexSchema(indexName, columnName, unique));
-        }
-
-        return new TableSchema(name, cols, pk, indexes);
     }
 }

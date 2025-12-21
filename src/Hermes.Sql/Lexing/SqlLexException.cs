@@ -1,14 +1,15 @@
-namespace Hermes.Sql;
-
-/// <summary>SQL 词法分析错误。</summary>
-public sealed class SqlLexException : Exception
+namespace Hermes.Sql
 {
-    public SqlLexException(string message, int line, int column) : base($"{message} (line {line}, col {column})")
+    /// <summary>SQL 词法分析错误。</summary>
+    public sealed class SqlLexException : Exception
     {
-        Line = line;
-        Column = column;
-    }
+        public SqlLexException(string message, int line, int column) : base($"{message} (line {line}, col {column})")
+        {
+            Line = line;
+            Column = column;
+        }
 
-    public int Line { get; }
-    public int Column { get; }
+        public int Line { get; }
+        public int Column { get; }
+    }
 }
