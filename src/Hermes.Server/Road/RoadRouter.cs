@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Text.Json;
+using Hermes.Server.Domain;
 
 namespace Hermes.Server.Road;
 
@@ -183,18 +184,18 @@ public sealed class RoadRouter
                 continue;
             }
 
-            if (string.Equals(e.EventType, "RoadClosure", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(e.EventType, NetworkEventTypes.RoadClosure, StringComparison.OrdinalIgnoreCase))
             {
                 return false;
             }
 
-            if (string.Equals(e.EventType, "NoFlyZone", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(e.EventType, NetworkEventTypes.NoFlyZone, StringComparison.OrdinalIgnoreCase))
             {
                 // NoFlyZone 对路网不生效（给无人机用）。
                 continue;
             }
 
-            if (string.Equals(e.EventType, "PriorityLane", StringComparison.OrdinalIgnoreCase) && e.ForCategory is not null)
+            if (string.Equals(e.EventType, NetworkEventTypes.PriorityLane, StringComparison.OrdinalIgnoreCase) && e.ForCategory is not null)
             {
                 // PriorityLane 只对特定类别生效（例如 medical）。
                 if (!string.Equals(itemCategory, e.ForCategory, StringComparison.OrdinalIgnoreCase))
@@ -245,18 +246,18 @@ public sealed class RoadRouter
                 continue;
             }
 
-            if (string.Equals(e.EventType, "RoadClosure", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(e.EventType, NetworkEventTypes.RoadClosure, StringComparison.OrdinalIgnoreCase))
             {
                 return double.PositiveInfinity;
             }
 
-            if (string.Equals(e.EventType, "SpeedLimit", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(e.EventType, NetworkEventTypes.SpeedLimit, StringComparison.OrdinalIgnoreCase))
             {
                 timeFactor *= Math.Max(0.1, e.TimeFactor);
                 continue;
             }
 
-            if (string.Equals(e.EventType, "PriorityLane", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(e.EventType, NetworkEventTypes.PriorityLane, StringComparison.OrdinalIgnoreCase))
             {
                 if (e.ForCategory is null || string.Equals(itemCategory, e.ForCategory, StringComparison.OrdinalIgnoreCase))
                 {
@@ -313,13 +314,13 @@ public sealed class RoadRouter
                 continue;
             }
 
-            if (string.Equals(e.EventType, "SpeedLimit", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(e.EventType, NetworkEventTypes.SpeedLimit, StringComparison.OrdinalIgnoreCase))
             {
                 timeFactor *= Math.Max(0.1, e.TimeFactor);
                 continue;
             }
 
-            if (string.Equals(e.EventType, "PriorityLane", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(e.EventType, NetworkEventTypes.PriorityLane, StringComparison.OrdinalIgnoreCase))
             {
                 if (e.ForCategory is null || string.Equals(itemCategory, e.ForCategory, StringComparison.OrdinalIgnoreCase))
                 {
