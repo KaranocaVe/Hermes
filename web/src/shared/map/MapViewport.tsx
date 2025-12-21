@@ -1527,6 +1527,7 @@ export function MapViewport({
     if (!vehiclesSource) return
 
     if (!snapshot || !scenarioId) {
+      vehiclesInitializedRef.current = false
       lastVehiclesRef.current = null
       lastVehiclesRealMsRef.current = null
       vehicleAnimRef.current = null
