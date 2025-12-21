@@ -106,6 +106,40 @@ async function waitForMapStyleLoaded(page: Page) {
     )
 }
 
+<<<<<<< Updated upstream
+=======
+async function waitForBasemapReady(page: Page) {
+    const blankMap = (() => {
+        const raw = process.env.HERMES_SCREENSHOT_BLANK_MAP
+        if (!raw) return false
+        return raw === '1' || raw.toLowerCase() === 'true' || raw.toLowerCase() === 'yes'
+    })()
+    if (blankMap) return
+
+    await page.waitForFunction(
+        () => {
+            const map = (window as any).__hermes_map as any
+            if (!map) return false
+            if (typeof map.isStyleLoaded === 'function' && map.isStyleLoaded() !== true) return false
+
+            try {
+                const style = typeof map.getStyle === 'function' ? map.getStyle() : null
+                const sources = (style?.sources ?? {}) as Record<string, unknown>
+                if (Object.keys(sources).length === 0) return false
+            } catch {
+                return false
+            }
+
+            const tilesLoaded = typeof map.areTilesLoaded === 'function' ? (map.areTilesLoaded() as boolean) : true
+            const loaded = typeof map.loaded === 'function' ? (map.loaded() as boolean) : true
+            return tilesLoaded && loaded
+        },
+        null,
+        {timeout: 90_000},
+    )
+}
+
+>>>>>>> Stashed changes
 async function findClickableRoutePoint(page: Page) {
     return await page
         .waitForFunction(() => {
@@ -268,6 +302,10 @@ test('capture report screenshots', async ({page}) => {
 
     await safeStep('wait map ready', async () => {
         await waitForMapStyleLoaded(page)
+<<<<<<< Updated upstream
+=======
+        await waitForBasemapReady(page)
+>>>>>>> Stashed changes
         await expect(page.getByTestId('kpi-row')).toBeVisible({timeout: 30_000})
     })
 
