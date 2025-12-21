@@ -295,6 +295,8 @@
   align-items: center;
   flex-wrap: nowrap;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
@@ -309,6 +311,8 @@
   align-items: center;
   flex-wrap: nowrap;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
