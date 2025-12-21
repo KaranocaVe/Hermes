@@ -12,6 +12,7 @@ const backendPort = process.env.HERMES_E2E_BACKEND_PORT ?? '5290'
 const backendUrl = process.env.HERMES_BACKEND_URL ?? `http://localhost:${backendPort}`
 const pipeName = process.env.HERMES_E2E_PIPE_NAME ?? 'hermesdb-e2e'
 const dbPath = process.env.HERMES_E2E_DB_PATH ?? path.join(repoRoot, '.e2e', 'hermes-e2e.db')
+const dotnetConfig = process.env.HERMES_E2E_DOTNET_CONFIG ?? (process.env.CI ? 'Release' : 'Debug')
 
 const children = []
 let shuttingDown = false
@@ -25,6 +26,21 @@ function spawnProc(command, args, { cwd, env } = {}) {
   })
   children.push(child)
   return child
+}
+
+function runOnce(command, args, { cwd, env } = {}) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, {
+      cwd,
+      env: { ...process.env, ...env },
+      stdio: 'inherit',
+    })
+    child.on('error', reject)
+    child.on('exit', (code) => {
+      if (code === 0) resolve()
+      else reject(new Error(`${command} ${args.join(' ')} exited with code ${code ?? 'null'}`))
+    })
+  })
 }
 
 async function waitForHttpOk(url, timeoutMs) {
@@ -84,21 +100,47 @@ for (const file of [dbPath, `${dbPath}.lock`, `${dbPath}.bak`]) {
 }
 
 console.log(`[e2e:full] backendUrl=${backendUrl} pipe=${pipeName} db=${dbPath}`)
+console.log(`[e2e:full] dotnetConfig=${dotnetConfig}`)
+
+// Avoid concurrent `dotnet run` builds fighting over shared obj/ folders (common in CI cold starts).
+await runOnce('dotnet', ['build', path.join(repoRoot, 'src/Hermes.DbWorker/Hermes.DbWorker.csproj'), '--configuration', dotnetConfig], {
+  cwd: repoRoot,
+})
+await runOnce('dotnet', ['build', path.join(repoRoot, 'src/Hermes.Server/Hermes.Server.csproj'), '--configuration', dotnetConfig], {
+  cwd: repoRoot,
+})
 
 spawnProc(
   'dotnet',
-  ['run', '--project', path.join(repoRoot, 'src/Hermes.DbWorker'), '--no-launch-profile', '--', '--db', dbPath, '--pipe', pipeName],
+  [
+    'run',
+    '--project',
+    path.join(repoRoot, 'src/Hermes.DbWorker'),
+    '--configuration',
+    dotnetConfig,
+    '--no-build',
+    '--no-launch-profile',
+    '--',
+    '--db',
+    dbPath,
+    '--pipe',
+    pipeName,
+  ],
   { cwd: repoRoot },
 )
 
-spawnProc('dotnet', ['run', '--project', path.join(repoRoot, 'src/Hermes.Server'), '--no-launch-profile'], {
-  cwd: repoRoot,
-  env: {
-    ASPNETCORE_ENVIRONMENT: 'Development',
-    ASPNETCORE_URLS: backendUrl,
-    HermesDb__PipeName: pipeName,
+spawnProc(
+  'dotnet',
+  ['run', '--project', path.join(repoRoot, 'src/Hermes.Server'), '--configuration', dotnetConfig, '--no-build', '--no-launch-profile'],
+  {
+    cwd: repoRoot,
+    env: {
+      ASPNETCORE_ENVIRONMENT: 'Development',
+      ASPNETCORE_URLS: backendUrl,
+      HermesDb__PipeName: pipeName,
+    },
   },
-})
+)
 
 await waitForHttpOk(`${backendUrl}/health`, 120_000)
 
