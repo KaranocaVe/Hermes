@@ -1,50 +1,48 @@
 # Hermes
-智慧物流质询系统（实验 4 主线）+ HermesDB（实验 2+3 底座）
+智慧物流质询系统（实验 4 主线） + HermesDB（实验 2+3 底座）
 
-## 当前进度（数据库先行）
-
-- HermesDB：单文件多表存储（WAL+CRC+批提交）、二级索引、快照与 Vacuum
-- SQL：DFA Lexer + LALR(1) Parser + Executor（对接 HermesDB）
-- 进程形态：独立 `Hermes.DbWorker`（NamedPipe IPC + 有界 Channel 生产者-消费者）
-- 测试：Storage/SQL/Worker 全套单元与集成测试
+定位：用真实路网做一个可演示的“物流沙盘”——车辆会动、事件可注入、路线可重算、数据可用 SQL 现场查询。
 
 ## 快速开始
 
-- 运行 DbWorker：`dotnet run --project src/Hermes.DbWorker -- --db ./hermes.db --pipe hermesdb`
-- 运行后端 API：`HermesDb__PipeName=hermesdb dotnet run --project src/Hermes.Server`
-- 运行前端：`cd web && npm install && npm run dev`
-- 一键启停（DbWorker + Server + Web）：
-  - 启动：`./scripts/dev.sh start`（首次执行前可能需要 `chmod +x ./scripts/dev.sh`）
-  - 停止：`./scripts/dev.sh stop`
-- Dump DB 帧：`dotnet run --project src/Hermes.DbWorker -- dump --db ./hermes.db`
-- 跑测试：`dotnet test Hermes.sln -c Release`
+推荐使用脚本一键启停（DbWorker + Server + Web）：
+- 启动：`./scripts/dev.sh start`（首次执行前可能需要 `chmod +x ./scripts/dev.sh`）
+- 停止：`./scripts/dev.sh stop`
+
+手动启动（3 个终端）：
+1) DbWorker：`dotnet run --project src/Hermes.DbWorker -- --db ./hermes.db --pipe hermesdb`
+2) 后端 API：`dotnet run --project src/Hermes.Server`
+3) 前端：`cd web && npm install && npm run dev`
+
+Docker Compose（可选，一键起前后端）：
+- 启动：`docker compose up --build`
+- Web：`http://localhost:8080`
+- API：`http://localhost:5289/swagger`
+- 停止：`docker compose down`
 
 ## 一键验收（推荐）
 
 - 全链路验收（后端 + 前端 build + e2e）：`./scripts/verify-all.sh`
   - 首次执行前可能需要：`chmod +x ./scripts/verify-all.sh`
-
-## 日志
-
-- 日志框架：Serilog（Console/File sinks）
-- 日志级别：`--log-level Debug`（可选：`Trace|Debug|Information|Warning|Error|Critical`）
-- JSON 日志：`--log-json`
-- 输出到文件：`--log-file ./logs/hermes-dbworker.log`
-- 环境变量：`HERMES_LOG_LEVEL=Debug`、`HERMES_LOG_JSON=1`
-  - 文件：`HERMES_LOG_FILE=./logs/hermes-dbworker.log`
+- 后端单测（单跑）：`dotnet test Hermes.sln -c Release`
 
 ## 文档
 
-- 项目总体方案：`项目计划.md`
-- 数据库详细方案：`数据库实现方案.md`
-- 业务与沙盘设计：`业务计划.md`
-- 后端开工顺序：`docs/后端开工清单.md`
-- 接口契约（前后端对齐）：`docs/接口契约.md`
-- 路网数据（GeoJSON + OSM 下载）：`docs/路网数据.md`
-- 测试与演示：`docs/测试与演示.md`
-- 代码导读（HermesDB）：`docs/代码导读.md`
+- 从这里开始：`docs/README.md`（文档索引与阅读路径）
+- 演示脚本：`docs/答辩速查.md`
+- 架构总览：`docs/架构总览.md`
+- 开发指南（调试/日志/常见问题）：`docs/开发指南.md`
+- 接口契约：`docs/接口契约.md`
 
-## 前后端（脚手架/预留）
+## 关键约定（全仓统一口径）
 
-- 后端：`src/Hermes.Server/README.md`
-- 前端：`web/README.md`、`web/前端设计.md`
+- 坐标系：WGS84（`lng/lat`）
+- BBox：`[south, west, north, east]`
+- 时间：Unix 毫秒（字段后缀 `Ms`）
+- HermesDB SQL 类型：`INT / DOUBLE / BOOL / STRING / DATETIME`（DATETIME=Unix 毫秒）
+
+## 其它入口（按需）
+
+- 后端说明：`src/Hermes.Server/README.md`
+- 前端说明：`web/README.md`、`web/前端设计.md`
+- 课程要求原文（不改）：`软件技术基础综合课程设计内容及要求.md`
