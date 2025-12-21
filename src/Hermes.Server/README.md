@@ -22,7 +22,9 @@
 ## 路网数据（GeoJSON）
 
 - 内置剧本默认路网路径：`data/roads/chengdu_roads_wgs84.geojson`
-- 若不存在，会自动回退到：`src/Hermes.Server/Assets/roads/chengdu_roads_wgs84.geojson`
+- 若不存在，会自动回退到：
+  - `Assets/roads/chengdu_roads_wgs84.geojson`（publish/docker 输出目录）
+  - `src/Hermes.Server/Assets/roads/chengdu_roads_wgs84.geojson`（源码目录）
 - 下载真实 OSM 路网：见 `docs/路网数据.md`（脚本：`scripts/osm/download_roads.py`）
 
 ## 运行方式
@@ -36,6 +38,9 @@
 
 ## 相关文档
 
+- 架构总览：`docs/架构总览.md`
+- 开发指南：`docs/开发指南.md`
+- 答辩演示脚本：`docs/答辩速查.md`
 - 后端开工顺序：`docs/后端开工清单.md`
 - 接口契约（Server ↔ Web）：`docs/接口契约.md`
 - 路网数据（GeoJSON + OSM 下载）：`docs/路网数据.md`
