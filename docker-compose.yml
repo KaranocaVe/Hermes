@@ -1,0 +1,35 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: hermes-backend:local
+    ports:
+      - "5289:5289"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://0.0.0.0:5289
+      HERMES_DB_PATH: /data/hermes.db
+      HERMES_PIPE_NAME: hermesdb
+    volumes:
+      - hermes_db:/data
+      - hermes_logs:/app/logs
+      # 可选：使用仓库内真实路网（若不挂载则自动回退到内置小路网）
+      # - ./data/roads:/app/data/roads:ro
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    image: hermes-web:local
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  hermes_db:
+  hermes_logs:
+
