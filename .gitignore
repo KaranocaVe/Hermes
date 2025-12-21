@@ -36,6 +36,12 @@ ehthumbs.db
 *.log
 *.tmp
 
+# Python cache
+__pycache__/
+.mypy_cache/
+.pytest_cache/
+*.pyc
+
 # Frontend (web/)
 web/node_modules/
 web/dist/
