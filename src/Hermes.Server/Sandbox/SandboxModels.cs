@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Hermes.Server.Domain;
 using Hermes.Server.Road;
 
 namespace Hermes.Server.Sandbox;
@@ -96,8 +97,8 @@ public sealed class NetworkEventModel
     public string? ForCategory { get; init; }
 
     public bool IsRoadEffect
-        => EventType is "RoadClosure" or "SpeedLimit" or "PriorityLane";
+        => EventType is NetworkEventTypes.RoadClosure or NetworkEventTypes.SpeedLimit or NetworkEventTypes.PriorityLane;
 
     public bool IsDroneEffect
-        => EventType is "NoFlyZone";
+        => EventType is NetworkEventTypes.NoFlyZone;
 }
