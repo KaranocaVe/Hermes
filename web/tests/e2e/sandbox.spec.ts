@@ -8,6 +8,8 @@ function installConsoleGuard(page: Page) {
   const isIgnorableWarning = (text: string) => {
     const plain = stripAnsi(text)
     if (plain.includes('[HeroUI]')) return true
+    if (plain.includes('crbug.com/242999')) return true
+    if (plain.includes('Automatic fallback to software WebGL has been deprecated')) return true
     if (plain.includes('GL Driver Message') && plain.includes('ReadPixels')) return true
     return false
   }
