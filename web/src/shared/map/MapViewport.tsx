@@ -158,6 +158,7 @@ export function MapViewport({
   const boxEndRef = useRef<{ x: number; y: number } | null>(null)
   const vehicleAnimRef = useRef<VehicleAnimState | null>(null)
   const vehicleRafRef = useRef<number | null>(null)
+  const vehiclesInitializedRef = useRef(false)
   const lastVehiclesRef = useRef<SandboxVehicleSnapshotDto[] | null>(null)
   const lastVehiclesRealMsRef = useRef<number | null>(null)
   const lastRoutesHashRef = useRef<string>('')
