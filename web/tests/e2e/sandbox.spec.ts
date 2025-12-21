@@ -901,20 +901,24 @@ test('entities panel: select item and follow vehicle', async ({ page }) => {
   await loadChengduScenarioOrSkip(page)
 
   await page.getByTestId('btn-step').click()
+  await expect(page.getByTestId('last-event')).toContainText('已单步推进', { timeout: 10_000 })
 
   let assignedVehicleId: number | null = null
   await expect
     .poll(
       async () => {
-        const item = await page.evaluate(async () => {
+        const vehicleId = await page.evaluate(async () => {
+          // 单步会推进 tick（派单在 tick 内执行）。若 1001 没抢到首批车辆，则多推进几次直到被派单。
+          await fetch('/api/sandbox/step', { method: 'POST' })
           const res = await fetch('/api/items/1001')
           if (!res.ok) return null
-          return (await res.json()) as { assignedVehicleId: number | null }
+          const item = (await res.json()) as { assignedVehicleId?: number | null }
+          return typeof item.assignedVehicleId === 'number' ? item.assignedVehicleId : null
         })
-        assignedVehicleId = item?.assignedVehicleId ?? null
-        return assignedVehicleId
+        assignedVehicleId = typeof vehicleId === 'number' ? vehicleId : null
+        return vehicleId
       },
-      { timeout: 15_000, intervals: [300, 600, 900] },
+      { timeout: 30_000, intervals: [300, 600, 900] },
     )
     .not.toBeNull()
 
