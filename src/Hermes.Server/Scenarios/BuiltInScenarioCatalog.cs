@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Hermes.Server.Domain;
 using Hermes.Server.Sandbox;
 
 namespace Hermes.Server.Scenarios;
@@ -48,16 +49,16 @@ public sealed class BuiltInScenarioCatalog : IScenarioCatalog
 
         var vehicles = new List<VehicleSeed>
         {
-            new(101, "面包车-01", "van", "idle", nodes[0].Lng, nodes[0].Lat, 38, 80, null, true),
-            new(102, "面包车-02", "van", "idle", nodes[0].Lng, nodes[0].Lat, 36, 80, null, true),
-            new(103, "面包车-03", "van", "idle", nodes[1].Lng, nodes[1].Lat, 40, 80, null, true),
-            new(104, "面包车-04", "van", "idle", nodes[1].Lng, nodes[1].Lat, 35, 80, null, true),
-            new(201, "卡车-01", "truck", "idle", nodes[10 - 1].Lng, nodes[10 - 1].Lat, 32, 500, null, true),
-            new(202, "卡车-02", "truck", "idle", nodes[10 - 1].Lng, nodes[10 - 1].Lat, 30, 500, null, true),
-            new(301, "骑手-01", "bike", "idle", nodes[3].Lng, nodes[3].Lat, 18, 15, null, true),
-            new(302, "骑手-02", "bike", "idle", nodes[3].Lng, nodes[3].Lat, 16, 15, null, true),
-            new(401, "无人机-01", "drone", "idle", nodes[7].Lng, nodes[7].Lat, 55, 5, null, true),
-            new(402, "无人机-02", "drone", "idle", nodes[8].Lng, nodes[8].Lat, 55, 5, null, true),
+            new(101, "面包车-01", "van", VehicleStatuses.Idle, nodes[0].Lng, nodes[0].Lat, 38, 80, null, true),
+            new(102, "面包车-02", "van", VehicleStatuses.Idle, nodes[0].Lng, nodes[0].Lat, 36, 80, null, true),
+            new(103, "面包车-03", "van", VehicleStatuses.Idle, nodes[1].Lng, nodes[1].Lat, 40, 80, null, true),
+            new(104, "面包车-04", "van", VehicleStatuses.Idle, nodes[1].Lng, nodes[1].Lat, 35, 80, null, true),
+            new(201, "卡车-01", "truck", VehicleStatuses.Idle, nodes[10 - 1].Lng, nodes[10 - 1].Lat, 32, 500, null, true),
+            new(202, "卡车-02", "truck", VehicleStatuses.Idle, nodes[10 - 1].Lng, nodes[10 - 1].Lat, 30, 500, null, true),
+            new(301, "骑手-01", "bike", VehicleStatuses.Idle, nodes[3].Lng, nodes[3].Lat, 18, 15, null, true),
+            new(302, "骑手-02", "bike", VehicleStatuses.Idle, nodes[3].Lng, nodes[3].Lat, 16, 15, null, true),
+            new(401, "无人机-01", "drone", VehicleStatuses.Idle, nodes[7].Lng, nodes[7].Lat, 55, 5, null, true),
+            new(402, "无人机-02", "drone", VehicleStatuses.Idle, nodes[8].Lng, nodes[8].Lat, 55, 5, null, true),
         };
 
         // 生成一些初始订单（固定随机种子，保证可复现）。
@@ -65,19 +66,19 @@ public sealed class BuiltInScenarioCatalog : IScenarioCatalog
         var items = new List<ItemSeed>();
         var nextItemId = 1001;
 
-	        // 医疗急单：仓库 -> 医院（短 deadline → 高 priority / FASTEST）
-	        for (var i = 0; i < 6; i++)
-	        {
+        // 医疗急单：仓库 -> 医院（短 deadline → 高 priority / FASTEST）
+        for (var i = 0; i < 6; i++)
+        {
             var from = rng.Next(0, 2) == 0 ? 1 : 2;
             var to = rng.Next(0, 2) == 0 ? 3 : 4;
             var deadline = baseTimeMs + (30 + i * 5) * 60_000L;
             var weightKg = 2.0 + i * 0.3;
             var declaredValue = 5000 + i * 200;
-            var decision = ItemDispatchingPolicy.Decide(baseTimeMs, deadline, weightKg, declaredValue, category: "medical", allowAir: false);
+            var decision = ItemDispatchingPolicy.Decide(baseTimeMs, deadline, weightKg, declaredValue, category: ItemCategories.Medical, allowAir: false);
             items.Add(new ItemSeed(
                 nextItemId++,
                 $"应急药品#{i + 1}",
-                "medical",
+                ItemCategories.Medical,
                 from,
                 to,
                 AllowAir: false,
@@ -86,61 +87,61 @@ public sealed class BuiltInScenarioCatalog : IScenarioCatalog
                 DeclaredValue: declaredValue,
                 Priority: decision.Priority,
                 PlanType: decision.PlanType,
-                Status: "created",
-	                AssignedVehicleId: null,
-	                RouteJson: null));
-	        }
+                Status: ItemStatuses.Created,
+                AssignedVehicleId: null,
+                RouteJson: null));
+        }
 
-	        // 无人机急送：仓库 -> 医院（轻量高价值 → AIR_ONLY；禁飞时落地跑，解除后重新起飞）
-	        for (var i = 0; i < 2; i++)
-	        {
-	            var from = rng.Next(0, 2) == 0 ? 1 : 2;
-	            var to = rng.Next(0, 2) == 0 ? 3 : 4;
-	            var deadline = baseTimeMs + (25 + i * 5) * 60_000L;
-                var weightKg = 1.2 + i * 0.4;
-                var declaredValue = 8000 + i * 500;
-                var decision = ItemDispatchingPolicy.Decide(baseTimeMs, deadline, weightKg, declaredValue, category: "medical", allowAir: true);
-	            items.Add(new ItemSeed(
-	                nextItemId++,
-	                $"无人机急送#{i + 1}",
-	                "medical",
-	                from,
-	                to,
-	                AllowAir: true,
-	                DeadlineAtMs: deadline,
-	                WeightKg: weightKg,
-	                DeclaredValue: declaredValue,
-	                Priority: decision.Priority,
-	                PlanType: decision.PlanType,
-	                Status: "created",
-	                AssignedVehicleId: null,
-	                RouteJson: null));
-	        }
+        // 无人机急送：仓库 -> 医院（轻量高价值 → AIR_ONLY；禁飞时落地跑，解除后重新起飞）
+        for (var i = 0; i < 2; i++)
+        {
+            var from = rng.Next(0, 2) == 0 ? 1 : 2;
+            var to = rng.Next(0, 2) == 0 ? 3 : 4;
+            var deadline = baseTimeMs + (25 + i * 5) * 60_000L;
+            var weightKg = 1.2 + i * 0.4;
+            var declaredValue = 8000 + i * 500;
+            var decision = ItemDispatchingPolicy.Decide(baseTimeMs, deadline, weightKg, declaredValue, category: ItemCategories.Medical, allowAir: true);
+            items.Add(new ItemSeed(
+                nextItemId++,
+                $"无人机急送#{i + 1}",
+                ItemCategories.Medical,
+                from,
+                to,
+                AllowAir: true,
+                DeadlineAtMs: deadline,
+                WeightKg: weightKg,
+                DeclaredValue: declaredValue,
+                Priority: decision.Priority,
+                PlanType: decision.PlanType,
+                Status: ItemStatuses.Created,
+                AssignedVehicleId: null,
+                RouteJson: null));
+        }
 
-	        // 场馆补给：集散 -> 场馆（中 deadline）
-	        for (var i = 0; i < 10; i++)
-	        {
+        // 场馆补给：集散 -> 场馆（中 deadline）
+        for (var i = 0; i < 10; i++)
+        {
             var deadline = baseTimeMs + (60 + i * 6) * 60_000L;
             var weightKg = 8 + rng.NextDouble() * 12;
             var declaredValue = 800 + rng.NextDouble() * 1200;
             var allowAir = rng.NextDouble() < 0.2 && weightKg <= ItemDispatchingSettings.Default.MaxAirWeightKg;
-            var decision = ItemDispatchingPolicy.Decide(baseTimeMs, deadline, weightKg, declaredValue, category: "venue", allowAir);
+            var decision = ItemDispatchingPolicy.Decide(baseTimeMs, deadline, weightKg, declaredValue, category: ItemCategories.Venue, allowAir: allowAir);
             items.Add(new ItemSeed(
                 nextItemId++,
                 $"场馆补给#{i + 1}",
-                "venue",
+                ItemCategories.Venue,
                 10,
                 7,
                 AllowAir: allowAir,
                 DeadlineAtMs: deadline,
-	                WeightKg: weightKg,
-	                DeclaredValue: declaredValue,
-	                Priority: decision.Priority,
-	                PlanType: decision.PlanType,
-	                Status: "created",
-	                AssignedVehicleId: null,
-	                RouteJson: null));
-	        }
+                WeightKg: weightKg,
+                DeclaredValue: declaredValue,
+                Priority: decision.Priority,
+                PlanType: decision.PlanType,
+                Status: ItemStatuses.Created,
+                AssignedVehicleId: null,
+                RouteJson: null));
+        }
 
         // 应急物资：仓库/集散 -> 安置点/应急点
         var reliefTargets = new[] { 5, 6, 11 };
@@ -157,11 +158,11 @@ public sealed class BuiltInScenarioCatalog : IScenarioCatalog
             var weightKg = 5 + rng.NextDouble() * 30;
             var declaredValue = 300 + rng.NextDouble() * 800;
             var allowAir = rng.NextDouble() < 0.15 && weightKg <= ItemDispatchingSettings.Default.MaxAirWeightKg;
-            var decision = ItemDispatchingPolicy.Decide(baseTimeMs, deadline, weightKg, declaredValue, category: "relief", allowAir);
+            var decision = ItemDispatchingPolicy.Decide(baseTimeMs, deadline, weightKg, declaredValue, category: ItemCategories.Relief, allowAir);
             items.Add(new ItemSeed(
                 nextItemId++,
                 $"应急物资#{i + 1}",
-                "relief",
+                ItemCategories.Relief,
                 from,
                 to,
                 AllowAir: allowAir,
@@ -170,7 +171,7 @@ public sealed class BuiltInScenarioCatalog : IScenarioCatalog
                 DeclaredValue: declaredValue,
                 Priority: decision.Priority,
                 PlanType: decision.PlanType,
-                Status: "created",
+                Status: ItemStatuses.Created,
                 AssignedVehicleId: null,
                 RouteJson: null));
         }
@@ -178,29 +179,29 @@ public sealed class BuiltInScenarioCatalog : IScenarioCatalog
         // 固定事件卡（E1–E6），方便演示与 e2e。
         var events = new List<NetworkEventSeed>
         {
-            new(2001, "暴雨积水（封路）", "RoadClosure",
+            new(2001, "暴雨积水（封路）", NetworkEventTypes.RoadClosure,
                 ScopeJson: JsonSerializer.Serialize(new { type = "bbox", bbox = new[] { 30.635, 104.045, 30.655, 104.072 } }),
                 ParamsJson: JsonSerializer.Serialize(new { enabled = true, timeFactor = 1.0, costFactor = 1.0 }, JsonOptions),
                 Active: false),
-            new(2002, "交通拥堵（限速）", "SpeedLimit",
+            new(2002, "交通拥堵（限速）", NetworkEventTypes.SpeedLimit,
                 ScopeJson: JsonSerializer.Serialize(new { type = "bbox", bbox = new[] { 30.665, 104.030, 30.690, 104.060 } }),
                 ParamsJson: JsonSerializer.Serialize(new { enabled = true, timeFactor = 2.5, costFactor = 1.0 }, JsonOptions),
                 Active: false),
-            new(2003, "医疗急单波次", "NewOrders",
+            new(2003, "医疗急单波次", NetworkEventTypes.NewOrders,
                 ScopeJson: JsonSerializer.Serialize(new { type = "global" }),
-                ParamsJson: JsonSerializer.Serialize(new { enabled = true, kind = "medical", count = 3, deadlineMinutes = 45 }, JsonOptions),
+                ParamsJson: JsonSerializer.Serialize(new { enabled = true, kind = ItemCategories.Medical, count = 3, deadlineMinutes = 45 }, JsonOptions),
                 Active: false),
-            new(2004, "应急通道（医疗优先）", "PriorityLane",
+            new(2004, "应急通道（医疗优先）", NetworkEventTypes.PriorityLane,
                 ScopeJson: JsonSerializer.Serialize(new { type = "bbox", bbox = new[] { 30.640, 104.055, 30.675, 104.085 } }),
-                ParamsJson: JsonSerializer.Serialize(new { enabled = true, forCategory = "medical", timeFactor = 0.7 }, JsonOptions),
+                ParamsJson: JsonSerializer.Serialize(new { enabled = true, forCategory = ItemCategories.Medical, timeFactor = 0.7 }, JsonOptions),
                 Active: false),
-            new(2005, "无人机禁飞", "NoFlyZone",
+            new(2005, "无人机禁飞", NetworkEventTypes.NoFlyZone,
                 ScopeJson: JsonSerializer.Serialize(new { type = "bbox", bbox = new[] { 30.670, 104.080, 30.705, 104.110 } }),
                 ParamsJson: JsonSerializer.Serialize(new { enabled = true }, JsonOptions),
                 Active: false),
-            new(2006, "场馆补给波次", "NewOrders",
+            new(2006, "场馆补给波次", NetworkEventTypes.NewOrders,
                 ScopeJson: JsonSerializer.Serialize(new { type = "global" }),
-                ParamsJson: JsonSerializer.Serialize(new { enabled = true, kind = "venue", count = 5, deadlineMinutes = 120 }, JsonOptions),
+                ParamsJson: JsonSerializer.Serialize(new { enabled = true, kind = ItemCategories.Venue, count = 5, deadlineMinutes = 120 }, JsonOptions),
                 Active: false),
         };
 
