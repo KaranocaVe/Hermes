@@ -1,29 +1,29 @@
-namespace Hermes.Storage.Tests;
-
-internal sealed class TempDb : IDisposable
+namespace Hermes.Storage.Tests
 {
-    public TempDb()
+    internal sealed class TempDb : IDisposable
     {
-        Root = Path.Combine(Path.GetTempPath(), "HermesTests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(Root);
-        DbPath = Path.Combine(Root, "hermes.db");
-    }
-
-    public string Root { get; }
-    public string DbPath { get; }
-
-    public void Dispose()
-    {
-        try
+        public TempDb()
         {
-            if (Directory.Exists(Root))
-            {
-                Directory.Delete(Root, recursive: true);
-            }
+            Root = Path.Combine(Path.GetTempPath(), "HermesTests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(Root);
+            DbPath = Path.Combine(Root, "hermes.db");
         }
-        catch
+
+        public string Root { get; }
+        public string DbPath { get; }
+
+        public void Dispose()
         {
+            try
+            {
+                if (Directory.Exists(Root))
+                {
+                    Directory.Delete(Root, true);
+                }
+            }
+            catch
+            {
+            }
         }
     }
 }
-
