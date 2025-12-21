@@ -96,6 +96,24 @@ public sealed class ItemDispatchingPolicyTests
     }
 
     [Fact]
+    public void ChoosePlanType_Settings_ShouldAffectAirOnlyDecision()
+    {
+        const long sim = 1730000000000;
+        var settings = new ItemDispatchingSettings(MaxAirWeightKg: 0.9, AirOnlyMinDeclaredValue: 8000, AirOnlyMinValueDensity: 2500);
+
+        var plan = ItemDispatchingPolicy.ChoosePlanType(
+            simTimeMs: sim,
+            deadlineAtMs: sim + 20 * 60_000L,
+            weightKg: 1.2,
+            declaredValue: 9000,
+            category: "medical",
+            allowAir: true,
+            settings: settings);
+
+        Assert.NotEqual("AIR_ONLY", plan);
+    }
+
+    [Fact]
     public void ChoosePlanType_ShouldNotReturnAirOnly_WhenNotAllowed()
     {
         const long sim = 1730000000000;
