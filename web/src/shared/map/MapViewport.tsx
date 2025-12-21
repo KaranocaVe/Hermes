@@ -1549,6 +1549,25 @@ export function MapViewport({
     lastVehiclesRef.current = snapshot.vehicles
     lastVehiclesRealMsRef.current = now
 
+    if (!vehiclesInitializedRef.current) {
+      const fc: FeatureCollection = {
+        type: 'FeatureCollection',
+        features: snapshot.vehicles.map((v) => ({
+          type: 'Feature',
+          id: v.id,
+          geometry: { type: 'Point', coordinates: [v.lng, v.lat] },
+          properties: {
+            id: v.id,
+            status: v.status,
+            currentItemId: v.currentItemId,
+            selected: v.id === selectedVehicleIdRef.current,
+          },
+        })),
+      }
+      vehiclesSource.setData(fc as never)
+      vehiclesInitializedRef.current = true
+    }
+
     if (!vehicleRafRef.current) {
       vehicleRafRef.current = requestAnimationFrame(renderVehiclesFrame)
     }
