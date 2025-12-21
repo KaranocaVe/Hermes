@@ -33,20 +33,13 @@ public sealed class ScenariosController : ControllerBase
     [HttpPost("load/{scenarioId:int}")]
     public async Task<ActionResult<LoadScenarioResponse>> Load([FromRoute] int scenarioId, CancellationToken cancellationToken)
     {
-        try
+        await _sandbox.PauseAsync(cancellationToken).ConfigureAwait(false);
+        var result = await _manager.LoadAsync(scenarioId, cancellationToken).ConfigureAwait(false);
+        var scenario = _manager.CurrentScenario;
+        if (scenario is not null)
         {
-            await _sandbox.PauseAsync(cancellationToken).ConfigureAwait(false);
-            var result = await _manager.LoadAsync(scenarioId, cancellationToken).ConfigureAwait(false);
-            var scenario = _manager.CurrentScenario;
-            if (scenario is not null)
-            {
-                await _sandbox.ResetFromScenarioAsync(scenario, cancellationToken).ConfigureAwait(false);
-            }
-            return Ok(new LoadScenarioResponse(result.ScenarioId, result.Bbox, result.Stats, result.Message));
+            await _sandbox.ResetFromScenarioAsync(scenario, cancellationToken).ConfigureAwait(false);
         }
-        catch (InvalidOperationException ex)
-        {
-            return Problem(title: "请求错误", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
-        }
+        return Ok(new LoadScenarioResponse(result.ScenarioId, result.Bbox, result.Stats, result.Message));
     }
 }

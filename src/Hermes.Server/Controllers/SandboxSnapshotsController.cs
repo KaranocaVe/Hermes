@@ -18,17 +18,7 @@ public sealed class SandboxSnapshotsController : ControllerBase
 
     [HttpPost]
     public async Task<ActionResult<SandboxSnapshotMetaDto>> Create([FromBody] CreateSnapshotRequest? request, CancellationToken cancellationToken)
-    {
-        try
-        {
-            var meta = await _sandbox.CreateSnapshotAsync(request?.Name, request?.Kind, cancellationToken).ConfigureAwait(false);
-            return Ok(meta);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Problem(title: "请求错误", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
-        }
-    }
+        => Ok(await _sandbox.CreateSnapshotAsync(request?.Name, request?.Kind, cancellationToken).ConfigureAwait(false));
 
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<SandboxSnapshotMetaDto>>> List([FromQuery] int? scenarioId, [FromQuery] int? limit, CancellationToken cancellationToken)
@@ -63,19 +53,8 @@ public sealed class SandboxSnapshotsController : ControllerBase
     [HttpPost("{id}/restore")]
     public async Task<ActionResult<SandboxSnapshotDto>> Restore([FromRoute] string id, [FromBody] RestoreSnapshotRequest? request, CancellationToken cancellationToken)
     {
-        try
-        {
-            var resume = request?.Resume ?? false;
-            var resetLogs = request?.ResetLogs ?? true;
-            return Ok(await _sandbox.RestoreSnapshotAsync(id, resume, resetLogs, cancellationToken).ConfigureAwait(false));
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Problem(title: "请求错误", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
-        }
-        catch (ArgumentException ex)
-        {
-            return Problem(title: "请求错误", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
-        }
+        var resume = request?.Resume ?? false;
+        var resetLogs = request?.ResetLogs ?? true;
+        return Ok(await _sandbox.RestoreSnapshotAsync(id, resume, resetLogs, cancellationToken).ConfigureAwait(false));
     }
 }

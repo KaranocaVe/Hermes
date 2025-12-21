@@ -23,19 +23,11 @@ public sealed class DemoController : ControllerBase
     [HttpPost("start")]
     public async Task<ActionResult<DemoStartResult>> Start([FromBody] StartRequest? request, CancellationToken cancellationToken)
     {
-        try
-        {
-            var scenarioId = request?.ScenarioId ?? 1;
-            return Ok(await _director.StartAsync(scenarioId, cancellationToken).ConfigureAwait(false));
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Problem(title: "请求错误", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
-        }
+        var scenarioId = request?.ScenarioId ?? 1;
+        return Ok(await _director.StartAsync(scenarioId, cancellationToken).ConfigureAwait(false));
     }
 
     [HttpPost("stop")]
     public async Task<ActionResult<DemoStatus>> Stop(CancellationToken cancellationToken)
         => Ok(await _director.StopAsync(cancellationToken).ConfigureAwait(false));
 }
-

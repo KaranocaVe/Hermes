@@ -52,29 +52,11 @@ public sealed class ItemsController : ControllerBase
 
     [HttpPost("{itemId:int}/cancel")]
     public async Task<ActionResult<SandboxSnapshotDto>> Cancel([FromRoute] int itemId, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return Ok(await _sandbox.CancelItemAsync(itemId, cancellationToken).ConfigureAwait(false));
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Problem(title: "请求错误", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
-        }
-    }
+        => Ok(await _sandbox.CancelItemAsync(itemId, cancellationToken).ConfigureAwait(false));
 
     public sealed record RerouteRequest(string? PlanType);
 
     [HttpPost("{itemId:int}/reroute")]
     public async Task<ActionResult<SandboxSnapshotDto>> Reroute([FromRoute] int itemId, [FromBody] RerouteRequest? request, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return Ok(await _sandbox.RerouteItemAsync(itemId, request?.PlanType, cancellationToken).ConfigureAwait(false));
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Problem(title: "请求错误", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
-        }
-    }
+        => Ok(await _sandbox.RerouteItemAsync(itemId, request?.PlanType, cancellationToken).ConfigureAwait(false));
 }

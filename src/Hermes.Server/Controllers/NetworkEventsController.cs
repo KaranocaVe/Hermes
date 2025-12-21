@@ -29,46 +29,21 @@ public sealed class NetworkEventsController : ControllerBase
     [HttpPost("{id:int}/trigger")]
     public async Task<ActionResult<TriggerResponse>> Trigger([FromRoute] int id, [FromBody] TriggerRequest? request, CancellationToken cancellationToken)
     {
-        try
-        {
-            var result = await _sandbox.TriggerNetworkEventAsync(id, request?.DurationMs, cancellationToken).ConfigureAwait(false);
-            return Ok(new TriggerResponse(result.AffectedItemIds, result.ReroutedItemIds, result.CreatedItemIds));
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Problem(title: "请求错误", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
-        }
+        var result = await _sandbox.TriggerNetworkEventAsync(id, request?.DurationMs, cancellationToken).ConfigureAwait(false);
+        return Ok(new TriggerResponse(result.AffectedItemIds, result.ReroutedItemIds, result.CreatedItemIds));
     }
 
     [HttpPost("{id:int}/deactivate")]
     public async Task<ActionResult<TriggerResponse>> Deactivate([FromRoute] int id, CancellationToken cancellationToken)
     {
-        try
-        {
-            var result = await _sandbox.DeactivateNetworkEventAsync(id, cancellationToken).ConfigureAwait(false);
-            return Ok(new TriggerResponse(result.AffectedItemIds, result.ReroutedItemIds, result.CreatedItemIds));
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Problem(title: "请求错误", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
-        }
+        var result = await _sandbox.DeactivateNetworkEventAsync(id, cancellationToken).ConfigureAwait(false);
+        return Ok(new TriggerResponse(result.AffectedItemIds, result.ReroutedItemIds, result.CreatedItemIds));
     }
 
     [HttpPost("box/road-closure")]
     public async Task<ActionResult<CreateBoxRoadClosureResponse>> CreateBoxRoadClosure([FromBody] CreateBoxRoadClosureRequest request, CancellationToken cancellationToken)
     {
-        try
-        {
-            var result = await _sandbox.CreateBoxRoadClosureAsync(request.Bbox, request.DurationMs, cancellationToken).ConfigureAwait(false);
-            return Ok(new CreateBoxRoadClosureResponse(result.EventId, result.AffectedItemIds, result.ReroutedItemIds, result.CreatedItemIds));
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Problem(title: "请求错误", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
-        }
-        catch (ArgumentOutOfRangeException ex)
-        {
-            return Problem(title: "请求错误", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
-        }
+        var result = await _sandbox.CreateBoxRoadClosureAsync(request.Bbox, request.DurationMs, cancellationToken).ConfigureAwait(false);
+        return Ok(new CreateBoxRoadClosureResponse(result.EventId, result.AffectedItemIds, result.ReroutedItemIds, result.CreatedItemIds));
     }
 }

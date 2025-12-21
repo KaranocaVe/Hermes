@@ -20,16 +20,7 @@ public sealed class SandboxController : ControllerBase
 
     [HttpPost("start")]
     public async Task<ActionResult<SandboxSnapshotDto>> Start(CancellationToken cancellationToken)
-    {
-        try
-        {
-            return Ok(await _sandbox.StartAsync(cancellationToken).ConfigureAwait(false));
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Problem(title: "请求错误", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
-        }
-    }
+        => Ok(await _sandbox.StartAsync(cancellationToken).ConfigureAwait(false));
 
     [HttpPost("pause")]
     public async Task<ActionResult<SandboxSnapshotDto>> Pause(CancellationToken cancellationToken)
@@ -43,16 +34,7 @@ public sealed class SandboxController : ControllerBase
 
     [HttpPost("speed")]
     public async Task<ActionResult<SandboxSnapshotDto>> Speed([FromBody] SetSpeedRequest request, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return Ok(await _sandbox.SetSpeedAsync(request.TimeScale, cancellationToken).ConfigureAwait(false));
-        }
-        catch (ArgumentOutOfRangeException ex)
-        {
-            return Problem(title: "请求错误", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
-        }
-    }
+        => Ok(await _sandbox.SetSpeedAsync(request.TimeScale, cancellationToken).ConfigureAwait(false));
 
     [HttpGet("routing-settings")]
     public ActionResult<SandboxRoutingSettingsDto> RoutingSettings()
@@ -62,16 +44,7 @@ public sealed class SandboxController : ControllerBase
 
     [HttpPost("routing-settings")]
     public ActionResult<SandboxRoutingSettingsDto> SetRoutingSettings([FromBody] SetRoutingSettingsRequest request)
-    {
-        try
-        {
-            return Ok(_sandbox.SetBestDistancePenaltySecondsPerKm(request.BestDistancePenaltySecondsPerKm));
-        }
-        catch (ArgumentOutOfRangeException ex)
-        {
-            return Problem(title: "请求错误", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
-        }
-    }
+        => Ok(_sandbox.SetBestDistancePenaltySecondsPerKm(request.BestDistancePenaltySecondsPerKm));
 
     [HttpGet("dispatch-settings")]
     public ActionResult<SandboxDispatchSettingsDto> DispatchSettings()
@@ -81,20 +54,11 @@ public sealed class SandboxController : ControllerBase
 
     [HttpPost("dispatch-settings")]
     public ActionResult<SandboxDispatchSettingsDto> SetDispatchSettings([FromBody] SetDispatchSettingsRequest request)
-    {
-        try
-        {
-            return Ok(_sandbox.SetDispatchSettings(
-                request.MaxAirWeightKg,
-                request.AirOnlyMinDeclaredValue,
-                request.AirOnlyMinValueDensity,
-                request.RecomputeCreatedItems));
-        }
-        catch (ArgumentOutOfRangeException ex)
-        {
-            return Problem(title: "请求错误", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
-        }
-    }
+        => Ok(_sandbox.SetDispatchSettings(
+            request.MaxAirWeightKg,
+            request.AirOnlyMinDeclaredValue,
+            request.AirOnlyMinValueDensity,
+            request.RecomputeCreatedItems));
 
     [HttpGet("snapshot")]
     public ActionResult<SandboxSnapshotDto> Snapshot() => Ok(_sandbox.GetSnapshot());

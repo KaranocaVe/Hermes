@@ -3,6 +3,7 @@ using System.Text.Json;
 using Hermes.Protocol;
 using Hermes.Server.Demo;
 using Hermes.Server.Db;
+using Hermes.Server.Infrastructure;
 using Hermes.Server.Road;
 using Hermes.Server.Scenarios;
 using Hermes.Server.Sandbox;
@@ -31,8 +32,9 @@ public class Program
                 .Enrich.FromLogContext();
         });
 
-        // --- 服务注册（不包含任何业务 Service） ---
+        // --- 服务注册 ---
         builder.Services.AddProblemDetails();
+        builder.Services.AddExceptionHandler<HermesApiExceptionHandler>();
         builder.Services.AddControllers().AddJsonOptions(options =>
         {
             options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;

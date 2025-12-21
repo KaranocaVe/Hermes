@@ -1,5 +1,4 @@
 using Hermes.Core;
-using Hermes.Client;
 using Hermes.Server.Db;
 using Microsoft.AspNetCore.Mvc;
 
@@ -10,12 +9,10 @@ namespace Hermes.Server.Controllers;
 public sealed class SqlController : ControllerBase
 {
     private readonly IHermesDbSession _db;
-    private readonly ILogger<SqlController> _logger;
 
-    public SqlController(IHermesDbSession db, ILogger<SqlController> logger)
+    public SqlController(IHermesDbSession db)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
-        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
     public sealed record ExecuteSqlRequest(string Sql);
@@ -31,16 +28,7 @@ public sealed class SqlController : ControllerBase
             return Problem(title: "请求错误", detail: "必须提供 sql。", statusCode: StatusCodes.Status400BadRequest);
         }
 
-        try
-        {
-            var result = await _db.ExecuteSqlAsync(request.Sql, cancellationToken).ConfigureAwait(false);
-            return Ok(new ExecuteSqlResponse(true, result.AffectedRows, result.Message, result.ResultSet));
-        }
-        catch (HermesDbException ex)
-        {
-            _logger.LogWarning(ex, "HermesDB SQL failed (code={Code})", ex.Code);
-            var pd = HermesDbProblemDetails.FromException(ex);
-            return StatusCode(pd.Status ?? StatusCodes.Status500InternalServerError, pd);
-        }
+        var result = await _db.ExecuteSqlAsync(request.Sql, cancellationToken).ConfigureAwait(false);
+        return Ok(new ExecuteSqlResponse(true, result.AffectedRows, result.Message, result.ResultSet));
     }
 }
