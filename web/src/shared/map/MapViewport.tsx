@@ -1318,6 +1318,7 @@ export function MapViewport({
 
         features.push({
           type: 'Feature',
+          id: toV.id,
           geometry: { type: 'Point', coordinates: [lng, lat] },
           properties: {
             id: toV.id,
