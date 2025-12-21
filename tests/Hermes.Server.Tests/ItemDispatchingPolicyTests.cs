@@ -87,7 +87,7 @@ public sealed class ItemDispatchingPolicyTests
         var plan = ItemDispatchingPolicy.ChoosePlanType(
             simTimeMs: sim,
             deadlineAtMs: sim + 20 * 60_000L,
-            weightKg: ItemDispatchingPolicy.MaxAirWeightKg + 0.1,
+            weightKg: ItemDispatchingSettings.Default.MaxAirWeightKg + 0.1,
             declaredValue: 9000,
             category: "medical",
             allowAir: true);

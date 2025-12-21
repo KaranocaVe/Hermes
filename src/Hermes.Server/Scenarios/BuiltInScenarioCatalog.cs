@@ -123,7 +123,7 @@ public sealed class BuiltInScenarioCatalog : IScenarioCatalog
             var deadline = baseTimeMs + (60 + i * 6) * 60_000L;
             var weightKg = 8 + rng.NextDouble() * 12;
             var declaredValue = 800 + rng.NextDouble() * 1200;
-            var allowAir = rng.NextDouble() < 0.2 && weightKg <= ItemDispatchingPolicy.MaxAirWeightKg;
+            var allowAir = rng.NextDouble() < 0.2 && weightKg <= ItemDispatchingSettings.Default.MaxAirWeightKg;
             var decision = ItemDispatchingPolicy.Decide(baseTimeMs, deadline, weightKg, declaredValue, category: "venue", allowAir);
             items.Add(new ItemSeed(
                 nextItemId++,
@@ -156,7 +156,7 @@ public sealed class BuiltInScenarioCatalog : IScenarioCatalog
             var deadline = baseTimeMs + (90 + i * 10) * 60_000L;
             var weightKg = 5 + rng.NextDouble() * 30;
             var declaredValue = 300 + rng.NextDouble() * 800;
-            var allowAir = rng.NextDouble() < 0.15 && weightKg <= ItemDispatchingPolicy.MaxAirWeightKg;
+            var allowAir = rng.NextDouble() < 0.15 && weightKg <= ItemDispatchingSettings.Default.MaxAirWeightKg;
             var decision = ItemDispatchingPolicy.Decide(baseTimeMs, deadline, weightKg, declaredValue, category: "relief", allowAir);
             items.Add(new ItemSeed(
                 nextItemId++,
