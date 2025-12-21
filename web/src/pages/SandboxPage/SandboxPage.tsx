@@ -28,7 +28,7 @@ import {
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import dayjs from 'dayjs'
-import type { VehiclePositionEventDto } from '@/shared/api/types'
+import type { Bbox, VehiclePositionEventDto } from '@/shared/api/types'
 
 import styles from '@/pages/SandboxPage/SandboxPage.module.css'
 import { EntitiesPanel } from '@/features/entities/EntitiesPanel'
@@ -61,6 +61,7 @@ function connectionPillClass(status: string) {
 }
 
 export function SandboxPage() {
+  const queryClient = useQueryClient()
   const scenarioId = useSandboxStore((s) => s.scenarioId)
   const bbox = useSandboxStore((s) => s.bbox)
   const snapshot = useSandboxStore((s) => s.snapshot)
@@ -89,6 +90,7 @@ export function SandboxPage() {
   const [timelineOpen, setTimelineOpen] = useState(false)
   const [replayOpen, setReplayOpen] = useState(false)
   const [scenarioPickerOpen, setScenarioPickerOpen] = useState(false)
+  const [boxSelectOpen, setBoxSelectOpen] = useState(false)
   const [replayOverlay, setReplayOverlay] = useState({
     enabled: false,
     vehicleId: null as number | null,
@@ -193,6 +195,15 @@ export function SandboxPage() {
     onError: (e) => toast.error(e instanceof ApiError ? e.message : String(e)),
   })
 
+  const createBoxRoadClosureMutation = useMutation({
+    mutationFn: (selectedBbox: Bbox) => hermesApi.createBoxRoadClosure(selectedBbox, null),
+    onSuccess: (res) => {
+      toast.success(`已创建封路：影响=${res.affectedItemIds.length}，重算=${res.reroutedItemIds.length}`)
+      queryClient.invalidateQueries({ queryKey: ['network-events', scenarioId] })
+    },
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : String(e)),
+  })
+
   const latestEvents = useMemo(() => snapshot?.latestEvents ?? [], [snapshot])
   const isRunning = snapshot?.running ?? false
   const simTimeMs = snapshot?.simTimeMs ?? null
@@ -228,6 +239,7 @@ export function SandboxPage() {
   const entitiesOpenRef = useRef(entitiesOpen)
   const actionsOpenRef = useRef(actionsOpen)
   const timelineOpenRef = useRef(timelineOpen)
+  const boxSelectOpenRef = useRef(boxSelectOpen)
   const startPendingRef = useRef(startMutation.isPending)
   const pausePendingRef = useRef(pauseMutation.isPending)
   const startMutateRef = useRef(startMutation.mutate)
@@ -286,6 +298,10 @@ export function SandboxPage() {
   useEffect(() => {
     timelineOpenRef.current = timelineOpen
   }, [timelineOpen])
+
+  useEffect(() => {
+    boxSelectOpenRef.current = boxSelectOpen
+  }, [boxSelectOpen])
 
   useEffect(() => {
     startPendingRef.current = startMutation.isPending
@@ -370,6 +386,12 @@ export function SandboxPage() {
           e.preventDefault()
           entitiesOpenRef.current = false
           setEntitiesOpen(false)
+          return
+        }
+        if (boxSelectOpenRef.current) {
+          e.preventDefault()
+          boxSelectOpenRef.current = false
+          setBoxSelectOpen(false)
           return
         }
         if (selectedItemIdRef.current || selectedVehicleIdRef.current || selectedNodeIdRef.current) {
@@ -491,6 +513,20 @@ export function SandboxPage() {
         onSelectItemId={onSelectItemIdFromMap}
         onSelectVehicleId={onSelectVehicleIdFromMap}
         onSelectNodeId={onSelectNodeIdFromMap}
+        boxSelectEnabled={boxSelectOpen}
+        onBoxSelectBbox={(selectedBbox) => {
+          setBoxSelectOpen(false)
+          if (!scenarioId) {
+            toast.error('请先载入剧本。')
+            return
+          }
+          if (replayOverlay.enabled) {
+            toast.error('回放模式下不可封路。')
+            return
+          }
+          if (createBoxRoadClosureMutation.isPending) return
+          createBoxRoadClosureMutation.mutate(selectedBbox)
+        }}
       />
 
       <div className={`${styles.hudLayer} ${actionsOpen ? '' : styles.hudLayerNoRight} ${denseHud ? styles.hudLayerDense : ''}`}>
@@ -542,6 +578,34 @@ export function SandboxPage() {
                       </Button>
                     </Tooltip.Trigger>
                     <Tooltip.Content>{actionsOpen ? '隐藏事件/快照（Ctrl+A）' : '显示事件/快照（Ctrl+A）'}</Tooltip.Content>
+                  </Tooltip>
+                  <Tooltip>
+                    <Tooltip.Trigger asChild>
+                      <Button
+                        size="sm"
+                        variant={boxSelectOpen ? 'primary' : 'secondary'}
+                        isIconOnly
+                        onPress={() => {
+                          if (!scenarioId) {
+                            toast.error('请先载入剧本。')
+                            return
+                          }
+                          if (replayOverlay.enabled) {
+                            toast.error('回放模式下不可封路。')
+                            return
+                          }
+                          const next = !boxSelectOpen
+                          setBoxSelectOpen(next)
+                        }}
+                        aria-label={boxSelectOpen ? '退出框选封路' : '框选封路'}
+                        aria-pressed={boxSelectOpen}
+                        data-testid="toggle-box-closure"
+                        isDisabled={createBoxRoadClosureMutation.isPending}
+                      >
+                        <BoxSelect size={16} />
+                      </Button>
+                    </Tooltip.Trigger>
+                    <Tooltip.Content>{boxSelectOpen ? '退出框选封路（Esc）' : '框选封路（拖拽地图）'}</Tooltip.Content>
                   </Tooltip>
                   <Tooltip>
                     <Tooltip.Trigger asChild>
@@ -691,7 +755,7 @@ export function SandboxPage() {
           <div className={styles.hudTopCenter} data-testid="hud-status">
             <HudCard className={styles.statusCard}>
               <Card.Content className={styles.statusCardContent}>
-                <div className={styles.statusLine}>
+                <div className={styles.statusRow} data-testid="status-row">
                   <Tooltip>
                     <Tooltip.Trigger asChild>
                       <div className={`${styles.metricPill} ${connectionPillClass(apiConnection)}`} aria-label="API 连接状态">
@@ -736,24 +800,18 @@ export function SandboxPage() {
                     </div>
                   ) : null}
 
-                  <Chip
-                    size="sm"
-                    variant="soft"
-                    color={connectionSummaryColor(apiConnection, connection)}
-                    className={styles.hudChip}
-                  >
-                    总体：
-                    {apiConnection === 'connected' && connection === 'connected'
-                      ? '已连接'
-                      : apiConnection === 'error' || connection === 'error'
-                        ? '异常'
+                  {apiConnection === 'connected' && connection === 'connected' ? null : (
+                    <Chip size="sm" variant="soft" color={connectionSummaryColor(apiConnection, connection)} className={styles.hudChip}>
+                      {apiConnection === 'error' || connection === 'error'
+                        ? '连接异常'
                         : apiConnection === 'connecting' || connection === 'connecting'
                           ? '连接中'
                           : '未连接'}
-                  </Chip>
+                    </Chip>
+                  )}
                 </div>
 
-                <div className={styles.metricsLine} data-testid="kpi-row">
+                <div className={styles.kpiRow} data-testid="kpi-row">
                   {scenarioStats ? (
                     <Tooltip>
                       <Tooltip.Trigger asChild>
@@ -798,7 +856,6 @@ export function SandboxPage() {
                           >
                             <Clock size={14} />
                             <span className={styles.metricPillStrong}>{kpisQuery.data.itemsOverdue}</span>
-                            <span className={styles.metricPillSubtle}>超时</span>
                           </div>
                         </Tooltip.Trigger>
                         <Tooltip.Content>超时运单：{kpisQuery.data.itemsOverdue}</Tooltip.Content>
@@ -812,7 +869,6 @@ export function SandboxPage() {
                           >
                             <Route size={14} />
                             <span className={styles.metricPillStrong}>{kpisQuery.data.rerouteCount}</span>
-                            <span className={styles.metricPillSubtle}>重算</span>
                           </div>
                         </Tooltip.Trigger>
                         <Tooltip.Content>重算次数：{kpisQuery.data.rerouteCount}</Tooltip.Content>
@@ -826,7 +882,6 @@ export function SandboxPage() {
                           >
                             <Zap size={14} />
                             <span className={styles.metricPillStrong}>{kpisQuery.data.activeEventCount}</span>
-                            <span className={styles.metricPillSubtle}>事件</span>
                           </div>
                         </Tooltip.Trigger>
                         <Tooltip.Content>生效事件：{kpisQuery.data.activeEventCount}</Tooltip.Content>
