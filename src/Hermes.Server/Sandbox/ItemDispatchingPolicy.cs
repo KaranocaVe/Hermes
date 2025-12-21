@@ -1,3 +1,5 @@
+using Hermes.Server.Domain;
+
 namespace Hermes.Server.Sandbox;
 
 /// <summary>
@@ -41,9 +43,9 @@ public static class ItemDispatchingPolicy
 
         var categoryBonus = cat switch
         {
-            "medical" => 30.0,
-            "relief" => 12.0,
-            "venue" => 8.0,
+            ItemCategories.Medical => 30.0,
+            ItemCategories.Relief => 12.0,
+            ItemCategories.Venue => 8.0,
             _ => 6.0,
         };
 
@@ -80,38 +82,38 @@ public static class ItemDispatchingPolicy
         // 轻/高价值/急单：优先无人机（禁飞时会自动“落地跑”，解除后会重新起飞）。
         if (allowAir && safeWeightKg <= s.MaxAirWeightKg && (isVeryUrgent || (isUrgent && isAirOnlyValueCandidate)))
         {
-            return "AIR_ONLY";
+            return RoutePlanTypes.AirOnly;
         }
 
         // 强时限：最短时间优先。
         if (isVeryUrgent)
         {
-            return "FASTEST";
+            return RoutePlanTypes.Fastest;
         }
 
-        if (cat == "medical" && minutesLeft <= 120.0)
+        if (cat == ItemCategories.Medical && minutesLeft <= 120.0)
         {
-            return "FASTEST";
+            return RoutePlanTypes.Fastest;
         }
 
         // 大件/低价值/不紧急：距离优先（更省“成本”）。
-        if (cat == "relief" && minutesLeft >= 90.0 && (isBulky || safeValue <= 800.0))
+        if (cat == ItemCategories.Relief && minutesLeft >= 90.0 && (isBulky || safeValue <= 800.0))
         {
-            return "CHEAPEST";
+            return RoutePlanTypes.Cheapest;
         }
 
         // 默认：时间 + 距离折中（可通过 BEST 距离惩罚调参）。
-        if (cat == "venue")
+        if (cat == ItemCategories.Venue)
         {
-            return "BEST";
+            return RoutePlanTypes.Best;
         }
 
         if (!isUrgent && safeValue <= 800.0)
         {
-            return "CHEAPEST";
+            return RoutePlanTypes.Cheapest;
         }
 
-        return "BEST";
+        return RoutePlanTypes.Best;
     }
 
     private static string NormalizeCategory(string? category)
