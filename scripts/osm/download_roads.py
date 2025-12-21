@@ -239,8 +239,8 @@ def main() -> int:
     parser.add_argument(
         "--bbox",
         type=parse_bbox,
-        default=(30.0, 103.0, 31.2, 104.8),
-        help='查询 bbox，格式 "south,west,north,east"，默认覆盖成都及周边更大范围',
+        default=(30.62, 104.01, 30.71, 104.11),
+        help='查询 bbox，格式 "south,west,north,east"；默认与内置剧本（成都-暴雨夜）一致',
     )
     parser.add_argument(
         "--drivable-only",
@@ -256,14 +256,14 @@ def main() -> int:
     parser.add_argument(
         "--out",
         type=Path,
-        default=Path("public/data/chengdu_roads_wgs84.geojson"),
-        help="输出 WGS84 GeoJSON 路径",
+        default=Path("data/roads/chengdu_roads_wgs84.geojson"),
+        help="输出 WGS84 GeoJSON 路径（默认写到 data/roads，已在 .gitignore 里忽略）",
     )
     parser.add_argument(
         "--out-gcj02",
         type=Path,
-        default=Path("public/data/chengdu_roads_gcj02.geojson"),
-        help="额外输出 GCJ-02 GeoJSON 路径",
+        default=None,
+        help="额外输出 GCJ-02 GeoJSON 路径（可选；默认不输出）",
     )
     parser.add_argument(
         "--endpoints",
