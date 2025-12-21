@@ -24,6 +24,7 @@ public sealed class SandboxRuntime
     private CancellationTokenSource? _loopCts;
     private Task? _loopTask;
     private long _snapshotSeq;
+    private ItemDispatchingSettings _dispatchSettings = ItemDispatchingSettings.Default;
 
     public SandboxRuntime(
         IHermesDbSession db,
@@ -939,6 +940,53 @@ public sealed class SandboxRuntime
         return GetRoutingSettings();
     }
 
+    public SandboxDispatchSettingsDto GetDispatchSettings()
+        => new(_dispatchSettings.MaxAirWeightKg, _dispatchSettings.AirOnlyMinDeclaredValue, _dispatchSettings.AirOnlyMinValueDensity);
+
+    public SandboxDispatchSettingsDto SetDispatchSettings(
+        double maxAirWeightKg,
+        double airOnlyMinDeclaredValue,
+        double airOnlyMinValueDensity,
+        bool recomputeCreatedItems = true)
+    {
+        if (!double.IsFinite(maxAirWeightKg) || maxAirWeightKg <= 0 || maxAirWeightKg > 10)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxAirWeightKg), "空运重量上限范围应为 (0, 10] kg。");
+        }
+
+        if (!double.IsFinite(airOnlyMinDeclaredValue) || airOnlyMinDeclaredValue < 0 || airOnlyMinDeclaredValue > 200_000)
+        {
+            throw new ArgumentOutOfRangeException(nameof(airOnlyMinDeclaredValue), "AIR_ONLY 价值阈值范围应为 [0, 200000]。");
+        }
+
+        if (!double.IsFinite(airOnlyMinValueDensity) || airOnlyMinValueDensity < 0 || airOnlyMinValueDensity > 200_000)
+        {
+            throw new ArgumentOutOfRangeException(nameof(airOnlyMinValueDensity), "AIR_ONLY 价值密度阈值范围应为 [0, 200000]。");
+        }
+
+        SandboxSnapshotDto? snap = null;
+        var changed = 0;
+
+        lock (_gate)
+        {
+            _dispatchSettings = new ItemDispatchingSettings(maxAirWeightKg, airOnlyMinDeclaredValue, airOnlyMinValueDensity);
+
+            if (_state is not null && recomputeCreatedItems)
+            {
+                changed = ApplyDispatchingPolicyToCreatedItemsLocked(_state, _dispatchSettings);
+                PushUiLocked(_state, "event", $"调度策略已更新（已重算待派单：{changed}）");
+                snap = BuildSnapshotLocked(_state);
+            }
+        }
+
+        if (snap is not null)
+        {
+            _stream.PublishSnapshot(snap);
+        }
+
+        return GetDispatchSettings();
+    }
+
     public Task<IReadOnlyList<NetworkEventDto>> ListNetworkEventsAsync()
     {
         lock (_gate)
@@ -1066,6 +1114,117 @@ public sealed class SandboxRuntime
 
         await Task.CompletedTask.ConfigureAwait(false);
         return new TriggerEventResult(affected, rerouted, Array.Empty<int>());
+    }
+
+    public async Task<CreateNetworkEventResult> CreateBoxRoadClosureAsync(double[] bbox, long? durationMs, CancellationToken cancellationToken = default)
+    {
+        if (bbox is null || bbox.Length != 4)
+        {
+            throw new ArgumentOutOfRangeException(nameof(bbox), "bbox 必须是 [south, west, north, east] 四元数组。");
+        }
+
+        var south = bbox[0];
+        var west = bbox[1];
+        var north = bbox[2];
+        var east = bbox[3];
+
+        if (!double.IsFinite(south) || !double.IsFinite(west) || !double.IsFinite(north) || !double.IsFinite(east))
+        {
+            throw new ArgumentOutOfRangeException(nameof(bbox), "bbox 坐标必须是有限数字。");
+        }
+
+        if (south < -90 || south > 90 || north < -90 || north > 90)
+        {
+            throw new ArgumentOutOfRangeException(nameof(bbox), "bbox 纬度范围应为 [-90, 90]。");
+        }
+
+        if (west < -180 || west > 180 || east < -180 || east > 180)
+        {
+            throw new ArgumentOutOfRangeException(nameof(bbox), "bbox 经度范围应为 [-180, 180]。");
+        }
+
+        if (north <= south)
+        {
+            throw new ArgumentOutOfRangeException(nameof(bbox), "bbox north 必须大于 south。");
+        }
+
+        if (east <= west)
+        {
+            throw new ArgumentOutOfRangeException(nameof(bbox), "bbox east 必须大于 west。");
+        }
+
+        SandboxSnapshotDto? snap = null;
+        int[] affected;
+        int[] rerouted;
+        var created = Array.Empty<int>();
+        var eventId = 0;
+
+        lock (_gate)
+        {
+            if (_state is null)
+            {
+                throw new InvalidOperationException("场景未加载。");
+            }
+
+            var maxId = _state.NetworkEventsById.Keys.DefaultIfEmpty(0).Max();
+            eventId = Math.Max(9000, maxId + 1);
+            while (_state.NetworkEventsById.ContainsKey(eventId))
+            {
+                eventId++;
+            }
+
+            var name = $"框选封路#{eventId}";
+            var scopeJson = JsonSerializer.Serialize(new { type = "bbox", bbox = new[] { south, west, north, east } });
+            const string paramsJson = "{}";
+
+            long? endTsMs = null;
+            if (durationMs is not null)
+            {
+                var d = Math.Max(0, durationMs.Value);
+                var maxAdd = long.MaxValue - _state.SimTimeMs;
+                endTsMs = _state.SimTimeMs + Math.Min(d, maxAdd);
+            }
+
+            using var scopeDoc = JsonDocument.Parse(scopeJson);
+            using var paramsDoc = JsonDocument.Parse(paramsJson);
+
+            var ev = new NetworkEventModel
+            {
+                Id = eventId,
+                Name = name,
+                EventType = "RoadClosure",
+                Scope = scopeDoc.RootElement.Clone(),
+                Params = paramsDoc.RootElement.Clone(),
+                Active = true,
+                StartTsMs = _state.SimTimeMs,
+                EndTsMs = endTsMs,
+                Bbox = new[] { south, west, north, east },
+                TimeFactor = 1.0,
+                CostFactor = 1.0,
+                ForCategory = null,
+            };
+
+            _state.NetworkEventsById[eventId] = ev;
+
+            _writer.TryEnqueue($"""
+                INSERT INTO network_events (id, name, event_type, scope_json, params_json, active, start_ts_ms, end_ts_ms, created_at_ms)
+                VALUES ({eventId}, {Lit(name)}, {Lit(ev.EventType)}, {Lit(scopeJson)}, {Lit(paramsJson)}, TRUE, {_state.SimTimeMs}, {EndOrNull(endTsMs)}, {_state.SimTimeMs});
+                """);
+
+            affected = GetAffectedItemsLocked(_state, ev);
+            rerouted = RerouteAffectedLocked(_state, affected, reason: $"{ev.EventType}#{ev.Id}:box");
+
+            PushUiLocked(_state, "event", $"已触发：{ev.Name}", itemId: null, vehicleId: null);
+            snap = BuildSnapshotLocked(_state);
+        }
+
+        if (snap is not null)
+        {
+            _stream.PublishSnapshot(snap);
+        }
+
+        await Task.CompletedTask.ConfigureAwait(false);
+        return new CreateNetworkEventResult(eventId, affected, rerouted, created);
     }
 
     public Task<SandboxSnapshotDto> CancelItemAsync(int itemId, CancellationToken cancellationToken = default)
@@ -2237,6 +2396,60 @@ public sealed class SandboxRuntime
         return "P4";
     }
 
+    private int ApplyDispatchingPolicyToCreatedItemsLocked(SandboxState state, ItemDispatchingSettings settings)
+    {
+        var changed = 0;
+
+        foreach (var item in state.ItemsById.Values)
+        {
+            if (item.AssignedVehicleId is not null)
+            {
+                continue;
+            }
+
+            if (!string.Equals(item.Status, "created", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var decision = ItemDispatchingPolicy.Decide(
+                simTimeMs: state.SimTimeMs,
+                deadlineAtMs: item.DeadlineAtMs,
+                weightKg: item.WeightKg,
+                declaredValue: item.DeclaredValue,
+                category: item.Category,
+                allowAir: item.AllowAir,
+                settings: settings);
+
+            var updated = false;
+
+            if (Math.Abs(item.Priority - decision.Priority) > 1e-6)
+            {
+                item.Priority = decision.Priority;
+                updated = true;
+            }
+
+            if (!string.Equals(item.PlanType, decision.PlanType, StringComparison.OrdinalIgnoreCase))
+            {
+                item.PlanType = decision.PlanType;
+                updated = true;
+            }
+
+            if (!updated)
+            {
+                continue;
+            }
+
+            changed++;
+
+            _writer.TryEnqueue($"""
+                UPDATE items SET priority={D(item.Priority)}, plan_type={Lit(item.PlanType)}, updated_at_ms={state.SimTimeMs} WHERE id={item.Id};
+                """);
+        }
+
+        return changed;
+    }
+
     private int[] RerouteAffectedLocked(SandboxState state, int[] affectedItemIds, string reason)
     {
         var roadEffects = GetActiveRoadEffectsLocked(state);
@@ -2321,10 +2534,10 @@ public sealed class SandboxRuntime
             };
 
             var allowAir = kind == "medical"
-                ? weightKg <= ItemDispatchingPolicy.MaxAirWeightKg && rng.NextDouble() < 0.55
-                : weightKg <= ItemDispatchingPolicy.MaxAirWeightKg && rng.NextDouble() < 0.12;
+                ? weightKg <= _dispatchSettings.MaxAirWeightKg && rng.NextDouble() < 0.55
+                : weightKg <= _dispatchSettings.MaxAirWeightKg && rng.NextDouble() < 0.12;
 
-            var decision = ItemDispatchingPolicy.Decide(state.SimTimeMs, deadline, weightKg, declaredValue, category, allowAir);
+            var decision = ItemDispatchingPolicy.Decide(state.SimTimeMs, deadline, weightKg, declaredValue, category, allowAir, _dispatchSettings);
 
             var item = new ItemModel
             {
@@ -2678,6 +2891,8 @@ public sealed class SandboxRuntime
 }
 
 public sealed record TriggerEventResult(int[] AffectedItemIds, int[] ReroutedItemIds, int[] CreatedItemIds);
+
+public sealed record CreateNetworkEventResult(int EventId, int[] AffectedItemIds, int[] ReroutedItemIds, int[] CreatedItemIds);
 
 public sealed record NetworkEventDto(
     int Id,
