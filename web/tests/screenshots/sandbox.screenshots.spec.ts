@@ -94,6 +94,13 @@ async function stabilizeUi(page: Page) {
     })
 }
 
+async function openSqlDrawerByShortcut(page: Page) {
+    const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
+    await page.keyboard.down(mod)
+    await page.keyboard.press('l')
+    await page.keyboard.up(mod)
+}
+
 async function waitForMapStyleLoaded(page: Page) {
     await page.waitForFunction(
         () => {
