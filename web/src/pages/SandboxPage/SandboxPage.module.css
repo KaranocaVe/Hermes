@@ -2,7 +2,7 @@
     position: fixed;
     inset: 0;
     overflow: hidden;
-    background: #0b1020;
+    background: var(--hud-stage-bg);
     isolation: isolate;
 }
 
@@ -12,9 +12,7 @@
     inset: 0;
     z-index: 1;
     pointer-events: none;
-    background: radial-gradient(1200px 700px at 30% 0%, rgba(48, 114, 255, 0.14), transparent 60%),
-    radial-gradient(900px 520px at 80% 18%, rgba(255, 51, 102, 0.11), transparent 62%),
-    radial-gradient(circle at 50% 45%, rgba(11, 16, 32, 0) 0%, rgba(11, 16, 32, 0.14) 60%, rgba(11, 16, 32, 0.62) 100%);
+    background: var(--hud-stage-overlay);
 }
 
 .hudLayer {
