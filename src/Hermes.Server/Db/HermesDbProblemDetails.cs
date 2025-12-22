@@ -16,6 +16,7 @@ namespace Hermes.Server.Db
             {
                 "bad_request" => StatusCodes.Status400BadRequest,
                 "unknown_request" => StatusCodes.Status400BadRequest,
+                "not_found" => StatusCodes.Status404NotFound,
                 "protocol_error" => StatusCodes.Status502BadGateway,
                 "exception" => StatusCodes.Status500InternalServerError,
                 _ => StatusCodes.Status500InternalServerError

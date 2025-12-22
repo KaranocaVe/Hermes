@@ -11,6 +11,7 @@ HTTP API 的形式对外提供，并承载沙盘仿真、事件注入、快照/�
 - 沙盘仿真：`/api/sandbox`（`start/pause/step/speed/snapshot/stream(SSE)`）
 - 事件卡：`/api/network-events`（`trigger/deactivate/box/road-closure`）
 - SQL 抽屉后端：`/api/sql`
+- 数据库管理/诊断：`/api/db`（tables/schema/status/frames）+ `/api/admin/logs`（日志尾部）
 - 快照：`/api/sandbox/snapshots`（`create/list/get/restore/delete`）
 - 回放：`/api/replay/*`
 - 导演模式：`/api/demo`
