@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO.Pipes;
 using System.Threading.Channels;
+using Hermes.Core;
 using Hermes.Protocol;
 using Hermes.Sql;
 using Hermes.Storage;
@@ -21,6 +22,7 @@ namespace Hermes.DbWorker
         private readonly Channel<WorkItem> _queue;
         private readonly CancellationTokenSource _shutdown = new();
         private long _nextConnectionId;
+        private readonly DateTimeOffset _startedAtUtc = DateTimeOffset.UtcNow;
 
         public WorkerHost(WorkerHostOptions options)
         {
@@ -195,6 +197,10 @@ namespace Hermes.DbWorker
                     DbRequestKind.Ping => new DbResponse(request.RequestId, true, Pong: "pong"),
                     DbRequestKind.ExecuteSql => ExecuteSql(request),
                     DbRequestKind.Shutdown => new DbResponse(request.RequestId, true, Message: "bye"),
+                    DbRequestKind.ListTables => new DbResponse(request.RequestId, true, Tables: _db.ListTables().ToArray()),
+                    DbRequestKind.GetTableSchema => GetTableSchema(request),
+                    DbRequestKind.GetDatabaseStatus => GetDatabaseStatus(request),
+                    DbRequestKind.DumpWalFrames => DumpWalFrames(request),
                     _ => new DbResponse(request.RequestId, false, new DbError("unknown_request", $"未知请求类型：{request.Kind}"))
                 };
             }
@@ -229,6 +235,62 @@ namespace Hermes.DbWorker
                 request.RequestId,
                 true,
                 ExecuteSql: new ExecuteSqlResult(result.AffectedRows, result.ResultSet, result.Message));
+        }
+
+        private DbResponse GetTableSchema(DbRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request.TableName))
+            {
+                return new DbResponse(request.RequestId, false, new DbError("bad_request", "必须提供 tableName。"));
+            }
+
+            TableSchema schema;
+            try
+            {
+                schema = _db.GetTableSchema(request.TableName);
+            }
+            catch (KeyNotFoundException)
+            {
+                return new DbResponse(request.RequestId, false, new DbError("not_found", $"表不存在：{request.TableName}"));
+            }
+
+            return new DbResponse(request.RequestId, true, TableSchema: schema);
+        }
+
+        private DbResponse GetDatabaseStatus(DbRequest request)
+        {
+            FileDatabaseStats stats = _db.GetStats();
+            return new DbResponse(request.RequestId, true, DatabaseStatus: new DatabaseStatus(
+                Environment.ProcessId,
+                _startedAtUtc,
+                stats.DatabasePath,
+                stats.LockPath,
+                stats.SizeBytes,
+                stats.LastSnapshotOffset,
+                stats.TableCount));
+        }
+
+        private DbResponse DumpWalFrames(DbRequest request)
+        {
+            int limit = request.Limit ?? 200;
+            if (limit <= 0)
+            {
+                limit = 200;
+            }
+
+            limit = Math.Min(limit, 2000);
+
+            FrameInfo[] frames = _db.DumpFrames().OrderBy(f => f.Offset).ToArray();
+            if (frames.Length > limit)
+            {
+                frames = frames[^limit..];
+            }
+
+            WalFrameInfo[] result = frames
+                .Select(f => new WalFrameInfo(f.Offset, f.Type.ToString(), f.TableId, f.PayloadLength))
+                .ToArray();
+
+            return new DbResponse(request.RequestId, true, WalFrames: result);
         }
 
         /// <summary>释放资源并触发关闭。</summary>
