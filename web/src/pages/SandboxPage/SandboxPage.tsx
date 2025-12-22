@@ -155,6 +155,7 @@ export function SandboxPage() {
             setScenarioPickerOpen(false)
             setScenario(res.scenarioId, res.bbox, res.stats)
             setReplayOverlay({enabled: false, vehicleId: null, positions: null, cursorMs: null, follow: true})
+            queryClient.invalidateQueries({queryKey: ['db-tables']})
             toast.success(res.message)
         },
         onError: (e) => {
