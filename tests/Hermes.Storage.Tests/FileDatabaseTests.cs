@@ -100,6 +100,51 @@ namespace Hermes.Storage.Tests
         }
 
         [Fact]
+        public void Delete_AllRows_Truncates_And_ClearsIndexes_And_Persists()
+        {
+            using TempDb tmp = new();
+            using (FileDatabase db = new(new DatabaseOptions
+                {
+                    DatabasePath = tmp.DbPath
+                }))
+            {
+                db.CreateTable(new TableSchema(
+                    "t",
+                    new[]
+                    {
+                        new ColumnSchema("id", ColumnType.Int64, false), new ColumnSchema("v", ColumnType.String, true)
+                    },
+                    "id"));
+                db.CreateIndex("t", "v");
+                db.Upsert("t", new[]
+                {
+                    DbValue.FromInt64(1), DbValue.FromString("x")
+                });
+                db.Upsert("t", new[]
+                {
+                    DbValue.FromInt64(2), DbValue.FromString("x")
+                });
+
+                int deleted = db.Delete("t", predicate: null);
+                Assert.Equal(2, deleted);
+                Assert.False(db.TryGetByPk("t", DbValue.FromInt64(1), out _));
+                Assert.False(db.TryGetByPk("t", DbValue.FromInt64(2), out _));
+                Assert.Empty(db.FindPksByIndex("t", "v", DbValue.FromString("x")));
+                Assert.Contains(db.DumpFrames(), f => f.Type == FrameType.TruncateTable);
+            }
+
+            using (FileDatabase db = new(new DatabaseOptions
+                {
+                    DatabasePath = tmp.DbPath
+                }))
+            {
+                Assert.False(db.TryGetByPk("t", DbValue.FromInt64(1), out _));
+                Assert.False(db.TryGetByPk("t", DbValue.FromInt64(2), out _));
+                Assert.Empty(db.FindPksByIndex("t", "v", DbValue.FromString("x")));
+            }
+        }
+
+        [Fact]
         public void SecondaryIndex_Query_Works_And_Persists()
         {
             using TempDb tmp = new();
