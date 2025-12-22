@@ -249,9 +249,9 @@
     align-items: center;
     padding: 6px 10px;
     border-radius: 999px;
-    border: 1px solid rgba(231, 236, 255, 0.12);
-    background: rgba(11, 16, 32, 0.35);
-    color: rgba(231, 236, 255, 0.9);
+    border: 1px solid var(--hud-surface-border);
+    background: var(--hud-surface-bg);
+    color: var(--hud-surface-fg);
     font-size: 12px;
     line-height: 1;
     white-space: nowrap;
@@ -270,21 +270,21 @@
 }
 
 .metricPillDanger {
-    border-color: rgba(255, 51, 102, 0.28);
-    background: rgba(255, 51, 102, 0.12);
-    color: rgba(255, 199, 212, 0.95);
+    border-color: var(--hud-danger-border);
+    background: var(--hud-danger-bg);
+    color: var(--hud-danger-fg);
 }
 
 .metricPillWarning {
-    border-color: rgba(255, 170, 51, 0.28);
-    background: rgba(255, 170, 51, 0.12);
-    color: rgba(255, 226, 188, 0.95);
+    border-color: var(--hud-warning-border);
+    background: var(--hud-warning-bg);
+    color: var(--hud-warning-fg);
 }
 
 .metricPillSuccess {
-    border-color: rgba(51, 221, 136, 0.26);
-    background: rgba(51, 221, 136, 0.1);
-    color: rgba(199, 255, 230, 0.95);
+    border-color: var(--hud-success-border);
+    background: var(--hud-success-bg);
+    color: var(--hud-success-fg);
 }
 
 .statusRow {
@@ -360,9 +360,9 @@
     max-width: 100%;
     padding: 8px 10px;
     border-radius: 12px;
-    border: 1px solid rgba(231, 236, 255, 0.12);
-    background: rgba(11, 16, 32, 0.45);
-    color: rgba(231, 236, 255, 0.92);
+    border: 1px solid var(--hud-surface-border);
+    background: var(--hud-surface-bg);
+    color: var(--hud-surface-fg);
     font-size: 13px;
     line-height: 1.1;
     white-space: nowrap;
@@ -375,8 +375,8 @@
 }
 
 .dropdownTrigger:hover {
-    background: rgba(11, 16, 32, 0.6);
-    border-color: rgba(231, 236, 255, 0.18);
+    background: var(--hud-surface-bg-hover);
+    border-color: var(--hud-surface-border-hover);
     transform: translateY(-1px);
 }
 
