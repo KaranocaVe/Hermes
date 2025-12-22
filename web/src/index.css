@@ -1,25 +1,126 @@
 @import '@heroui/styles';
 
 :root {
+    color-scheme: light;
+
+    --hud-stage-bg: #f3f6ff;
+    --hud-stage-overlay: radial-gradient(1200px 700px at 30% 0%, rgba(48, 114, 255, 0.1), transparent 60%),
+    radial-gradient(900px 520px at 80% 18%, rgba(255, 51, 102, 0.07), transparent 62%),
+    radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0) 65%, rgba(15, 23, 42, 0.06) 100%);
+
+    --hud-overlay-bg: rgba(252, 253, 255, 0.88);
+    --hud-overlay-bg-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(240, 245, 255, 0.86));
+    --hud-overlay-fg: rgba(15, 23, 42, 0.92);
+    --hud-overlay-border: rgba(15, 23, 42, 0.12);
+    --hud-overlay-shadow: 0 18px 44px rgba(15, 23, 42, 0.14);
+    --hud-overlay-inner: inset 0 1px 0 rgba(255, 255, 255, 0.66);
+    --hud-overlay-tip: rgba(240, 245, 255, 0.86);
+
+    --hud-backdrop: rgba(15, 23, 42, 0.35);
+
+    --hud-surface-bg: rgba(15, 23, 42, 0.05);
+    --hud-surface-bg-hover: rgba(15, 23, 42, 0.08);
+    --hud-surface-border: rgba(15, 23, 42, 0.12);
+    --hud-surface-border-hover: rgba(15, 23, 42, 0.18);
+    --hud-surface-fg: rgba(15, 23, 42, 0.92);
+
+    --hud-handle: rgba(15, 23, 42, 0.22);
+
+    --hud-scrollbar-thumb: rgba(15, 23, 42, 0.22);
+    --hud-scrollbar-thumb-hover: rgba(15, 23, 42, 0.3);
+    --hud-scrollbar-thumb-border: rgba(252, 253, 255, 0.88);
+
+    --map-control-bg: rgba(252, 253, 255, 0.82);
+    --map-control-border: rgba(15, 23, 42, 0.14);
+    --map-control-shadow: 0 16px 40px rgba(15, 23, 42, 0.12);
+    --map-control-icon-filter: none;
+    --map-attrib-fg: rgba(15, 23, 42, 0.85);
+    --map-attrib-link: rgba(37, 99, 235, 0.92);
+
+    --hud-control-accent: #2563eb;
+    --hud-focus-ring: rgba(37, 99, 235, 0.7);
+
+    /* Semantic colors used across HUD (keeps inline styles consistent). */
+    --danger: rgba(225, 29, 72, 0.98);
+    --warning: rgba(217, 119, 6, 0.98);
+    --success: rgba(22, 163, 74, 0.98);
+    --accent: rgba(79, 70, 229, 0.98);
+
+    --hud-danger-border: rgba(225, 29, 72, 0.24);
+    --hud-danger-bg: rgba(225, 29, 72, 0.08);
+    --hud-danger-fg: rgba(155, 16, 48, 0.96);
+
+    --hud-warning-border: rgba(217, 119, 6, 0.24);
+    --hud-warning-bg: rgba(217, 119, 6, 0.1);
+    --hud-warning-fg: rgba(146, 64, 14, 0.96);
+
+    --hud-success-border: rgba(22, 163, 74, 0.22);
+    --hud-success-bg: rgba(22, 163, 74, 0.08);
+    --hud-success-fg: rgba(21, 128, 61, 0.96);
+
+    /* HeroUI overlay colors (tooltips / popovers / menus) should match HUD chrome. */
+    --overlay: var(--hud-overlay-bg);
+    --overlay-foreground: var(--hud-overlay-fg);
+    --overlay-shadow: var(--hud-overlay-shadow);
+    --separator: var(--hud-overlay-border);
+}
+
+:root.dark {
+    color-scheme: dark;
+
+    --hud-stage-bg: #0b1020;
+    --hud-stage-overlay: radial-gradient(1200px 700px at 30% 0%, rgba(48, 114, 255, 0.14), transparent 60%),
+    radial-gradient(900px 520px at 80% 18%, rgba(255, 51, 102, 0.11), transparent 62%),
+    radial-gradient(circle at 50% 45%, rgba(11, 16, 32, 0) 0%, rgba(11, 16, 32, 0.14) 60%, rgba(11, 16, 32, 0.62) 100%);
+
     --hud-overlay-bg: rgba(11, 16, 32, 0.92);
     --hud-overlay-bg-gradient: linear-gradient(180deg, rgba(11, 16, 32, 0.94), rgba(11, 16, 32, 0.86));
     --hud-overlay-fg: rgba(231, 236, 255, 0.92);
     --hud-overlay-border: rgba(231, 236, 255, 0.12);
     --hud-overlay-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
     --hud-overlay-inner: inset 0 1px 0 rgba(231, 236, 255, 0.06);
+    --hud-overlay-tip: rgba(11, 16, 32, 0.86);
+
     --hud-backdrop: rgba(0, 0, 0, 0.55);
-    /* Generic semantic colors used across HUD (keeps inline styles consistent). */
+
+    --hud-surface-bg: rgba(11, 16, 32, 0.35);
+    --hud-surface-bg-hover: rgba(11, 16, 32, 0.55);
+    --hud-surface-border: rgba(231, 236, 255, 0.12);
+    --hud-surface-border-hover: rgba(231, 236, 255, 0.18);
+    --hud-surface-fg: rgba(231, 236, 255, 0.92);
+
+    --hud-handle: rgba(231, 236, 255, 0.18);
+
+    --hud-scrollbar-thumb: rgba(231, 236, 255, 0.18);
+    --hud-scrollbar-thumb-hover: rgba(231, 236, 255, 0.26);
+    --hud-scrollbar-thumb-border: rgba(11, 16, 32, 0.75);
+
+    --map-control-bg: rgba(11, 16, 32, 0.68);
+    --map-control-border: rgba(231, 236, 255, 0.12);
+    --map-control-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+    --map-control-icon-filter: invert(1);
+    --map-attrib-fg: rgba(231, 236, 255, 0.85);
+    --map-attrib-link: rgba(231, 236, 255, 0.9);
+
+    --hud-control-accent: #6aa8ff;
+    --hud-focus-ring: rgba(106, 168, 255, 0.75);
+
     --danger: rgba(255, 51, 102, 0.95);
     --warning: rgba(255, 170, 51, 0.95);
     --success: rgba(51, 221, 136, 0.95);
     --accent: rgba(155, 124, 255, 0.95);
-}
 
-:root.dark {
-    --overlay: var(--hud-overlay-bg);
-    --overlay-foreground: var(--hud-overlay-fg);
-    --overlay-shadow: var(--hud-overlay-shadow);
-    --separator: var(--hud-overlay-border);
+    --hud-danger-border: rgba(255, 51, 102, 0.28);
+    --hud-danger-bg: rgba(255, 51, 102, 0.12);
+    --hud-danger-fg: rgba(255, 199, 212, 0.95);
+
+    --hud-warning-border: rgba(255, 170, 51, 0.28);
+    --hud-warning-bg: rgba(255, 170, 51, 0.12);
+    --hud-warning-fg: rgba(255, 226, 188, 0.95);
+
+    --hud-success-border: rgba(51, 221, 136, 0.26);
+    --hud-success-bg: rgba(51, 221, 136, 0.1);
+    --hud-success-fg: rgba(199, 255, 230, 0.95);
 }
 
 html,
@@ -41,7 +142,7 @@ body {
 
 * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(231, 236, 255, 0.18) transparent;
+    scrollbar-color: var(--hud-scrollbar-thumb) transparent;
 }
 
 *::-webkit-scrollbar {
@@ -50,13 +151,13 @@ body {
 }
 
 *::-webkit-scrollbar-thumb {
-    background: rgba(231, 236, 255, 0.18);
+    background: var(--hud-scrollbar-thumb);
     border-radius: 999px;
-    border: 3px solid rgba(11, 16, 32, 0.75);
+    border: 3px solid var(--hud-scrollbar-thumb-border);
 }
 
 *::-webkit-scrollbar-thumb:hover {
-    background: rgba(231, 236, 255, 0.26);
+    background: var(--hud-scrollbar-thumb-hover);
 }
 
 *::-webkit-scrollbar-track {
@@ -64,26 +165,26 @@ body {
 }
 
 .maplibregl-ctrl-group {
-    background: rgba(11, 16, 32, 0.68);
-    border: 1px solid rgba(231, 236, 255, 0.12);
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+    background: var(--map-control-bg);
+    border: 1px solid var(--map-control-border);
+    box-shadow: var(--map-control-shadow);
     backdrop-filter: blur(12px) saturate(160%);
 }
 
 .maplibregl-ctrl-group button.maplibregl-ctrl-icon {
-    filter: invert(1);
+    filter: var(--map-control-icon-filter);
 }
 
 .maplibregl-ctrl.maplibregl-ctrl-attrib {
-    background: rgba(11, 16, 32, 0.68);
-    border: 1px solid rgba(231, 236, 255, 0.12);
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+    background: var(--map-control-bg);
+    border: 1px solid var(--map-control-border);
+    box-shadow: var(--map-control-shadow);
     backdrop-filter: blur(12px) saturate(160%);
-    color: rgba(231, 236, 255, 0.85);
+    color: var(--map-attrib-fg);
 }
 
 .maplibregl-ctrl-attrib a {
-    color: rgba(231, 236, 255, 0.9);
+    color: var(--map-attrib-link);
 }
 
 .maplibregl-popup.hermes-map-tooltip {
@@ -101,7 +202,7 @@ body {
 }
 
 .maplibregl-popup.hermes-map-tooltip .maplibregl-popup-tip {
-    border-top-color: rgba(11, 16, 32, 0.86);
+    border-top-color: var(--hud-overlay-tip);
 }
 
 .hermes-map-tooltip__content {
@@ -149,6 +250,6 @@ body {
 .hermes-map-tooltip__hint {
     font-size: 11px;
     opacity: 0.65;
-    border-top: 1px solid rgba(231, 236, 255, 0.12);
+    border-top: 1px solid var(--hud-overlay-border);
     padding-top: 6px;
 }

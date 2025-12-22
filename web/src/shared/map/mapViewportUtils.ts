@@ -98,10 +98,16 @@ export function buildMapHoverTooltip({
     return root
 }
 
-export function getDefaultStyleUrl() {
+export function getDefaultStyleUrl(theme: 'dark' | 'light' = 'dark') {
     const override = import.meta.env.VITE_MAP_STYLE_URL as string | undefined
     if (override) return override
-    return 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json'
+
+    const lightOverride = import.meta.env.VITE_MAP_STYLE_URL_LIGHT as string | undefined
+    const darkOverride = import.meta.env.VITE_MAP_STYLE_URL_DARK as string | undefined
+    if (theme === 'light') {
+        return lightOverride || 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json'
+    }
+    return darkOverride || 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json'
 }
 
 function ensureTerrain(map: MapLibreMap) {
@@ -176,9 +182,12 @@ function tryAdd3dBuildings(map: MapLibreMap) {
     }
 }
 
-export function enable3d(map: MapLibreMap) {
+export function enable3d(map: MapLibreMap, opts?: { animate?: boolean }) {
     map.setMaxPitch(85)
-    map.easeTo({pitch: 60, bearing: -20, duration: 650})
+    const animate = opts?.animate ?? true
+    if (animate) {
+        map.easeTo({pitch: 60, bearing: -20, duration: 650})
+    }
     ensureTerrain(map)
     tryAdd3dBuildings(map)
 }
@@ -228,4 +237,3 @@ export function toVehicleMap(vehicles: SandboxVehicleSnapshotDto[]) {
     }
     return map
 }
-
