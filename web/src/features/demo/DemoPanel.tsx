@@ -241,7 +241,7 @@ export function DemoPanel({
                         padding: 10,
                         border: '1px solid var(--hud-overlay-border)',
                         borderRadius: 12,
-                        background: 'rgba(11, 16, 32, 0.35)',
+                        background: 'var(--hud-surface-bg)',
                         display: 'grid',
                         gap: 10,
                     }}
@@ -306,7 +306,7 @@ export function DemoPanel({
                         padding: 10,
                         border: '1px solid var(--hud-overlay-border)',
                         borderRadius: 12,
-                        background: 'rgba(11, 16, 32, 0.35)',
+                        background: 'var(--hud-surface-bg)',
                         display: 'grid',
                         gap: 10,
                     }}

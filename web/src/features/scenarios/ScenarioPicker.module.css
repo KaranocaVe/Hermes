@@ -47,9 +47,9 @@
     text-align: left;
     padding: 10px 12px;
     border-radius: 14px;
-    border: 1px solid rgba(231, 236, 255, 0.12);
-    background: rgba(11, 16, 32, 0.35);
-    color: rgba(231, 236, 255, 0.92);
+    border: 1px solid var(--hud-surface-border);
+    background: var(--hud-surface-bg);
+    color: var(--hud-surface-fg);
     cursor: pointer;
     transition: background 140ms ease,
     border-color 140ms ease,
@@ -57,13 +57,13 @@
 }
 
 .scenarioButton:hover {
-    background: rgba(11, 16, 32, 0.55);
-    border-color: rgba(231, 236, 255, 0.18);
+    background: var(--hud-surface-bg-hover);
+    border-color: var(--hud-surface-border-hover);
     transform: translateY(-1px);
 }
 
 .scenarioButton:focus-visible {
-    outline: 2px solid rgba(106, 168, 255, 0.75);
+    outline: 2px solid var(--hud-focus-ring);
     outline-offset: 2px;
 }
 

@@ -1,8 +1,8 @@
 .inspector {
     padding: 10px;
-    border: 1px solid rgba(231, 236, 255, 0.12);
+    border: 1px solid var(--hud-surface-border);
     border-radius: 12px;
-    background: rgba(11, 16, 32, 0.42);
+    background: var(--hud-surface-bg);
 }
 
 .inspectorTitleRow {

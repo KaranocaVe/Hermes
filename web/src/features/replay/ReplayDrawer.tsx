@@ -291,9 +291,9 @@ export function ReplayDrawer({
                                     style={{
                                         width: 110,
                                         padding: '6px 8px',
-                                        border: '1px solid rgba(231, 236, 255, 0.12)',
+                                        border: '1px solid var(--hud-surface-border)',
                                         borderRadius: 10,
-                                        background: 'rgba(11, 16, 32, 0.4)',
+                                        background: 'var(--hud-surface-bg)',
                                         color: 'inherit',
                                     }}
                                 />

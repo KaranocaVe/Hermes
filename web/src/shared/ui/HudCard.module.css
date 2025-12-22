@@ -2,11 +2,10 @@
     width: 100%;
     max-width: 100%;
     min-width: 0;
-    background: linear-gradient(180deg, rgba(11, 16, 32, 0.74), rgba(11, 16, 32, 0.6));
-    border: 1px solid rgba(231, 236, 255, 0.14);
+    background: var(--hud-overlay-bg-gradient);
+    border: 1px solid var(--hud-overlay-border);
     border-radius: 16px;
-    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.38),
-    inset 0 1px 0 rgba(231, 236, 255, 0.06);
+    box-shadow: var(--hud-overlay-shadow), var(--hud-overlay-inner);
     backdrop-filter: blur(14px) saturate(160%);
 }
 

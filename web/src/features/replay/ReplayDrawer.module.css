@@ -33,7 +33,7 @@
     width: 44px;
     height: 4px;
     border-radius: 999px;
-    background: rgba(231, 236, 255, 0.18);
+    background: var(--hud-handle);
     margin: 4px auto 10px;
 }
 
@@ -67,9 +67,9 @@
     justify-content: center;
     padding: 8px 10px;
     border-radius: 12px;
-    border: 1px solid rgba(231, 236, 255, 0.12);
-    background: rgba(11, 16, 32, 0.4);
-    color: rgba(231, 236, 255, 0.92);
+    border: 1px solid var(--hud-surface-border);
+    background: var(--hud-surface-bg);
+    color: var(--hud-surface-fg);
     font-size: 13px;
     line-height: 1.1;
     white-space: nowrap;
@@ -79,7 +79,7 @@
 }
 
 .dropdownTrigger:hover {
-    background: rgba(11, 16, 32, 0.6);
+    background: var(--hud-surface-bg-hover);
 }
 
 .dropdownTrigger[data-disabled='true'],
@@ -90,7 +90,7 @@
 
 .slider {
     width: 100%;
-    accent-color: #6aa8ff;
+    accent-color: var(--hud-control-accent);
 }
 
 .mono {
