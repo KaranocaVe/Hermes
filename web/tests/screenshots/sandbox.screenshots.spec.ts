@@ -297,7 +297,7 @@ test('capture report screenshots', async ({page}) => {
 
     if (!scenarioLoaded) {
         await safeStep('offline-only: sql drawer', async () => {
-            await page.getByTestId('open-sql').click()
+            await openSqlDrawerByShortcut(page)
             await expect(page.getByTestId('sql-drawer')).toBeVisible({timeout: 10_000})
             await shotViewport(page, 'sql-drawer-offline', 'SQL 控制台（离线）', '后端不可用时的 UI 也可用于报告')
         })
@@ -369,7 +369,7 @@ test('capture report screenshots', async ({page}) => {
     })
 
     await safeStep('sql drawer: query + result', async () => {
-        await page.getByTestId('open-sql').click()
+        await openSqlDrawerByShortcut(page)
         await expect(page.getByTestId('sql-drawer')).toBeVisible({timeout: 10_000})
         await shotViewport(page, 'sql-drawer', 'SQL 控制台（Drawer）')
 
