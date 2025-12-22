@@ -41,4 +41,3 @@ shutdown
 wait "$DBWORKER_PID" 2>/dev/null || true
 
 exit "$SERVER_EXIT"
-
