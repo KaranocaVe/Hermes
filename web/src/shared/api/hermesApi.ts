@@ -17,6 +17,12 @@ import type {
     SandboxSnapshotDto,
     SandboxSnapshotMetaDto,
     ScenarioSummary,
+    DbStatusDto,
+    DbTableSchemaDto,
+    EnsureSchemaResponse,
+    WalFrameInfoDto,
+    LogFileDto,
+    LogTailDto,
     SqlResponse,
     TriggerNetworkEventResponse,
     VehicleDto,
@@ -93,6 +99,20 @@ export const hermesApi = {
             method: 'POST',
             body: JSON.stringify({sql}),
         }),
+
+    getDbStatus: () => apiFetch<DbStatusDto>('/api/db/status'),
+    ensureDbSchema: () =>
+        apiFetch<EnsureSchemaResponse>('/api/db/ensure-schema', {
+            method: 'POST',
+            body: '{}',
+        }),
+    listDbTables: () => apiFetch<string[]>('/api/db/tables'),
+    getDbTableSchema: (tableName: string) => apiFetch<DbTableSchemaDto>(`/api/db/tables/${encodeURIComponent(tableName)}/schema`),
+    dumpDbFrames: (limit = 200) => apiFetch<WalFrameInfoDto[]>(`/api/db/frames?limit=${limit}`),
+
+    listLogFiles: () => apiFetch<LogFileDto[]>('/api/admin/logs/files'),
+    tailLog: (source: string, name: string, lines = 200) =>
+        apiFetch<LogTailDto>(`/api/admin/logs/tail?source=${encodeURIComponent(source)}&name=${encodeURIComponent(name)}&lines=${lines}`),
 
     createSnapshot: (name?: string, kind?: string) =>
         apiFetch<SandboxSnapshotMetaDto>('/api/sandbox/snapshots', {
