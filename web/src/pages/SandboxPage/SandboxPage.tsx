@@ -15,12 +15,14 @@ import {
     Maximize2,
     MessageSquareText,
     Minimize2,
+    Moon,
     Package,
     Pause,
     Play,
     Route,
     Server,
     SkipForward,
+    Sun,
     Truck,
     Users,
     Wifi,
@@ -46,6 +48,7 @@ import {ApiError} from '@/shared/api/http'
 import {MapViewport} from '@/shared/map/MapViewport'
 import {HudCard} from '@/shared/ui/HudCard'
 import {connectionStatusLabel} from '@/shared/i18n/labels'
+import {useTheme} from '@/shared/theme/useTheme'
 
 function connectionSummaryColor(apiConnection: string, streamConnection: string) {
     if (apiConnection === 'error' || streamConnection === 'error') return 'danger'
@@ -64,6 +67,7 @@ function connectionPillClass(status: string) {
 export function SandboxPage() {
     const queryClient = useQueryClient()
     const navigate = useNavigate()
+    const {theme, toggleTheme} = useTheme()
     const scenarioId = useSandboxStore((s) => s.scenarioId)
     const bbox = useSandboxStore((s) => s.bbox)
     const snapshot = useSandboxStore((s) => s.snapshot)
@@ -679,6 +683,21 @@ export function SandboxPage() {
                                             </Button>
                                         </Tooltip.Trigger>
                                         <Tooltip.Content>数据库</Tooltip.Content>
+                                    </Tooltip>
+                                    <Tooltip>
+                                        <Tooltip.Trigger asChild>
+                                            <Button
+                                                size="sm"
+                                                variant="secondary"
+                                                isIconOnly
+                                                onPress={toggleTheme}
+                                                aria-label="切换主题"
+                                                data-testid="toggle-theme"
+                                            >
+                                                {theme === 'dark' ? <Moon size={16}/> : <Sun size={16}/>}
+                                            </Button>
+                                        </Tooltip.Trigger>
+                                        <Tooltip.Content>{theme === 'dark' ? '夜间模式（点击切换日间）' : '日间模式（点击切换夜间）'}</Tooltip.Content>
                                     </Tooltip>
                                 </div>
                             </div>

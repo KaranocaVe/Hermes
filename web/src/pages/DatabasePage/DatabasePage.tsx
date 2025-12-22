@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from 'react'
 import {Button, Card, Tooltip} from '@heroui/react'
-import {ArrowLeft, Terminal} from 'lucide-react'
+import {ArrowLeft, Moon, Sun, Terminal} from 'lucide-react'
 import {useNavigate} from 'react-router-dom'
 
 import styles from '@/pages/DatabasePage/DatabasePage.module.css'
@@ -9,9 +9,11 @@ import {DbTablesPanel} from '@/features/dbadmin/DbTablesPanel'
 import {SqlDrawer} from '@/features/sql/SqlDrawer'
 import {MapViewport} from '@/shared/map/MapViewport'
 import {HudCard} from '@/shared/ui/HudCard'
+import {useTheme} from '@/shared/theme/useTheme'
 
 export function DatabasePage() {
     const navigate = useNavigate()
+    const {theme, toggleTheme} = useTheme()
     const [selectedTable, setSelectedTable] = useState<string | null>(null)
     const [sqlOpen, setSqlOpen] = useState(false)
     const sqlOpenRef = useRef(sqlOpen)
@@ -82,6 +84,21 @@ export function DatabasePage() {
                                     </Tooltip.Trigger>
                                     <Tooltip.Content>SQL（⌘/Ctrl+L）</Tooltip.Content>
                                 </Tooltip>
+                                <Tooltip>
+                                    <Tooltip.Trigger asChild>
+                                        <Button
+                                            size="sm"
+                                            variant="secondary"
+                                            isIconOnly
+                                            onPress={toggleTheme}
+                                            aria-label="切换主题"
+                                            data-testid="toggle-theme"
+                                        >
+                                            {theme === 'dark' ? <Moon size={16}/> : <Sun size={16}/>}
+                                        </Button>
+                                    </Tooltip.Trigger>
+                                    <Tooltip.Content>{theme === 'dark' ? '夜间模式（点击切换日间）' : '日间模式（点击切换夜间）'}</Tooltip.Content>
+                                </Tooltip>
                             </div>
                         </Card.Content>
                     </HudCard>
@@ -100,4 +117,3 @@ export function DatabasePage() {
         </div>
     )
 }
-
