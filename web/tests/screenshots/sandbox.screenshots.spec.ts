@@ -106,8 +106,6 @@ async function waitForMapStyleLoaded(page: Page) {
     )
 }
 
-<<<<<<< Updated upstream
-=======
 async function waitForBasemapReady(page: Page) {
     const blankMap = (() => {
         const raw = process.env.HERMES_SCREENSHOT_BLANK_MAP
@@ -139,7 +137,6 @@ async function waitForBasemapReady(page: Page) {
     )
 }
 
->>>>>>> Stashed changes
 async function findClickableRoutePoint(page: Page) {
     return await page
         .waitForFunction(() => {
@@ -302,10 +299,7 @@ test('capture report screenshots', async ({page}) => {
 
     await safeStep('wait map ready', async () => {
         await waitForMapStyleLoaded(page)
-<<<<<<< Updated upstream
-=======
         await waitForBasemapReady(page)
->>>>>>> Stashed changes
         await expect(page.getByTestId('kpi-row')).toBeVisible({timeout: 30_000})
     })
 
