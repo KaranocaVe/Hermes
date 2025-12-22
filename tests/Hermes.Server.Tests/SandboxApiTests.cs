@@ -176,6 +176,58 @@ namespace Hermes.Server.Tests
         }
 
         [Fact]
+        public async Task DbAdmin_Metadata_Status_And_Logs_Endpoints_Work()
+        {
+            HttpClient client = _client ?? throw new InvalidOperationException("Client not ready.");
+
+            string table = "t_admin_" + Guid.NewGuid().ToString("N")[..8];
+            HttpResponseMessage create = await client.PostAsJsonAsync("/api/sql", new
+            {
+                sql = $"CREATE TABLE {table} (id INT NOT NULL, v STRING, PRIMARY KEY(id));"
+            });
+            Assert.True(create.IsSuccessStatusCode);
+
+            JsonElement tables = await client.GetFromJsonAsync<JsonElement>("/api/db/tables");
+            Assert.Equal(JsonValueKind.Array, tables.ValueKind);
+            Assert.Contains(tables.EnumerateArray(), e => string.Equals(e.GetString(), table, StringComparison.OrdinalIgnoreCase));
+
+            JsonElement schema = await client.GetFromJsonAsync<JsonElement>($"/api/db/tables/{table}/schema");
+            Assert.Equal(JsonValueKind.Object, schema.ValueKind);
+            Assert.Equal(table, schema.GetProperty("name").GetString());
+            Assert.Equal("id", schema.GetProperty("primaryKey").GetString());
+
+            JsonElement columns = schema.GetProperty("columns");
+            Assert.Equal(JsonValueKind.Array, columns.ValueKind);
+            Assert.Contains(columns.EnumerateArray(), c => c.GetProperty("name").GetString() == "id" && c.GetProperty("type").GetString() == "INT");
+
+            JsonElement status = await client.GetFromJsonAsync<JsonElement>("/api/db/status");
+            Assert.Equal(JsonValueKind.Object, status.ValueKind);
+            Assert.True(status.GetProperty("sizeBytes").GetInt64() > 0);
+            Assert.True(status.GetProperty("tableCount").GetInt32() >= 1);
+
+            JsonElement frames = await client.GetFromJsonAsync<JsonElement>("/api/db/frames?limit=50");
+            Assert.Equal(JsonValueKind.Array, frames.ValueKind);
+            Assert.True(frames.GetArrayLength() > 0);
+
+            JsonElement logFiles = await client.GetFromJsonAsync<JsonElement>("/api/admin/logs/files");
+            Assert.Equal(JsonValueKind.Array, logFiles.ValueKind);
+        }
+
+        [Fact]
+        public async Task DbAdmin_EnsureSchema_Works()
+        {
+            HttpClient client = _client ?? throw new InvalidOperationException("Client not ready.");
+
+            HttpResponseMessage ensure = await client.PostAsync("/api/db/ensure-schema", null);
+            Assert.True(ensure.IsSuccessStatusCode);
+
+            JsonElement tables = await client.GetFromJsonAsync<JsonElement>("/api/db/tables");
+            Assert.Equal(JsonValueKind.Array, tables.ValueKind);
+            Assert.Contains(tables.EnumerateArray(), e => e.GetString() == "scenarios");
+            Assert.Contains(tables.EnumerateArray(), e => e.GetString() == "items");
+        }
+
+        [Fact]
         public async Task Snapshots_Crud_Works()
         {
             HttpClient client = _client ?? throw new InvalidOperationException("Client not ready.");
