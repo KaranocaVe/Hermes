@@ -1,3 +1,4 @@
+using Hermes.Core;
 using Hermes.Protocol;
 
 namespace Hermes.Server.Db
@@ -8,5 +9,13 @@ namespace Hermes.Server.Db
         Task<string> PingAsync(CancellationToken cancellationToken = default);
 
         Task<ExecuteSqlResult> ExecuteSqlAsync(string sql, CancellationToken cancellationToken = default);
+
+        Task<IReadOnlyList<string>> ListTablesAsync(CancellationToken cancellationToken = default);
+
+        Task<TableSchema> GetTableSchemaAsync(string tableName, CancellationToken cancellationToken = default);
+
+        Task<DatabaseStatus> GetDatabaseStatusAsync(CancellationToken cancellationToken = default);
+
+        Task<IReadOnlyList<WalFrameInfo>> DumpWalFramesAsync(int limit = 200, CancellationToken cancellationToken = default);
     }
 }

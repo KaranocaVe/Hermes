@@ -1,5 +1,6 @@
 using System.IO;
 using Hermes.Client;
+using Hermes.Core;
 using Hermes.Protocol;
 using Microsoft.Extensions.Options;
 
@@ -46,6 +47,66 @@ namespace Hermes.Server.Db
                 await ResetClientAsync(client).ConfigureAwait(false);
                 client = await GetClientAsync(cancellationToken).ConfigureAwait(false);
                 return await client.ExecuteSqlAsync(sql, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        public async Task<IReadOnlyList<string>> ListTablesAsync(CancellationToken cancellationToken = default)
+        {
+            DbClient client = await GetClientAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                return await client.ListTablesAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (IsBrokenPipe(ex))
+            {
+                await ResetClientAsync(client).ConfigureAwait(false);
+                client = await GetClientAsync(cancellationToken).ConfigureAwait(false);
+                return await client.ListTablesAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        public async Task<TableSchema> GetTableSchemaAsync(string tableName, CancellationToken cancellationToken = default)
+        {
+            DbClient client = await GetClientAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                return await client.GetTableSchemaAsync(tableName, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (IsBrokenPipe(ex))
+            {
+                await ResetClientAsync(client).ConfigureAwait(false);
+                client = await GetClientAsync(cancellationToken).ConfigureAwait(false);
+                return await client.GetTableSchemaAsync(tableName, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        public async Task<DatabaseStatus> GetDatabaseStatusAsync(CancellationToken cancellationToken = default)
+        {
+            DbClient client = await GetClientAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                return await client.GetDatabaseStatusAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (IsBrokenPipe(ex))
+            {
+                await ResetClientAsync(client).ConfigureAwait(false);
+                client = await GetClientAsync(cancellationToken).ConfigureAwait(false);
+                return await client.GetDatabaseStatusAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        public async Task<IReadOnlyList<WalFrameInfo>> DumpWalFramesAsync(int limit = 200, CancellationToken cancellationToken = default)
+        {
+            DbClient client = await GetClientAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                return await client.DumpWalFramesAsync(limit, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (IsBrokenPipe(ex))
+            {
+                await ResetClientAsync(client).ConfigureAwait(false);
+                client = await GetClientAsync(cancellationToken).ConfigureAwait(false);
+                return await client.DumpWalFramesAsync(limit, cancellationToken).ConfigureAwait(false);
             }
         }
 
