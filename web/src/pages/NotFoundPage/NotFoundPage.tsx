@@ -10,9 +10,14 @@ export function NotFoundPage() {
                     <Card.Description>该页面不存在。</Card.Description>
                 </Card.Header>
                 <Card.Footer>
-                    <Button asChild>
-                        <Link to="/sandbox">进入沙盘</Link>
-                    </Button>
+                    <div style={{display: 'flex', gap: 10}}>
+                        <Button asChild>
+                            <Link to="/sandbox">进入沙盘</Link>
+                        </Button>
+                        <Button variant="secondary" asChild>
+                            <Link to="/db">数据库管理</Link>
+                        </Button>
+                    </div>
                 </Card.Footer>
             </Card>
         </div>
