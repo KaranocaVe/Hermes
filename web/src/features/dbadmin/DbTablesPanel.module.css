@@ -1,0 +1,22 @@
+.list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+}
+
+.tableButton {
+    justify-content: flex-start;
+    width: 100%;
+}
+
+.metaRow {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+}
