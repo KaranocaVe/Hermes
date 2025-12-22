@@ -97,6 +97,23 @@ namespace Hermes.Storage
             return 1;
         }
 
+        public int Truncate()
+        {
+            int removed = _rows.Count;
+            if (removed == 0)
+            {
+                return 0;
+            }
+
+            _rows.Clear();
+            foreach (SecondaryIndex index in _secondaryIndexes.Values)
+            {
+                index.Clear();
+            }
+
+            return removed;
+        }
+
         public void CreateSecondaryIndex(IndexSchema indexSchema)
         {
             if (_secondaryIndexes.TryGetValue(indexSchema.Column, out SecondaryIndex? existing))

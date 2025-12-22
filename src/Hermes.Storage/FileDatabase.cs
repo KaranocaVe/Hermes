@@ -262,10 +262,26 @@ namespace Hermes.Storage
             try
             {
                 TableState table = _state.GetTable(tableName);
+                if (predicate is null)
+                {
+                    int removed = table.Truncate();
+                    if (removed == 0)
+                    {
+                        return 0;
+                    }
+
+                    Guid truncateBatchId = Guid.NewGuid();
+                    AppendBatch(truncateBatchId, new[]
+                    {
+                        new FrameRecord(0, FrameType.TruncateTable, table.TableId, EncodeBatchPayload(truncateBatchId, Array.Empty<byte>()))
+                    });
+                    return removed;
+                }
+
                 List<DbValue> pks = new();
                 foreach ((DbValue pk, DbValue[] row) in table.EnumerateRows().ToArray())
                 {
-                    if (predicate is null || predicate(row))
+                    if (predicate(row))
                     {
                         pks.Add(pk);
                     }
@@ -677,6 +693,25 @@ namespace Hermes.Storage
             }
         }
 
+        /// <summary>获取数据库状态（用于诊断/管理页面）。</summary>
+        public FileDatabaseStats GetStats()
+        {
+            _rwLock.EnterReadLock();
+            try
+            {
+                return new FileDatabaseStats(
+                    _dbPath,
+                    _lockPath,
+                    _dbStream.Length,
+                    _header.LastSnapshotOffset,
+                    _state.TablesByName.Count);
+            }
+            finally
+            {
+                _rwLock.ExitReadLock();
+            }
+        }
+
         /// <inheritdoc />
         public void Dispose()
         {
@@ -820,6 +855,13 @@ namespace Hermes.Storage
                     using MemoryStream ms = new(payload.ToArray(), false);
                     DbValue pk = DecodeDbValue(ms, table.Schema.Columns[table.Schema.PrimaryKeyIndex].Type);
                     table.Delete(pk);
+                    break;
+                }
+
+                case FrameType.TruncateTable:
+                {
+                    TableState table = _state.GetTable(frame.TableId);
+                    table.Truncate();
                     break;
                 }
 

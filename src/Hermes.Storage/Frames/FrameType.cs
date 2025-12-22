@@ -17,6 +17,8 @@ namespace Hermes.Storage
         /// <summary>按主键删除一行。</summary>
         DeleteRow = 13,
         /// <summary>全库快照。</summary>
-        Snapshot = 14
+        Snapshot = 14,
+        /// <summary>清空表数据（保留 schema 与索引定义）。</summary>
+        TruncateTable = 15
     }
 }

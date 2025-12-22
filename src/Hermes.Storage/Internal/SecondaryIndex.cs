@@ -79,5 +79,10 @@ namespace Hermes.Storage
 
             return true;
         }
+
+        public void Clear()
+        {
+            _map.Clear();
+        }
     }
 }
