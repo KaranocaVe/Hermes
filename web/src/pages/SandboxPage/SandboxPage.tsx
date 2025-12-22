@@ -1,11 +1,13 @@
 import {useEffect, useMemo, useRef, useState} from 'react'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {Button, Card, Chip, Dropdown, Switch, Tabs, Tooltip} from '@heroui/react'
+import {useNavigate} from 'react-router-dom'
 import {
     BoxSelect,
     ChevronUp,
     Clapperboard,
     Clock,
+    Database,
     Keyboard,
     Layers3,
     LocateFixed,
@@ -19,7 +21,6 @@ import {
     Route,
     Server,
     SkipForward,
-    Terminal,
     Truck,
     Users,
     Wifi,
@@ -62,6 +63,7 @@ function connectionPillClass(status: string) {
 
 export function SandboxPage() {
     const queryClient = useQueryClient()
+    const navigate = useNavigate()
     const scenarioId = useSandboxStore((s) => s.scenarioId)
     const bbox = useSandboxStore((s) => s.bbox)
     const snapshot = useSandboxStore((s) => s.snapshot)
@@ -668,14 +670,14 @@ export function SandboxPage() {
                                                 size="sm"
                                                 variant="secondary"
                                                 isIconOnly
-                                                onPress={() => setSqlOpen(true)}
-                                                aria-label="打开 SQL 控制台"
-                                                data-testid="open-sql"
+                                                onPress={() => navigate('/db')}
+                                                aria-label="打开数据库管理"
+                                                data-testid="open-db-admin"
                                             >
-                                                <Terminal size={16}/>
+                                                <Database size={16}/>
                                             </Button>
                                         </Tooltip.Trigger>
-                                        <Tooltip.Content>SQL 控制台</Tooltip.Content>
+                                        <Tooltip.Content>数据库</Tooltip.Content>
                                     </Tooltip>
                                 </div>
                             </div>
