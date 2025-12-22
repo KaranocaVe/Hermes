@@ -15,7 +15,7 @@ export HermesDb__ConnectTimeoutMs="$CONNECT_TIMEOUT_MS"
 export ASPNETCORE_URLS="${ASPNETCORE_URLS:-http://0.0.0.0:5289}"
 export ASPNETCORE_ENVIRONMENT="${ASPNETCORE_ENVIRONMENT:-Development}"
 
-dotnet /app/Hermes.DbWorker/Hermes.DbWorker.dll --db "$DB_PATH" --pipe "$PIPE_NAME" &
+dotnet /app/Hermes.DbWorker/Hermes.DbWorker.dll --db "$DB_PATH" --pipe "$PIPE_NAME" --log-file /app/logs/hermes-dbworker.log &
 DBWORKER_PID="$!"
 
 sleep 0.2
