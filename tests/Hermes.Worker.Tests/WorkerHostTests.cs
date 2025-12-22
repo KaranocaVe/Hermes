@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Hermes.Client;
+using Hermes.Core;
 using Hermes.DbWorker;
 using Hermes.Protocol;
 using Xunit;
@@ -34,6 +35,52 @@ namespace Hermes.Worker.Tests
             ExecuteSqlResult result = await client.ExecuteSqlAsync("SELECT * FROM t WHERE id=1;", cts.Token);
             Assert.NotNull(result.ResultSet);
             Assert.Single(result.ResultSet!.Rows);
+
+            await client.ShutdownAsync(cts.Token);
+            await hostTask;
+        }
+
+        [Fact]
+        public async Task InProcessHost_MetadataAndStatus_Work()
+        {
+            using TempDb tmp = new();
+            string pipeName = "hermes_test_" + Guid.NewGuid().ToString("N")[..12];
+
+            await using WorkerHost host = new(new WorkerHostOptions
+            {
+                DatabasePath = tmp.DbPath,
+                PipeName = pipeName
+            });
+            using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
+            Task hostTask = host.RunAsync(cts.Token);
+
+            await using DbClient client = new(new DbClientOptions
+            {
+                PipeName = pipeName,
+                ConnectTimeout = TimeSpan.FromSeconds(5)
+            });
+            await RetryAsync(() => client.PingAsync(cts.Token), cts.Token);
+
+            string table = "t_meta_" + Guid.NewGuid().ToString("N")[..8];
+            await client.ExecuteSqlAsync($"CREATE TABLE {table} (id INT NOT NULL, v STRING, PRIMARY KEY(id));", cts.Token);
+            await client.ExecuteSqlAsync($"CREATE INDEX IF NOT EXISTS idx_{table}_v ON {table}(v);", cts.Token);
+
+            IReadOnlyList<string> tables = await client.ListTablesAsync(cts.Token);
+            Assert.Contains(tables, t => string.Equals(t, table, StringComparison.OrdinalIgnoreCase));
+
+            TableSchema schema = await client.GetTableSchemaAsync(table, cts.Token);
+            Assert.Equal(table, schema.Name);
+            Assert.Equal("id", schema.PrimaryKey, ignoreCase: true);
+            Assert.Contains(schema.Columns, c => string.Equals(c.Name, "v", StringComparison.OrdinalIgnoreCase));
+            Assert.Contains(schema.Indexes, i => string.Equals(i.Column, "v", StringComparison.OrdinalIgnoreCase));
+
+            DatabaseStatus status = await client.GetDatabaseStatusAsync(cts.Token);
+            Assert.True(status.SizeBytes > 0);
+            Assert.True(status.TableCount >= 1);
+            Assert.True(status.ProcessId > 0);
+
+            IReadOnlyList<WalFrameInfo> frames = await client.DumpWalFramesAsync(200, cts.Token);
+            Assert.NotEmpty(frames);
 
             await client.ShutdownAsync(cts.Token);
             await hostTask;
