@@ -2,6 +2,8 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import 'nprogress/nprogress.css'
 import './index.css'
 
+import {applyThemeToDocument, getInitialTheme} from '@/shared/theme/theme'
+
 function stripAnsi(value: string) {
     return value.replace(/\u001b\[[0-9;]*m/g, '')
 }
@@ -32,9 +34,6 @@ function patchConsoleWarn() {
 
 patchConsoleWarn()
 
-const preferredTheme = localStorage.getItem('theme') ?? 'dark'
-if (preferredTheme === 'dark') {
-    document.documentElement.classList.add('dark')
-}
+applyThemeToDocument(getInitialTheme())
 
 void import('./bootstrap')

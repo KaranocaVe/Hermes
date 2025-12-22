@@ -5,6 +5,8 @@ import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {ReactQueryDevtools} from '@tanstack/react-query-devtools'
 import {Button, Card} from '@heroui/react'
 
+import {ThemeProvider} from '@/shared/theme/ThemeProvider'
+
 function AppErrorFallback({error, resetErrorBoundary}: { error: Error; resetErrorBoundary: () => void }) {
     return (
         <div style={{padding: 24}}>
@@ -46,11 +48,13 @@ export function AppProviders({children}: { children: ReactNode }) {
 
     return (
         <ErrorBoundary FallbackComponent={AppErrorFallback}>
-            <QueryClientProvider client={queryClient}>
-                {children}
-                <Toaster position="top-right"/>
-                {showDevtools ? <ReactQueryDevtools initialIsOpen={false}/> : null}
-            </QueryClientProvider>
+            <ThemeProvider>
+                <QueryClientProvider client={queryClient}>
+                    {children}
+                    <Toaster position="top-right"/>
+                    {showDevtools ? <ReactQueryDevtools initialIsOpen={false}/> : null}
+                </QueryClientProvider>
+            </ThemeProvider>
         </ErrorBoundary>
     )
 }
