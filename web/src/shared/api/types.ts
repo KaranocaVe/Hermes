@@ -262,6 +262,61 @@ export type SqlResponse = {
     resultSet: SqlResultSet | null
 }
 
+export type DbStatusDto = {
+    processId: number
+    startedAtUtc: string
+    databasePath: string
+    lockPath: string
+    sizeBytes: number
+    lastSnapshotOffset: number
+    tableCount: number
+}
+
+export type DbColumnDto = {
+    name: string
+    type: string
+    nullable: boolean
+}
+
+export type DbIndexDto = {
+    name: string
+    column: string
+    unique: boolean
+}
+
+export type DbTableSchemaDto = {
+    name: string
+    primaryKey: string
+    primaryKeyIndex: number
+    columns: DbColumnDto[]
+    indexes: DbIndexDto[]
+}
+
+export type WalFrameInfoDto = {
+    offset: number
+    type: string
+    tableId: number
+    payloadLength: number
+}
+
+export type LogFileDto = {
+    source: string
+    name: string
+    sizeBytes: number
+    lastWriteTimeUtc: string
+}
+
+export type LogTailDto = {
+    source: string
+    name: string
+    lines: number
+    content: string
+}
+
+export type EnsureSchemaResponse = {
+    message: string
+}
+
 export type ProblemDetails = {
     type?: string
     title?: string
