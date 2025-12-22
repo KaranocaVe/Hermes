@@ -28,6 +28,13 @@ function installConsoleGuard(page: Page) {
     return () => problems
 }
 
+async function openSqlDrawerByShortcut(page: Page) {
+    const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
+    await page.keyboard.down(mod)
+    await page.keyboard.press('l')
+    await page.keyboard.up(mod)
+}
+
 async function loadChengduScenarioOrSkip(page: Page) {
     const scenarioTrigger = page.getByTestId('scenario-trigger')
     try {
