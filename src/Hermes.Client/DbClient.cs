@@ -1,4 +1,5 @@
 using System.IO.Pipes;
+using Hermes.Core;
 using Hermes.Protocol;
 
 namespace Hermes.Client
@@ -48,6 +49,47 @@ namespace Hermes.Client
             ThrowIfError(response, "SQL execution failed.");
 
             return response.ExecuteSql ?? new ExecuteSqlResult(0, null, null);
+        }
+
+        /// <summary>列出数据库中所有表名。</summary>
+        public async Task<IReadOnlyList<string>> ListTablesAsync(CancellationToken cancellationToken = default)
+        {
+            DbResponse response = await SendAsync(new DbRequest(Guid.NewGuid(), DbRequestKind.ListTables), cancellationToken).ConfigureAwait(false);
+            ThrowIfError(response, "ListTables failed.");
+
+            return response.Tables ?? Array.Empty<string>();
+        }
+
+        /// <summary>获取指定表的 schema（列/主键/索引）。</summary>
+        public async Task<TableSchema> GetTableSchemaAsync(string tableName, CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrWhiteSpace(tableName))
+            {
+                throw new ArgumentException("Table name is required.", nameof(tableName));
+            }
+
+            DbResponse response = await SendAsync(new DbRequest(Guid.NewGuid(), DbRequestKind.GetTableSchema, TableName: tableName), cancellationToken).ConfigureAwait(false);
+            ThrowIfError(response, "GetTableSchema failed.");
+
+            return response.TableSchema ?? throw new HermesDbException("protocol_error", "Missing tableSchema in response.");
+        }
+
+        /// <summary>获取数据库状态（文件大小/快照偏移/表数量等）。</summary>
+        public async Task<DatabaseStatus> GetDatabaseStatusAsync(CancellationToken cancellationToken = default)
+        {
+            DbResponse response = await SendAsync(new DbRequest(Guid.NewGuid(), DbRequestKind.GetDatabaseStatus), cancellationToken).ConfigureAwait(false);
+            ThrowIfError(response, "GetDatabaseStatus failed.");
+
+            return response.DatabaseStatus ?? throw new HermesDbException("protocol_error", "Missing databaseStatus in response.");
+        }
+
+        /// <summary>调试：枚举 WAL 帧元信息。</summary>
+        public async Task<IReadOnlyList<WalFrameInfo>> DumpWalFramesAsync(int limit = 200, CancellationToken cancellationToken = default)
+        {
+            DbResponse response = await SendAsync(new DbRequest(Guid.NewGuid(), DbRequestKind.DumpWalFrames, Limit: limit), cancellationToken).ConfigureAwait(false);
+            ThrowIfError(response, "DumpWalFrames failed.");
+
+            return response.WalFrames ?? Array.Empty<WalFrameInfo>();
         }
 
         /// <summary>请求 DbWorker 优雅退出。</summary>
