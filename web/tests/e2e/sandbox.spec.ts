@@ -61,7 +61,7 @@ test('renders HUD and opens SQL drawer', async ({page}) => {
     await page.goto('/sandbox')
     await expect(page.getByTestId('scenario-trigger')).toBeVisible()
 
-    await page.getByTestId('open-sql').click()
+    await openSqlDrawerByShortcut(page)
     await expect(page.getByTestId('sql-drawer')).toBeVisible()
     await page.getByTestId('sql-input').fill('SELECT 1;')
     await page.getByTestId('sql-close').click()
@@ -1192,7 +1192,7 @@ test('sql console executes query', async ({page}) => {
 
     await loadChengduScenarioOrSkip(page)
 
-    await page.getByTestId('open-sql').click()
+    await openSqlDrawerByShortcut(page)
     await expect(page.getByTestId('sql-drawer')).toBeVisible({timeout: 10_000})
 
     await page.getByTestId('sql-input').fill('SELECT id,title FROM items ORDER BY id LIMIT 1;')
