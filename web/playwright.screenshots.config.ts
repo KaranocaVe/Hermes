@@ -13,8 +13,6 @@ function getBoolEnv(name: string, fallback = false) {
     return raw === '1' || raw.toLowerCase() === 'true' || raw.toLowerCase() === 'yes'
 }
 
-<<<<<<< Updated upstream
-=======
 function buildWebServerEnv() {
     const env: Record<string, string> = {
         HERMES_BACKEND_URL: process.env.HERMES_BACKEND_URL ?? 'http://localhost:5289',
@@ -33,7 +31,6 @@ function buildWebServerEnv() {
     return env
 }
 
->>>>>>> Stashed changes
 export default defineConfig({
     testDir: './tests/screenshots',
     fullyParallel: false,
@@ -64,16 +61,7 @@ export default defineConfig({
     webServer: {
         command: 'npm run dev -- --host 127.0.0.1 --port 5173 --strictPort',
         url: 'http://127.0.0.1:5173',
-<<<<<<< Updated upstream
-        reuseExistingServer: true,
-        env: {
-            HERMES_BACKEND_URL: process.env.HERMES_BACKEND_URL ?? 'http://localhost:5289',
-            VITE_MAP_STYLE_URL: '/styles/blank-style.json',
-            VITE_TERRAIN_TILEJSON_URL: 'off',
-        },
-=======
         reuseExistingServer: getBoolEnv('HERMES_SCREENSHOT_REUSE_SERVER', false),
         env: buildWebServerEnv(),
->>>>>>> Stashed changes
     },
 })
