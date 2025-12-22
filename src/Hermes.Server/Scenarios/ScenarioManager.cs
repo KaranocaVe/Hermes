@@ -26,6 +26,26 @@ namespace Hermes.Server.Scenarios
 
         public ScenarioDefinition? CurrentScenario { get; private set; }
 
+        /// <summary>
+        /// 仅确保 HermesDB 的业务表结构存在（CREATE TABLE/INDEX IF NOT EXISTS）。
+        /// <para/>
+        /// 用途：首次启动/空库时，让 `/db` 管理页面也能看到基础表结构。
+        /// </summary>
+        public async Task EnsureSchemaOnlyAsync(CancellationToken cancellationToken = default)
+        {
+            await _loadLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                // 这里强制跑一遍 CREATE TABLE/INDEX IF NOT EXISTS，避免 DbWorker 重启/切库后服务端仍认为“已确保过 schema”。
+                _schemaEnsured = false;
+                await EnsureSchemaAsync(cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                _loadLock.Release();
+            }
+        }
+
         public async Task<LoadScenarioResult> LoadAsync(int scenarioId, CancellationToken cancellationToken = default)
         {
             ScenarioDefinition? scenario = _catalog.Get(scenarioId);
