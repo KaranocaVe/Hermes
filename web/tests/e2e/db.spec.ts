@@ -1,3 +1,4 @@
+/** 数据库页 E2E：覆盖表列表、SQL 执行与结果展示等关键链路。 */
 import {expect, type Page, test} from '@playwright/test'
 
 function installConsoleGuard(page: Page) {

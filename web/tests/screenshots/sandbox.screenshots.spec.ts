@@ -1,3 +1,4 @@
+/** 沙盘页截图用例：用于 UI 回归（可用 blank map 提高稳定性）。 */
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'

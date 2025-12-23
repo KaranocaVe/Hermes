@@ -1,3 +1,4 @@
+/** 沙盘页 E2E：覆盖加载场景、运行/暂停、事件触发与重算路线等链路。 */
 import {expect, type Page, test} from '@playwright/test'
 
 test.describe.configure({mode: 'serial'})

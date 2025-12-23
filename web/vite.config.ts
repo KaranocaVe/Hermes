@@ -1,3 +1,4 @@
+/** Vite/Vitest 配置：/api 代理到后端，并定制友好错误日志。 */
 import react from '@vitejs/plugin-react'
 import tsconfigPaths from 'vite-tsconfig-paths'
 import {defineConfig} from 'vitest/config'
