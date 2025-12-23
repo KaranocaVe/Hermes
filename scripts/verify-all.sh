@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# CI/local verification helper: dotnet tests + web unit/build + playwright e2e.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

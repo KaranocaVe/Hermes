@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Local dev helper: start/stop dbworker/server/web with pid files and logs.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
