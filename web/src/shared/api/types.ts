@@ -1,3 +1,4 @@
+/** 前后端共享 DTO/类型定义（与 Hermes.Server API/协议对齐）。 */
 export type LngLat = [lng: number, lat: number]
 export type Bbox = [south: number, west: number, north: number, east: number]
 

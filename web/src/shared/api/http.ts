@@ -1,3 +1,4 @@
+/** 基础 HTTP 客户端：统一处理 ProblemDetails、超时与错误消息。 */
 import type {ProblemDetails} from '@/shared/api/types'
 
 export class ApiError extends Error {

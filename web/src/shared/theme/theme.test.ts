@@ -1,3 +1,4 @@
+/** theme 工具函数的单元测试（storage fallback 等）。 */
 import {afterEach, expect, test} from 'vitest'
 
 import {

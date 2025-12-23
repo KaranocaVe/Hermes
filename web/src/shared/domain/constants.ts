@@ -1,3 +1,4 @@
+/** 领域字符串常量：与后端字符串契约保持一致（plan/status/category/eventType）。 */
 export const PLAN_TYPES = {
     FASTEST: 'FASTEST',
     CHEAPEST: 'CHEAPEST',
@@ -34,4 +35,3 @@ export const NETWORK_EVENT_TYPES = {
     NO_FLY_ZONE: 'NoFlyZone',
     NEW_ORDERS: 'NewOrders',
 } as const
-

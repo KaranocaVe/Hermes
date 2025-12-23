@@ -1,3 +1,4 @@
+/** apiFetch 的单元测试：错误映射与返回值解析等行为。 */
 import {afterEach, expect, test, vi} from 'vitest'
 
 import {ApiError, apiFetch} from '@/shared/api/http'
@@ -19,4 +20,3 @@ test('apiFetch throws ApiError for ProblemDetails json', async () => {
 
     await expect(apiFetch('/api/test')).rejects.toBeInstanceOf(ApiError)
 })
-

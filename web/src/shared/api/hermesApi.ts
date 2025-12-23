@@ -1,3 +1,4 @@
+/** Hermes 后端 API 封装：集中定义 endpoints 与请求/响应类型。 */
 import {apiFetch} from '@/shared/api/http'
 import type {
     Bbox,

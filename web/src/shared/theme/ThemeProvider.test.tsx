@@ -1,3 +1,4 @@
+/** ThemeProvider 测试：验证默认主题与切换行为。 */
 import {render, screen, waitFor} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {afterEach, expect, test} from 'vitest'

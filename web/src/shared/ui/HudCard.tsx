@@ -1,3 +1,4 @@
+/** HUD 卡片组件：用于沙盘页浮层信息块（HeroUI Card 的轻封装）。 */
 import {Card, type CardRootProps} from '@heroui/react'
 import clsx from 'clsx'
 

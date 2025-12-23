@@ -1,3 +1,4 @@
+/** MapViewport 工具函数：用于 bbox/相机/实体选择等计算。 */
 import type {Bbox, SandboxVehicleSnapshotDto} from '@/shared/api/types'
 import type {Map as MapLibreMap} from 'maplibre-gl'
 

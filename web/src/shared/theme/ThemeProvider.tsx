@@ -1,3 +1,4 @@
+/** ThemeProvider：管理主题状态并提供给子树（可持久化）。 */
 import {type ReactNode, useCallback, useEffect, useMemo, useState} from 'react'
 
 import {ThemeContext} from './themeContext'

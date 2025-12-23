@@ -1,3 +1,4 @@
+/** MapViewport：封装 MapLibre 地图舞台（2D/3D、车辆/路线/事件层与交互）。 */
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import maplibregl, {
     type LngLatLike,

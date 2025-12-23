@@ -1,3 +1,4 @@
+/** 简单的 label 映射：把协议/状态码转换为中文 UI 文案。 */
 import {
     ITEM_CATEGORIES,
     ITEM_STATUSES,

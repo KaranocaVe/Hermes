@@ -1,3 +1,4 @@
+/** 主题工具：读取/持久化主题，并同步到 document。 */
 export type Theme = 'dark' | 'light'
 
 export const THEME_STORAGE_KEY = 'theme'
