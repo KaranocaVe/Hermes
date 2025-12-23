@@ -10,6 +10,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Hermes.Server.Tests
 {
+    /// <summary>
+    /// 沙盘 HTTP API 的端到端集成测试：加载场景→推进→触发事件→验证 reroute。
+    /// </summary>
     public sealed class SandboxApiTests : IAsyncLifetime
     {
         private TempDb? _tmp;

@@ -5,6 +5,9 @@ using Xunit;
 
 namespace Hermes.Sql.Tests
 {
+    /// <summary>
+    /// SQL 执行器的端到端测试：建表、写入、查询、更新、删除、索引等。
+    /// </summary>
     public sealed class SqlExecutorTests
     {
         [Fact]

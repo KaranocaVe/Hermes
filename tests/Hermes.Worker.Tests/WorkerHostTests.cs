@@ -7,6 +7,9 @@ using Xunit;
 
 namespace Hermes.Worker.Tests
 {
+    /// <summary>
+    /// WorkerHost 集成测试：验证进程内/独立进程模式，以及数据库锁互斥等行为。
+    /// </summary>
     public sealed class WorkerHostTests
     {
         [Fact]

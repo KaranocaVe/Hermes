@@ -8,6 +8,9 @@ using Xunit;
 
 namespace Hermes.Worker.Tests
 {
+    /// <summary>
+    /// 协议与 Worker 稳健性测试：覆盖 JSON roundtrip、长度前缀边界、错误恢复等。
+    /// </summary>
     public sealed class ProtocolAndWorkerRobustnessTests
     {
         [Fact]

@@ -5,6 +5,9 @@ using Xunit;
 
 namespace Hermes.Storage.Tests
 {
+    /// <summary>
+    /// FileDatabase fuzz 测试：随机操作序列下验证一致性（跨 reopen/snapshot/vacuum），确保可复现。
+    /// </summary>
     public sealed class FileDatabaseFuzzTests
     {
         [Fact]

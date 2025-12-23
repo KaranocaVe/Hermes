@@ -4,6 +4,9 @@ using Xunit;
 
 namespace Hermes.Storage.Tests
 {
+    /// <summary>
+    /// FileDatabase 单元测试：覆盖建表、CRUD、索引、快照/清理等基础能力。
+    /// </summary>
     public sealed class FileDatabaseTests
     {
         [Fact]

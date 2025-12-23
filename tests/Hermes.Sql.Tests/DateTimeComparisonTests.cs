@@ -3,6 +3,9 @@ using Hermes.Storage;
 
 namespace Hermes.Sql.Tests
 {
+    /// <summary>
+    /// DATETIME（Unix 毫秒）字面量与比较运算的回归测试。
+    /// </summary>
     public sealed class DateTimeComparisonTests
     {
         [Fact]

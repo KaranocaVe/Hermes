@@ -3,6 +3,9 @@ using Hermes.Server.Scenarios;
 
 namespace Hermes.Server.Tests
 {
+    /// <summary>
+    /// 资产路网文件的回归测试：确保内置场景节点可吸附、可路由。
+    /// </summary>
     public sealed class AssetsRoadGraphTests
     {
         [Fact]
@@ -73,4 +76,3 @@ namespace Hermes.Server.Tests
         }
     }
 }
-

@@ -4,6 +4,9 @@ using Xunit;
 
 namespace Hermes.Sql.Tests
 {
+    /// <summary>
+    /// SQL Lexer/Parser 的基础用例测试：关键 token、语法与运算符优先级。
+    /// </summary>
     public sealed class SqlLexerParserTests
     {
         [Fact]

@@ -2,6 +2,9 @@ using Hermes.Server.Road;
 
 namespace Hermes.Server.Tests
 {
+    /// <summary>
+    /// 路网构建器测试：覆盖 GeoJSON 解析、oneway/maxspeed 等关键字段处理。
+    /// </summary>
     public sealed class RoadGraphBuilderTests
     {
         [Fact]

@@ -1,5 +1,8 @@
 namespace Hermes.Server.Tests
 {
+    /// <summary>
+    /// 测试辅助：创建临时目录与 db 文件路径，并在 Dispose 时清理。
+    /// </summary>
     public sealed class TempDb : IDisposable
     {
         public TempDb()

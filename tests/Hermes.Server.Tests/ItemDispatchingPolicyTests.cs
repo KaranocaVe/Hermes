@@ -2,6 +2,9 @@ using Hermes.Server.Sandbox;
 
 namespace Hermes.Server.Tests
 {
+    /// <summary>
+    /// Item 调度策略（优先级与 planType 选择）的单元测试。
+    /// </summary>
     public sealed class ItemDispatchingPolicyTests
     {
         [Fact]

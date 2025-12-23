@@ -5,6 +5,9 @@ using Xunit;
 
 namespace Hermes.Storage.Tests
 {
+    /// <summary>
+    /// FileDatabase 压力/并发测试：覆盖多线程读写下的线程安全与一致性。
+    /// </summary>
     public sealed class FileDatabaseStressTests
     {
         [Fact]

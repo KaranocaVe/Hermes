@@ -5,6 +5,9 @@ using Xunit;
 
 namespace Hermes.Sql.Tests
 {
+    /// <summary>
+    /// SQL fuzz 测试：随机序列下验证一致性（跨 reopen/snapshot/vacuum），确保可复现（固定随机种子）。
+    /// </summary>
     public sealed class SqlFuzzTests
     {
         [Fact]
