@@ -5,6 +5,9 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Hermes.Server.Controllers
 {
+    /// <summary>
+    /// 回放/追溯 API：从 HermesDB 读取事件表（当前主要用于车辆位置轨迹）。
+    /// </summary>
     [ApiController, Route("api/replay")]
     public sealed class ReplayController : ControllerBase
     {
@@ -15,6 +18,7 @@ namespace Hermes.Server.Controllers
             _db = db ?? throw new ArgumentNullException(nameof(db));
         }
 
+        /// <summary>车辆位置事件（用于回放曲线与状态轨迹）。</summary>
         public sealed record VehiclePositionEventDto(
             string Id,
             int ScenarioId,
@@ -25,6 +29,9 @@ namespace Hermes.Server.Controllers
             string Status,
             int? CurrentItemId);
 
+        /// <summary>
+        /// 查询某车辆在时间窗内的位置事件列表（支持按 scenarioId/fromMs/toMs 过滤）。
+        /// </summary>
         [HttpGet("vehicles/{vehicleId:int}/positions")]
         public async Task<ActionResult<IReadOnlyList<VehiclePositionEventDto>>> VehiclePositions(
             [FromRoute] int vehicleId,

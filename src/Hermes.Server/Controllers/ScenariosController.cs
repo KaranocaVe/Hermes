@@ -4,6 +4,9 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Hermes.Server.Controllers
 {
+    /// <summary>
+    /// 场景 API：列出可用场景，并加载场景到路网/沙盘运行时。
+    /// </summary>
     [ApiController, Route("api/scenarios")]
     public sealed class ScenariosController : ControllerBase
     {
@@ -18,10 +21,13 @@ namespace Hermes.Server.Controllers
             _sandbox = sandbox ?? throw new ArgumentNullException(nameof(sandbox));
         }
 
+        /// <summary>用于列表页展示的轻量场景摘要。</summary>
         public sealed record ScenarioSummary(int Id, string Name, string Description);
 
+        /// <summary>加载场景后的响应（包含 bbox 与构建统计）。</summary>
         public sealed record LoadScenarioResponse(int ScenarioId, double[] Bbox, LoadScenarioStats Stats, string Message);
 
+        /// <summary>列出所有可选场景。</summary>
         [HttpGet]
         public ActionResult<IReadOnlyList<ScenarioSummary>> List()
         {
@@ -29,6 +35,7 @@ namespace Hermes.Server.Controllers
             return Ok(list);
         }
 
+        /// <summary>加载指定场景，并用其数据重置沙盘运行时。</summary>
         [HttpPost("load/{scenarioId:int}")]
         public async Task<ActionResult<LoadScenarioResponse>> Load([FromRoute] int scenarioId, CancellationToken cancellationToken)
         {
