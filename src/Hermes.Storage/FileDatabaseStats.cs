@@ -8,4 +8,3 @@ namespace Hermes.Storage
         long LastSnapshotOffset,
         int TableCount);
 }
-
