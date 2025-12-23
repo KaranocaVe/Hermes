@@ -137,7 +137,7 @@ namespace Hermes.Storage
 
             if (!Schema.Indexes.Contains(indexSchema))
             {
-                var updated = Schema.Indexes.Concat(new[]
+                IndexSchema[] updated = Schema.Indexes.Concat(new[]
                 {
                     indexSchema
                 }).ToArray();

@@ -61,7 +61,7 @@ namespace Hermes.Storage
                 }
 
                 // 索引需要在数据写入后重建（否则索引映射为空）。
-                foreach (var index in schema.Indexes)
+                foreach (IndexSchema index in schema.Indexes)
                 {
                     table.CreateSecondaryIndex(index);
                 }

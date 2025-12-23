@@ -30,10 +30,10 @@ namespace Hermes.Core
             PrimaryKey = primaryKey ?? throw new ArgumentNullException(nameof(primaryKey));
             Indexes = new ReadOnlyCollection<IndexSchema>((indexes ?? Array.Empty<IndexSchema>()).ToArray());
 
-            var dict = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, int> dict = new(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < Columns.Count; i++)
             {
-                var col = Columns[i];
+                ColumnSchema col = Columns[i];
                 if (string.IsNullOrWhiteSpace(col.Name))
                 {
                     throw new ArgumentException("Column name is required.", nameof(columns));
@@ -45,7 +45,7 @@ namespace Hermes.Core
                 }
             }
 
-            if (!dict.TryGetValue(PrimaryKey, out var pkIndex))
+            if (!dict.TryGetValue(PrimaryKey, out int pkIndex))
             {
                 throw new ArgumentException($"Primary key column '{PrimaryKey}' does not exist in table '{Name}'.", nameof(primaryKey));
             }

@@ -45,7 +45,7 @@ namespace Hermes.Storage
                     continue;
                 }
 
-                var colType = schema.Columns[i].Type;
+                ColumnType colType = schema.Columns[i].Type;
                 DbValue converted = DbValueCoercion.ConvertTo(values[i], colType);
                 switch (colType)
                 {
@@ -94,7 +94,7 @@ namespace Hermes.Storage
                     continue;
                 }
 
-                var colType = schema.Columns[i].Type;
+                ColumnType colType = schema.Columns[i].Type;
                 values[i] = colType switch
                 {
                     ColumnType.Int64 => DbValue.FromInt64(DbBinary.ReadInt64(ms)),

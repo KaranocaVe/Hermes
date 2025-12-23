@@ -51,7 +51,7 @@ namespace Hermes.Sql
             }
 
             ColumnSchema[] columns = stmt.Columns.Select(c => new ColumnSchema(c.Name, c.Type, c.Nullable)).ToArray();
-            TableSchema schema = new TableSchema(stmt.TableName, columns, stmt.PrimaryKey);
+            TableSchema schema = new(stmt.TableName, columns, stmt.PrimaryKey);
             db.CreateTable(schema);
             return new SqlExecutionResult(0, null, "OK");
         }
@@ -211,7 +211,7 @@ namespace Hermes.Sql
                 return false;
             }
 
-            var colType = schema.Columns[idx].Type;
+            ColumnType colType = schema.Columns[idx].Type;
             DbValue converted = DbValueCoercion.ConvertTo(lit.Value, colType);
             seek = (col.Name, converted);
             return true;

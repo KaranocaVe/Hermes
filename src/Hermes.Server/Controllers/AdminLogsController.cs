@@ -29,7 +29,7 @@ namespace Hermes.Server.Controllers
         [HttpGet("files")]
         public ActionResult<IReadOnlyList<LogFileDto>> ListFiles()
         {
-            var dirs = GetLogDirectories();
+            IReadOnlyList<(string Source, string Dir)> dirs = GetLogDirectories();
             List<LogFileDto> result = new();
 
             foreach ((string source, string dir) in dirs)

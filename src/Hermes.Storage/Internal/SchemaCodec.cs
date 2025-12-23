@@ -15,7 +15,7 @@ namespace Hermes.Storage
             DbBinary.WriteString(ms, schema.Name);
             DbBinary.WriteString(ms, schema.PrimaryKey);
             DbBinary.WriteInt32(ms, schema.Columns.Count);
-            foreach (var col in schema.Columns)
+            foreach (ColumnSchema col in schema.Columns)
             {
                 DbBinary.WriteString(ms, col.Name);
                 ms.WriteByte((byte)col.Type);
@@ -23,7 +23,7 @@ namespace Hermes.Storage
             }
 
             DbBinary.WriteInt32(ms, schema.Indexes.Count);
-            foreach (var index in schema.Indexes)
+            foreach (IndexSchema index in schema.Indexes)
             {
                 DbBinary.WriteString(ms, index.Name);
                 DbBinary.WriteString(ms, index.Column);
