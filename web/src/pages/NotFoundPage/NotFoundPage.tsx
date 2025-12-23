@@ -1,3 +1,4 @@
+/** 404 页面：路由未匹配时展示。 */
 import {Button, Card} from '@heroui/react'
 import {Link} from 'react-router-dom'
 

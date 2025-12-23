@@ -1,3 +1,4 @@
+/** 沙盘页：全屏地图为主舞台，操作以浮层/Drawer/面板呈现。 */
 import {useEffect, useMemo, useRef, useState} from 'react'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {Button, Card, Chip, Dropdown, Switch, Tabs, Tooltip} from '@heroui/react'

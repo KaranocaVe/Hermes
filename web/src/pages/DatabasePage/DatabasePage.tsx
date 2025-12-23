@@ -1,3 +1,4 @@
+/** 数据库页：提供表浏览/编辑与 DbWorker 状态查看。 */
 import {useEffect, useRef, useState} from 'react'
 import {Button, Card, Tooltip} from '@heroui/react'
 import {ArrowLeft, Moon, Sun, Terminal} from 'lucide-react'
