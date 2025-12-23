@@ -4,6 +4,9 @@ using Hermes.Server.Road;
 
 namespace Hermes.Server.Sandbox
 {
+    /// <summary>
+    /// 沙盘运行时的内存态状态树（所有读写均应受 <c>SandboxRuntime</c> 的 gate 保护）。
+    /// </summary>
     public sealed class SandboxState
     {
         public required int ScenarioId { get; init; }
@@ -31,8 +34,10 @@ namespace Hermes.Server.Sandbox
         public int NextItemStatusEventId { get; set; }
     }
 
+    /// <summary>节点（站点/仓/医院等）的运行时模型。</summary>
     public sealed record NodeModel(int Id, string Name, string Kind, GeoPoint Position, bool Enabled, string? MetaJson);
 
+    /// <summary>车辆运行时模型（位置、状态与当前任务等）。</summary>
     public sealed class VehicleModel
     {
         public required int Id { get; init; }
@@ -50,6 +55,7 @@ namespace Hermes.Server.Sandbox
         public long LastPersistedAtMs { get; set; }
     }
 
+    /// <summary>车辆沿路线推进的进度（用于 tick 中更新位置）。</summary>
     public sealed class VehicleRouteProgress
     {
         public required int ItemId { get; init; }
@@ -59,12 +65,14 @@ namespace Hermes.Server.Sandbox
         public int SegmentIndex { get; set; }
         public double SegmentOffsetMeters { get; set; }
 
+        /// <summary>路线终点（points 为空则返回 default）。</summary>
         public GeoPoint Destination
         {
             get => Points.Length == 0 ? default : Points[^1];
         }
     }
 
+    /// <summary>Item（订单/物资）运行时模型。</summary>
     public sealed class ItemModel
     {
         public required int Id { get; init; }
@@ -83,6 +91,7 @@ namespace Hermes.Server.Sandbox
         public GeoPoint[]? RoutePoints { get; set; }
     }
 
+    /// <summary>网络事件运行时模型（含作用范围、参数与生效状态）。</summary>
     public sealed class NetworkEventModel
     {
         public required int Id { get; init; }
@@ -99,11 +108,13 @@ namespace Hermes.Server.Sandbox
         public double CostFactor { get; init; }
         public string? ForCategory { get; init; }
 
+        /// <summary>是否为“道路类”影响（封路/限速/优先道）。</summary>
         public bool IsRoadEffect
         {
             get => EventType is NetworkEventTypes.RoadClosure or NetworkEventTypes.SpeedLimit or NetworkEventTypes.PriorityLane;
         }
 
+        /// <summary>是否为“无人机类”影响（如禁飞区）。</summary>
         public bool IsDroneEffect
         {
             get => EventType is NetworkEventTypes.NoFlyZone;

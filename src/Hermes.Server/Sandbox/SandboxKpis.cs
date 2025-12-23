@@ -1,5 +1,8 @@
 namespace Hermes.Server.Sandbox
 {
+    /// <summary>
+    /// 沙盘 KPI 聚合结果：用于 HUD 展示与答辩解释（尽量保持字段稳定）。
+    /// </summary>
     public sealed record SandboxKpiDto(
         int ScenarioId,
         bool Running,
