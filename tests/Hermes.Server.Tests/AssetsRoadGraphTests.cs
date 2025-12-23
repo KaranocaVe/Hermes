@@ -57,7 +57,10 @@ namespace Hermes.Server.Tests
 
         private static string FindRepoRoot()
         {
-            string[] probeRoots = new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory };
+            string[] probeRoots = new[]
+            {
+                Directory.GetCurrentDirectory(), AppContext.BaseDirectory
+            };
             foreach (string start in probeRoots)
             {
                 DirectoryInfo? dir = new(start);
