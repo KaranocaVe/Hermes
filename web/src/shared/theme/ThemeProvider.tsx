@@ -2,7 +2,14 @@
 import {type ReactNode, useCallback, useEffect, useMemo, useState} from 'react'
 
 import {ThemeContext} from './themeContext'
-import {applyThemeToDocument, getInitialTheme, normalizeTheme, persistTheme, type Theme, THEME_STORAGE_KEY} from './theme'
+import {
+    applyThemeToDocument,
+    getInitialTheme,
+    normalizeTheme,
+    persistTheme,
+    type Theme,
+    THEME_STORAGE_KEY
+} from './theme'
 
 export function ThemeProvider({children}: { children: ReactNode }) {
     const [theme, setTheme] = useState<Theme>(() => getInitialTheme())
