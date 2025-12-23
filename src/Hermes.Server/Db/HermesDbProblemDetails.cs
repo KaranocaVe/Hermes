@@ -3,8 +3,14 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Hermes.Server.Db
 {
+    /// <summary>
+    /// 将 HermesDB 客户端异常映射为标准 <see cref="ProblemDetails"/>（HTTP 语义化错误）。
+    /// </summary>
     public static class HermesDbProblemDetails
     {
+        /// <summary>
+        /// 把 <see cref="HermesDbException"/> 转换为 <see cref="ProblemDetails"/>，并设置合适的 HTTP status。
+        /// </summary>
         public static ProblemDetails FromException(HermesDbException ex)
         {
             if (ex is null)

@@ -2,6 +2,11 @@ using System.Collections.Concurrent;
 
 namespace Hermes.Server.Road
 {
+    /// <summary>
+    /// 路由服务门面：基于 <see cref="RoadGraphStore"/> 提供按策略的路径规划，并对“基础最短路”做缓存。
+    /// <para/>
+    /// 设计目标：优先保证答辩演示的稳定性与可复现性（事件生效时不复用缓存，避免返回过时路线）。
+    /// </summary>
     public sealed class RoadRoutingService
     {
         private readonly RoadGraphStore _store;
@@ -15,15 +20,21 @@ namespace Hermes.Server.Road
             _store = store ?? throw new ArgumentNullException(nameof(store));
         }
 
+        /// <summary>当前是否已加载路网。</summary>
         public bool IsReady
         {
             get => _store.CurrentGraph is not null;
         }
+
+        /// <summary>
+        /// BEST 策略的“距离惩罚”参数：每公里增加的秒数（越大越倾向走更短距离）。
+        /// </summary>
         public int BestDistancePenaltySecondsPerKm
         {
             get => _bestDistancePenaltySecondsPerKm;
         }
 
+        /// <summary>更新 BEST 策略的距离惩罚，并清空缓存。</summary>
         public void SetBestDistancePenaltySecondsPerKm(int secondsPerKm)
         {
             if (secondsPerKm < 0 || secondsPerKm > 300)
@@ -38,6 +49,11 @@ namespace Hermes.Server.Road
             }
         }
 
+        /// <summary>
+        /// 尝试计算从 <paramref name="start"/> 到 <paramref name="end"/> 的路线；失败返回 null。
+        /// <para/>
+        /// 当 <paramref name="effects"/> 无激活事件时，会尝试复用缓存的“基础最短路”。
+        /// </summary>
         public RouteResult? TryRoute(in GeoPoint start, in GeoPoint end, RoutePlanType planType, IReadOnlyList<RoadAreaEffect>? effects = null, string? itemCategory = null)
         {
             if (planType == RoutePlanType.AirOnly)

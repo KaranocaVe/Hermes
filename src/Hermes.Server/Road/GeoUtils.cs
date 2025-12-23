@@ -2,11 +2,17 @@ using System.Globalization;
 
 namespace Hermes.Server.Road
 {
+    /// <summary>
+    /// 地理计算工具：距离、插值、BBox/线段相交测试等（用于路网构建与事件区域判定）。
+    /// </summary>
     public static class GeoUtils
     {
         // WGS84 mean earth radius.
         private const double EarthRadiusMeters = 6_371_000.0;
 
+        /// <summary>
+        /// 使用 Haversine 公式计算两点的大圆距离（单位：米）。
+        /// </summary>
         public static double HaversineDistanceMeters(in GeoPoint a, in GeoPoint b)
         {
             double lat1 = DegreesToRadians(a.Lat);
@@ -20,12 +26,18 @@ namespace Hermes.Server.Road
             return 2.0 * EarthRadiusMeters * Math.Asin(Math.Min(1.0, Math.Sqrt(h)));
         }
 
+        /// <summary>
+        /// 对两点做线性插值（t 会被 clamp 到 [0,1]）。
+        /// </summary>
         public static GeoPoint Lerp(in GeoPoint a, in GeoPoint b, double t)
         {
             double clamped = Math.Clamp(t, 0.0, 1.0);
             return new GeoPoint(a.Lng + (b.Lng - a.Lng) * clamped, a.Lat + (b.Lat - a.Lat) * clamped);
         }
 
+        /// <summary>
+        /// 判断 bbox 是否与给定矩形相交（bbox 约定为 [south, west, north, east]）。
+        /// </summary>
         public static bool BboxIntersects(double[] bbox, double minLng, double minLat, double maxLng, double maxLat)
         {
             if (bbox.Length != 4)
@@ -40,6 +52,9 @@ namespace Hermes.Server.Road
             return !(maxLat < south || minLat > north || maxLng < west || minLng > east);
         }
 
+        /// <summary>
+        /// 判断点是否在 bbox 内（含边界；bbox 约定为 [south, west, north, east]）。
+        /// </summary>
         public static bool BboxContains(double[] bbox, double lng, double lat)
         {
             double south = bbox[0];
@@ -49,6 +64,9 @@ namespace Hermes.Server.Road
             return lat >= south && lat <= north && lng >= west && lng <= east;
         }
 
+        /// <summary>
+        /// 判断线段是否与 bbox 相交（bbox 约定为 [south, west, north, east]）。
+        /// </summary>
         public static bool SegmentIntersectsBbox(in GeoPoint a, in GeoPoint b, double[] bbox)
         {
             if (bbox.Length != 4)
@@ -110,6 +128,9 @@ namespace Hermes.Server.Road
             return t0 <= t1 && t1 >= 0 && t0 <= 1;
         }
 
+        /// <summary>
+        /// 判断折线是否与 bbox 相交（点数 &lt; 2 则返回 false）。
+        /// </summary>
         public static bool PolylineIntersectsBbox(IReadOnlyList<GeoPoint> points, double[] bbox)
         {
             if (points.Count < 2)
@@ -128,6 +149,7 @@ namespace Hermes.Server.Road
             return false;
         }
 
+        /// <summary>将浮点数以不受区域设置影响的形式输出（用于生成稳定的文本/SQL）。</summary>
         public static string ToInvariant(double value)
         {
             return value.ToString("R", CultureInfo.InvariantCulture);
