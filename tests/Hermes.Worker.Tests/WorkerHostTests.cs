@@ -73,7 +73,7 @@ namespace Hermes.Worker.Tests
 
             TableSchema schema = await client.GetTableSchemaAsync(table, cts.Token);
             Assert.Equal(table, schema.Name);
-            Assert.Equal("id", schema.PrimaryKey, ignoreCase: true);
+            Assert.Equal("id", schema.PrimaryKey, true);
             Assert.Contains(schema.Columns, c => string.Equals(c.Name, "v", StringComparison.OrdinalIgnoreCase));
             Assert.Contains(schema.Indexes, i => string.Equals(i.Column, "v", StringComparison.OrdinalIgnoreCase));
 
