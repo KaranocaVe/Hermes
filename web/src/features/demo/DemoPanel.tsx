@@ -1,3 +1,4 @@
+/** 导演模式面板：控制 demo 脚本，并调节路由/调度参数以便稳定演示。 */
 import {useEffect, useState} from 'react'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {Button, Card, Chip, Input, Switch, Tooltip} from '@heroui/react'

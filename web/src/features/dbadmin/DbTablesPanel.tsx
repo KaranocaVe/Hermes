@@ -1,3 +1,4 @@
+/** 表列表面板：列出表、查看 schema，并打开行编辑 Drawer。 */
 import {useMemo, useState} from 'react'
 import {useMutation, useQuery} from '@tanstack/react-query'
 import {Button, Card, Input} from '@heroui/react'

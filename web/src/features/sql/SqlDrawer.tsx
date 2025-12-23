@@ -1,3 +1,4 @@
+/** SQL Drawer：内嵌在沙盘页的 SQL 控制台（脚本执行 + 结果展示）。 */
 import {useEffect, useState} from 'react'
 import {createPortal} from 'react-dom'
 import {useMutation} from '@tanstack/react-query'

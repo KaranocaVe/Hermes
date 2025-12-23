@@ -1,3 +1,4 @@
+/** 事件面板：列出网络事件、触发/撤销事件与创建区域封控。 */
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {Button, Card, Chip, Tooltip} from '@heroui/react'
 import {CircleStop, Repeat, Zap} from 'lucide-react'

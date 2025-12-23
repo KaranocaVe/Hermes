@@ -1,3 +1,4 @@
+/** 表列表面板测试：查询与选择行为（React Query）。 */
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {render, screen} from '@testing-library/react'
 import {afterEach, expect, test, vi} from 'vitest'
@@ -41,4 +42,3 @@ test('DbTablesPanel shows loading placeholder then renders tables', async () => 
     expect(await screen.findByRole('button', {name: 'items'})).toBeInTheDocument()
     expect(await screen.findByRole('button', {name: 'vehicles'})).toBeInTheDocument()
 })
-

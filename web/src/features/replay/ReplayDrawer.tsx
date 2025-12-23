@@ -1,3 +1,4 @@
+/** 回放 Drawer：按车辆拉取轨迹并控制时间游标/跟随模式。 */
 import type {Dispatch, SetStateAction} from 'react'
 import {useEffect, useMemo, useRef, useState} from 'react'
 import {createPortal} from 'react-dom'

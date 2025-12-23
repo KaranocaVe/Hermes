@@ -1,3 +1,4 @@
+/** 行编辑 Drawer 的交互测试（输入校验与 SQL 生成）。 */
 import {render, screen} from '@testing-library/react'
 import {expect, test} from 'vitest'
 
@@ -54,4 +55,3 @@ test('DbRowEditorDrawer does not crash if schema changes before opening', () => 
     expect(screen.getByTestId('db-row-editor-backdrop')).toBeInTheDocument()
     expect(screen.getByRole('textbox', {name: 'title'})).toBeInTheDocument()
 })
-

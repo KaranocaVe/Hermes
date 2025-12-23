@@ -1,3 +1,4 @@
+/** 沙盘页面的 Zustand store：场景/快照/选择状态与 UI 开关。 */
 import {create} from 'zustand'
 
 import type {Bbox, SandboxSnapshotDto} from '@/shared/api/types'

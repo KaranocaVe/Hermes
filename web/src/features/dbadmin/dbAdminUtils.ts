@@ -1,3 +1,4 @@
+/** DbAdmin 工具函数：格式化、SQL 字面量生成等。 */
 export function formatBytes(bytes: number) {
     if (!Number.isFinite(bytes) || bytes <= 0) return '0 B'
     const units = ['B', 'KB', 'MB', 'GB', 'TB'] as const
@@ -48,4 +49,3 @@ export function toSqlLiteral(type: string, value: unknown): string {
     if (Number.isFinite(n)) return String(n)
     return `'${escapeSqlString(String(value))}'`
 }
-

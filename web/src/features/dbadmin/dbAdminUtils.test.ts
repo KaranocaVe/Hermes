@@ -1,3 +1,4 @@
+/** DbAdmin 工具函数测试（SQL 字面量与格式化等）。 */
 import {expect, test} from 'vitest'
 
 import {escapeSqlString, formatBytes, toSqlLiteral} from '@/features/dbadmin/dbAdminUtils'
@@ -34,4 +35,3 @@ test('toSqlLiteral rejects invalid numbers', () => {
     expect(() => toSqlLiteral('INT', '1.2')).toThrow()
     expect(() => toSqlLiteral('DOUBLE', 'nope')).toThrow()
 })
-

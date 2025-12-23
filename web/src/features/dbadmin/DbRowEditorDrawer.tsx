@@ -1,3 +1,4 @@
+/** 行编辑 Drawer：用于生成/执行 INSERT/UPDATE 等 SQL。 */
 import {useEffect, useMemo, useState} from 'react'
 import {createPortal} from 'react-dom'
 import {Button, Card, Input, Switch} from '@heroui/react'

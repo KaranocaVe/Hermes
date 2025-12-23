@@ -1,3 +1,4 @@
+/** 快照面板：创建/列出/恢复/删除沙盘快照（时间旅行演示主入口）。 */
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {Button, Card, Tooltip} from '@heroui/react'
 import {RotateCcw, Trash2} from 'lucide-react'

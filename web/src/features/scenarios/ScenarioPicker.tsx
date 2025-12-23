@@ -1,3 +1,4 @@
+/** 场景选择器：列出场景并触发加载/重置沙盘。 */
 import {useEffect} from 'react'
 import {createPortal} from 'react-dom'
 import {Button, Card} from '@heroui/react'

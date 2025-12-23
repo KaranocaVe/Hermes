@@ -1,3 +1,4 @@
+/** 使用 EventSource 订阅后端 /api/sandbox/stream，并把快照写入 store。 */
 import {useEffect} from 'react'
 
 import type {SandboxSnapshotDto} from '@/shared/api/types'

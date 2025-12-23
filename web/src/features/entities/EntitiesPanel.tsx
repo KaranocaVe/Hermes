@@ -1,3 +1,4 @@
+/** 实体面板：查看 items/vehicles/nodes 列表并支持选择联动。 */
 import {useEffect, useMemo, useState} from 'react'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {Accordion, Button, Card, Chip, Input, Tabs, Tooltip} from '@heroui/react'

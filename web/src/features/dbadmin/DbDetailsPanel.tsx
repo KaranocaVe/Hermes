@@ -1,3 +1,4 @@
+/** 数据库详情面板：状态/行浏览/日志/WAL 等（DbAdmin）。 */
 import {useEffect, useMemo, useState} from 'react'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {Button, Card, Chip, Input, Tabs, Tooltip} from '@heroui/react'
