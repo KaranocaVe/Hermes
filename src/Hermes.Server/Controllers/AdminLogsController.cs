@@ -163,7 +163,7 @@ namespace Hermes.Server.Controllers
             Queue<string> buffer = new();
 
             using FileStream fs = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            using StreamReader sr = new(fs, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, bufferSize: 16 * 1024, leaveOpen: false);
+            using StreamReader sr = new(fs, Encoding.UTF8, true, 16 * 1024, false);
 
             while (!sr.EndOfStream)
             {
