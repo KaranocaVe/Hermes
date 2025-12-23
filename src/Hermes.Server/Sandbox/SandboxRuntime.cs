@@ -11,6 +11,11 @@ using Hermes.Server.Scenarios;
 
 namespace Hermes.Server.Sandbox
 {
+    /// <summary>
+    /// “实验四”沙盘运行时：负责场景装载、仿真 tick、调度与事件注入，并对外提供快照/实体查询 API。
+    /// <para/>
+    /// 线程模型：通过内部 gate 保护状态树，并把对外操作序列化为可复现的状态转移。
+    /// </summary>
     public sealed class SandboxRuntime
     {
         private readonly IHermesDbSession _db;
@@ -46,6 +51,7 @@ namespace Hermes.Server.Sandbox
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
+        /// <summary>获取当前沙盘快照（用于前端实时渲染）。</summary>
         public SandboxSnapshotDto GetSnapshot()
         {
             lock (_gate)
@@ -54,6 +60,7 @@ namespace Hermes.Server.Sandbox
             }
         }
 
+        /// <summary>获取当前 KPI 聚合结果（用于 HUD/仪表盘）。</summary>
         public SandboxKpiDto GetKpis()
         {
             lock (_gate)
@@ -178,6 +185,9 @@ namespace Hermes.Server.Sandbox
             }
         }
 
+        /// <summary>
+        /// 创建一个可恢复的运行时快照，并持久化到 HermesDB。
+        /// </summary>
         public async Task<SandboxSnapshotMetaDto> CreateSnapshotAsync(string? name, string? kind = null, CancellationToken cancellationToken = default)
         {
             SandboxSnapshotRecordDto record;
@@ -253,6 +263,7 @@ namespace Hermes.Server.Sandbox
             return record.Meta;
         }
 
+        /// <summary>列出历史快照元信息（可按 scenarioId 过滤）。</summary>
         public async Task<IReadOnlyList<SandboxSnapshotMetaDto>> ListSnapshotsAsync(int? scenarioId = null, int limit = 50, CancellationToken cancellationToken = default)
         {
             int lim = Math.Clamp(limit, 1, 200);
@@ -287,6 +298,7 @@ namespace Hermes.Server.Sandbox
             return list;
         }
 
+        /// <summary>读取指定快照的完整记录；不存在则返回 null。</summary>
         public async Task<SandboxSnapshotRecordDto?> GetSnapshotRecordAsync(string id, CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrWhiteSpace(id))
@@ -311,6 +323,7 @@ namespace Hermes.Server.Sandbox
             return JsonSerializer.Deserialize<SandboxSnapshotRecordDto>(json);
         }
 
+        /// <summary>删除指定快照。</summary>
         public async Task DeleteSnapshotAsync(string id, CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrWhiteSpace(id))
@@ -321,6 +334,9 @@ namespace Hermes.Server.Sandbox
             await _db.ExecuteSqlAsync($"DELETE FROM sandbox_snapshots WHERE id={Lit(id)};", cancellationToken).ConfigureAwait(false);
         }
 
+        /// <summary>
+        /// 从已持久化的快照恢复沙盘状态（可选择恢复后立即继续运行）。
+        /// </summary>
         public async Task<SandboxSnapshotDto> RestoreSnapshotAsync(
             string snapshotId,
             bool resume = false,
@@ -771,6 +787,9 @@ namespace Hermes.Server.Sandbox
             return v.Kind == DbValueKind.DateTime ? v.AsDateTimeMs() : GetInt64(v);
         }
 
+        /// <summary>
+        /// 用指定场景的静态配置重置运行时状态（通常在加载场景后调用）。
+        /// </summary>
         public async Task ResetFromScenarioAsync(ScenarioDefinition scenario, CancellationToken cancellationToken = default)
         {
             if (scenario is null)
@@ -829,6 +848,7 @@ namespace Hermes.Server.Sandbox
             }
         }
 
+        /// <summary>开始仿真循环（如果尚未开始），并返回最新快照。</summary>
         public async Task<SandboxSnapshotDto> StartAsync(CancellationToken cancellationToken = default)
         {
             SandboxSnapshotDto snap;
@@ -854,6 +874,7 @@ namespace Hermes.Server.Sandbox
             return snap;
         }
 
+        /// <summary>暂停仿真循环（如果正在运行），并返回最新快照。</summary>
         public async Task<SandboxSnapshotDto> PauseAsync(CancellationToken cancellationToken = default)
         {
             Task? toAwait = null;
@@ -897,6 +918,7 @@ namespace Hermes.Server.Sandbox
             return GetSnapshot();
         }
 
+        /// <summary>单步推进一次 tick（暂停状态下也可调用），并返回最新快照。</summary>
         public Task<SandboxSnapshotDto> StepAsync(CancellationToken cancellationToken = default)
         {
             lock (_gate)
@@ -917,6 +939,7 @@ namespace Hermes.Server.Sandbox
             }
         }
 
+        /// <summary>设置时间倍率（timeScale），并返回最新快照。</summary>
         public Task<SandboxSnapshotDto> SetSpeedAsync(double timeScale, CancellationToken cancellationToken = default)
         {
             if (timeScale <= 0 || !double.IsFinite(timeScale))
@@ -937,11 +960,13 @@ namespace Hermes.Server.Sandbox
             }
         }
 
+        /// <summary>获取路由相关设置（用于前端设置面板）。</summary>
         public SandboxRoutingSettingsDto GetRoutingSettings()
         {
             return new SandboxRoutingSettingsDto(_routing.BestDistancePenaltySecondsPerKm);
         }
 
+        /// <summary>更新 BEST 路由距离惩罚参数，并返回更新后的设置。</summary>
         public SandboxRoutingSettingsDto SetBestDistancePenaltySecondsPerKm(int bestDistancePenaltySecondsPerKm)
         {
             _routing.SetBestDistancePenaltySecondsPerKm(bestDistancePenaltySecondsPerKm);
@@ -957,11 +982,13 @@ namespace Hermes.Server.Sandbox
             return GetRoutingSettings();
         }
 
+        /// <summary>获取调度相关设置（用于前端设置面板）。</summary>
         public SandboxDispatchSettingsDto GetDispatchSettings()
         {
             return new SandboxDispatchSettingsDto(_dispatchSettings.MaxAirWeightKg, _dispatchSettings.AirOnlyMinDeclaredValue, _dispatchSettings.AirOnlyMinValueDensity);
         }
 
+        /// <summary>更新调度相关设置，并返回更新后的设置。</summary>
         public SandboxDispatchSettingsDto SetDispatchSettings(
             double maxAirWeightKg,
             double airOnlyMinDeclaredValue,
@@ -1006,6 +1033,7 @@ namespace Hermes.Server.Sandbox
             return GetDispatchSettings();
         }
 
+        /// <summary>列出当前场景的网络事件。</summary>
         public Task<IReadOnlyList<NetworkEventDto>> ListNetworkEventsAsync()
         {
             lock (_gate)
@@ -1032,6 +1060,7 @@ namespace Hermes.Server.Sandbox
             }
         }
 
+        /// <summary>触发指定网络事件（可选持续时间），并返回受影响/重算统计。</summary>
         public async Task<TriggerEventResult> TriggerNetworkEventAsync(int eventId, long? durationMs, CancellationToken cancellationToken = default)
         {
             NetworkEventModel? ev;
@@ -1086,6 +1115,7 @@ namespace Hermes.Server.Sandbox
             return new TriggerEventResult(affected, rerouted, created);
         }
 
+        /// <summary>撤销指定网络事件，并返回受影响/重算统计。</summary>
         public async Task<TriggerEventResult> DeactivateNetworkEventAsync(int eventId, CancellationToken cancellationToken = default)
         {
             NetworkEventModel? ev;
@@ -1135,6 +1165,7 @@ namespace Hermes.Server.Sandbox
             return new TriggerEventResult(affected, rerouted, Array.Empty<int>());
         }
 
+        /// <summary>创建一个矩形区域的道路封控事件，并返回受影响/重算统计。</summary>
         public async Task<CreateNetworkEventResult> CreateBoxRoadClosureAsync(double[] bbox, long? durationMs, CancellationToken cancellationToken = default)
         {
             if (bbox is null || bbox.Length != 4)
@@ -1256,6 +1287,7 @@ namespace Hermes.Server.Sandbox
             return new CreateNetworkEventResult(eventId, affected, rerouted, created);
         }
 
+        /// <summary>取消指定 item（会写入状态事件并触发必要的调度），并返回最新快照。</summary>
         public Task<SandboxSnapshotDto> CancelItemAsync(int itemId, CancellationToken cancellationToken = default)
         {
             SandboxSnapshotDto? snap = null;
@@ -1322,6 +1354,7 @@ namespace Hermes.Server.Sandbox
             return Task.FromResult(snap ?? EmptySnapshot());
         }
 
+        /// <summary>为指定 item 重算路线（可指定 planType），并返回最新快照。</summary>
         public Task<SandboxSnapshotDto> RerouteItemAsync(int itemId, string? planType = null, CancellationToken cancellationToken = default)
         {
             SandboxSnapshotDto? snap = null;
@@ -1465,6 +1498,7 @@ namespace Hermes.Server.Sandbox
             return Task.FromResult(snap ?? EmptySnapshot());
         }
 
+        /// <summary>将指定车辆置为故障状态（可选原因），并返回最新快照。</summary>
         public Task<SandboxSnapshotDto> SetVehicleFaultAsync(int vehicleId, string? reason = null, CancellationToken cancellationToken = default)
         {
             SandboxSnapshotDto? snap = null;
@@ -1498,6 +1532,7 @@ namespace Hermes.Server.Sandbox
             return Task.FromResult(snap ?? EmptySnapshot());
         }
 
+        /// <summary>恢复指定车辆到可用状态，并返回最新快照。</summary>
         public Task<SandboxSnapshotDto> RecoverVehicleAsync(int vehicleId, CancellationToken cancellationToken = default)
         {
             SandboxSnapshotDto? snap = null;
@@ -1550,6 +1585,7 @@ namespace Hermes.Server.Sandbox
             return Task.FromResult(snap ?? EmptySnapshot());
         }
 
+        /// <summary>列出 items（对外 DTO）。</summary>
         public Task<IReadOnlyList<ItemDto>> ListItemsAsync()
         {
             lock (_gate)
@@ -1568,6 +1604,7 @@ namespace Hermes.Server.Sandbox
             }
         }
 
+        /// <summary>返回调度计划树（用于 UI 展示与解释性调试）。</summary>
         public Task<PlanTreeDto> GetPlanTreeAsync()
         {
             lock (_gate)
@@ -1593,6 +1630,7 @@ namespace Hermes.Server.Sandbox
             }
         }
 
+        /// <summary>列出节点（对外 DTO）。</summary>
         public Task<IReadOnlyList<NodeDto>> ListNodesAsync()
         {
             lock (_gate)
@@ -1619,6 +1657,7 @@ namespace Hermes.Server.Sandbox
             }
         }
 
+        /// <summary>列出车辆（对外 DTO）。</summary>
         public Task<IReadOnlyList<VehicleDto>> ListVehiclesAsync()
         {
             lock (_gate)
@@ -1647,6 +1686,7 @@ namespace Hermes.Server.Sandbox
             }
         }
 
+        /// <summary>获取单个 item（不存在返回 null）。</summary>
         public Task<ItemDto?> GetItemAsync(int itemId)
         {
             lock (_gate)
@@ -1660,6 +1700,7 @@ namespace Hermes.Server.Sandbox
             }
         }
 
+        /// <summary>获取指定 item 的状态事件列表（按时间顺序）。</summary>
         public Task<IReadOnlyList<ItemStatusEventDto>> GetItemStatusAsync(int itemId)
         {
             lock (_gate)
@@ -1678,6 +1719,9 @@ namespace Hermes.Server.Sandbox
             }
         }
 
+        /// <summary>
+        /// 获取指定 item 的路线折线（plan 为空则使用 item 当前 planType）；不可用返回 null。
+        /// </summary>
         public Task<RouteDto?> GetItemRouteAsync(int itemId, string? plan)
         {
             lock (_gate)
