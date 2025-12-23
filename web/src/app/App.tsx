@@ -1,3 +1,4 @@
+/** 顶层 App：组合 Providers 与路由。 */
 import {RouterProvider} from 'react-router-dom'
 
 import {AppProviders} from '@/app/providers'
@@ -10,4 +11,3 @@ export function App() {
         </AppProviders>
     )
 }
-

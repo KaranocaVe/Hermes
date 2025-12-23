@@ -1,3 +1,4 @@
+/** 全局 Providers：Theme + ReactQuery + ErrorBoundary + Toaster（可选 Devtools）。 */
 import {type ReactNode, useMemo} from 'react'
 import {ErrorBoundary} from 'react-error-boundary'
 import {Toaster} from 'react-hot-toast'

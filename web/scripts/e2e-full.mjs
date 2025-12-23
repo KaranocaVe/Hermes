@@ -1,3 +1,4 @@
+// Orchestrates full-stack E2E: starts dbworker+server, then runs Playwright e2e tests.
 import {spawn} from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'

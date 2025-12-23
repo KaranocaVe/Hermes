@@ -1,3 +1,4 @@
+/** 入口：抑制噪声 warn、应用主题，然后按需加载 bootstrap。 */
 import 'maplibre-gl/dist/maplibre-gl.css'
 import 'nprogress/nprogress.css'
 import './index.css'

@@ -1,3 +1,4 @@
+/** Playwright E2E 配置：启动本地 Vite，并指向后端代理（/api）。 */
 import {defineConfig, devices} from '@playwright/test'
 
 export default defineConfig({

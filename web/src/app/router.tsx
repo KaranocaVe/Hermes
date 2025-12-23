@@ -1,3 +1,4 @@
+/** 前端路由表：沙盘/数据库/404。 */
 import {createBrowserRouter, Navigate} from 'react-router-dom'
 
 import {NotFoundPage} from '@/pages/NotFoundPage/NotFoundPage'

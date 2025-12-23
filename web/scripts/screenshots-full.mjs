@@ -1,3 +1,4 @@
+// Orchestrates screenshot runs: starts dbworker+server, then runs Playwright screenshot specs.
 import {spawn} from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -161,4 +162,3 @@ const shots = spawnProc(npmCmd, ['run', 'screenshots'], {
 })
 
 shots.on('exit', (code) => void shutdown(code ?? 1))
-

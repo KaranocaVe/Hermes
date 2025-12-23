@@ -1,3 +1,4 @@
+/** Playwright 截图用配置：固定 viewport/locale/时区，并支持 env 覆盖。 */
 import {defineConfig, devices} from '@playwright/test'
 
 function getNumberEnv(name: string, fallback: number) {
