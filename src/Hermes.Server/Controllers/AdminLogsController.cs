@@ -82,11 +82,14 @@ namespace Hermes.Server.Controllers
             int safeLines = lines ?? 200;
             safeLines = Math.Clamp(safeLines, 1, 2000);
 
-            var dirs = GetLogDirectories();
+            IReadOnlyList<(string Source, string Dir)> dirs = GetLogDirectories();
             string? dir = dirs.FirstOrDefault(x => string.Equals(x.Source, source, StringComparison.OrdinalIgnoreCase)).Dir;
             if (dir is null)
             {
-                return NotFound(new {message = $"未知日志源：{source}"});
+                return NotFound(new
+                {
+                    message = $"未知日志源：{source}"
+                });
             }
 
             string full = Path.GetFullPath(Path.Combine(dir, name));
@@ -97,7 +100,10 @@ namespace Hermes.Server.Controllers
 
             if (!System.IO.File.Exists(full))
             {
-                return NotFound(new {message = "日志文件不存在。"});
+                return NotFound(new
+                {
+                    message = "日志文件不存在。"
+                });
             }
 
             string content;
