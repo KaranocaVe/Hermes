@@ -75,3 +75,5 @@ hermes.db.bak
 *.db-shm
 *.sqlite-wal
 *.sqlite-shm
+
+docs/_internal/
