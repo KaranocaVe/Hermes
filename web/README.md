@@ -31,7 +31,8 @@
 - 报告截图（Playwright，4K PNG）：`npm run screenshots:full`
     - 输出目录：`artifacts/report-screenshots/<timestamp>/screenshots`
     - 清单：`artifacts/report-screenshots/<timestamp>/index.md` + `manifest.json`
-    - 常用参数：`HERMES_SCREENSHOT_WIDTH=1920 HERMES_SCREENSHOT_HEIGHT=1080 HERMES_SCREENSHOT_DPR=2 HERMES_SCREENSHOT_HEADED=1`
+    - 常用参数：
+      `HERMES_SCREENSHOT_WIDTH=1920 HERMES_SCREENSHOT_HEIGHT=1080 HERMES_SCREENSHOT_DPR=2 HERMES_SCREENSHOT_HEADED=1`
     - 底图：默认 Carto Dark Matter；可用 `VITE_MAP_STYLE_URL=<url>` 覆盖，或用 `HERMES_SCREENSHOT_BLANK_MAP=1` 强制空白底图（离线用）
     - 默认隐藏 React Query Devtools：可用 `VITE_REACT_QUERY_DEVTOOLS=on` 打开
     - 若后端已在运行：`HERMES_BACKEND_URL=http://localhost:5289 npm run screenshots`（仅启动前端并截图）
