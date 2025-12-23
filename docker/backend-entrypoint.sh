@@ -1,4 +1,5 @@
 #!/bin/sh
+# Starts Hermes.DbWorker + Hermes.Server in one container and forwards env configuration.
 set -eu
 
 DB_PATH="${HERMES_DB_PATH:-/data/hermes.db}"
