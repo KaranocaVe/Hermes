@@ -1,4 +1,11 @@
 #!/usr/bin/env python3
+"""
+Download OSM road geometries via Overpass and export as GeoJSON.
+
+- Input bbox is WGS84: (south, west, north, east).
+- Output is a FeatureCollection of LineString ways with a curated tag set.
+- Note: GCJ-02 conversion helpers are kept for reference only; Hermes mainline uses WGS84.
+"""
 from __future__ import annotations
 
 import argparse
