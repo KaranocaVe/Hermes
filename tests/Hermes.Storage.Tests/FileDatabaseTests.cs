@@ -128,7 +128,7 @@ namespace Hermes.Storage.Tests
                     DbValue.FromInt64(2), DbValue.FromString("x")
                 });
 
-                int deleted = db.Delete("t", predicate: null);
+                int deleted = db.Delete("t", null);
                 Assert.Equal(2, deleted);
                 Assert.False(db.TryGetByPk("t", DbValue.FromInt64(1), out _));
                 Assert.False(db.TryGetByPk("t", DbValue.FromInt64(2), out _));
