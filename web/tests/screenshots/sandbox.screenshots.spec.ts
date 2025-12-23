@@ -10,11 +10,11 @@ type Shot = {
     file: string
     title: string
     route: string
-    viewport: {width: number; height: number; dpr: number}
+    viewport: { width: number; height: number; dpr: number }
     note?: string
 }
 
-type ShotError = {step: string; error: string}
+type ShotError = { step: string; error: string }
 
 const webDir = process.cwd()
 const repoRoot = path.resolve(webDir, '..')
@@ -202,7 +202,7 @@ async function findClickableRoutePoint(page: Page) {
                 return null
             }
         }, null, {timeout: 45_000})
-        .then((h) => h.jsonValue() as Promise<{x: number; y: number; itemId: number}>)
+        .then((h) => h.jsonValue() as Promise<{ x: number; y: number; itemId: number }>)
 }
 
 async function findHoverVehiclePoint(page: Page) {
@@ -239,7 +239,7 @@ async function findHoverVehiclePoint(page: Page) {
                 return null
             }
         }, null, {timeout: 45_000})
-        .then((h) => h.jsonValue() as Promise<{x: number; y: number; vehicleId: number}>)
+        .then((h) => h.jsonValue() as Promise<{ x: number; y: number; vehicleId: number }>)
 }
 
 test.afterAll(() => {

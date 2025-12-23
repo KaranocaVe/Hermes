@@ -54,7 +54,10 @@ test('renders DB admin page and opens SQL drawer', async ({page}) => {
     const tableButtons = page.getByTestId('db-tables-list').locator('button')
     if ((await tableButtons.count()) === 0) {
         await page.getByTestId('db-init-schema').click()
-        await expect.poll(async () => await tableButtons.count(), {timeout: 15_000, intervals: [200, 500, 1000]}).toBeGreaterThan(0)
+        await expect.poll(async () => await tableButtons.count(), {
+            timeout: 15_000,
+            intervals: [200, 500, 1000]
+        }).toBeGreaterThan(0)
     }
 
     await page.getByRole('button', {name: 'scenarios'}).click()
