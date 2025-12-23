@@ -375,7 +375,10 @@ export function DbDetailsPanel({selectedTable}: { selectedTable: string | null }
                                         </Button>
                                     </div>
 
-                                    {rowsError ? <div style={{color: 'var(--danger)', whiteSpace: 'pre-wrap'}}>{rowsError}</div> : null}
+                                    {rowsError ? <div style={{
+                                        color: 'var(--danger)',
+                                        whiteSpace: 'pre-wrap'
+                                    }}>{rowsError}</div> : null}
 
                                     <div className={styles.tableWrap} data-testid="db-rows-table">
                                         <table className={styles.table}>
@@ -423,7 +426,8 @@ export function DbDetailsPanel({selectedTable}: { selectedTable: string | null }
                                             ))}
                                             {!rowsQuery.isFetching && rowObjects.length === 0 ? (
                                                 <tr>
-                                                    <td className={styles.td} colSpan={(schemaQuery.data?.columns.length ?? 0) + 1}>
+                                                    <td className={styles.td}
+                                                        colSpan={(schemaQuery.data?.columns.length ?? 0) + 1}>
                                                         <span style={{color: 'var(--foreground-muted)'}}>无数据。</span>
                                                     </td>
                                                 </tr>
@@ -487,7 +491,8 @@ export function DbDetailsPanel({selectedTable}: { selectedTable: string | null }
                                             {schemaQuery.data.indexes.length === 0 ? (
                                                 <tr>
                                                     <td className={styles.td} colSpan={3}>
-                                                        <span style={{color: 'var(--foreground-muted)'}}>无二级索引。</span>
+                                                        <span
+                                                            style={{color: 'var(--foreground-muted)'}}>无二级索引。</span>
                                                     </td>
                                                 </tr>
                                             ) : (
@@ -511,7 +516,8 @@ export function DbDetailsPanel({selectedTable}: { selectedTable: string | null }
                         </Tabs.Panel>
 
                         <Tabs.Panel id="status">
-                            {statusError ? <div style={{color: 'var(--danger)', whiteSpace: 'pre-wrap'}}>{statusError}</div> : null}
+                            {statusError ? <div
+                                style={{color: 'var(--danger)', whiteSpace: 'pre-wrap'}}>{statusError}</div> : null}
                             {status ? (
                                 <div style={{display: 'grid', gap: 10}}>
                                     <div className={styles.sectionRow}>
@@ -555,12 +561,14 @@ export function DbDetailsPanel({selectedTable}: { selectedTable: string | null }
                                     </div>
                                 </div>
                             ) : (
-                                <div style={{color: 'var(--foreground-muted)'}}>{statusQuery.isFetching ? '加载中…' : '未获取到状态。'}</div>
+                                <div
+                                    style={{color: 'var(--foreground-muted)'}}>{statusQuery.isFetching ? '加载中…' : '未获取到状态。'}</div>
                             )}
                         </Tabs.Panel>
 
                         <Tabs.Panel id="logs">
-                            {logFilesError ? <div style={{color: 'var(--danger)', whiteSpace: 'pre-wrap'}}>{logFilesError}</div> : null}
+                            {logFilesError ? <div
+                                style={{color: 'var(--danger)', whiteSpace: 'pre-wrap'}}>{logFilesError}</div> : null}
 
                             <div className={styles.sectionRow}>
                                 <Input
@@ -599,15 +607,18 @@ export function DbDetailsPanel({selectedTable}: { selectedTable: string | null }
                                     ))}
                                 </select>
 
-                                <Button size="sm" variant="secondary" onPress={() => logFilesQuery.refetch()} isDisabled={logFilesQuery.isFetching}>
+                                <Button size="sm" variant="secondary" onPress={() => logFilesQuery.refetch()}
+                                        isDisabled={logFilesQuery.isFetching}>
                                     <RefreshCw size={16}/> 刷新列表
                                 </Button>
-                                <Button size="sm" variant="secondary" onPress={() => tailQuery.refetch()} isDisabled={!logSelection || tailQuery.isFetching}>
+                                <Button size="sm" variant="secondary" onPress={() => tailQuery.refetch()}
+                                        isDisabled={!logSelection || tailQuery.isFetching}>
                                     <RefreshCw size={16}/> 刷新内容
                                 </Button>
                             </div>
 
-                            {tailError ? <div style={{color: 'var(--danger)', whiteSpace: 'pre-wrap'}}>{tailError}</div> : null}
+                            {tailError ?
+                                <div style={{color: 'var(--danger)', whiteSpace: 'pre-wrap'}}>{tailError}</div> : null}
 
                             <div className={styles.tableWrap} style={{padding: 10}}>
                                 <pre className={styles.pre} data-testid="db-log-tail">
@@ -626,12 +637,14 @@ export function DbDetailsPanel({selectedTable}: { selectedTable: string | null }
                                     style={{maxWidth: 140}}
                                     isOnSurface
                                 />
-                                <Button size="sm" variant="secondary" onPress={() => framesQuery.refetch()} isDisabled={framesQuery.isFetching}>
+                                <Button size="sm" variant="secondary" onPress={() => framesQuery.refetch()}
+                                        isDisabled={framesQuery.isFetching}>
                                     <RefreshCw size={16}/> 刷新
                                 </Button>
                             </div>
 
-                            {framesError ? <div style={{color: 'var(--danger)', whiteSpace: 'pre-wrap'}}>{framesError}</div> : null}
+                            {framesError ? <div
+                                style={{color: 'var(--danger)', whiteSpace: 'pre-wrap'}}>{framesError}</div> : null}
 
                             <div className={styles.tableWrap}>
                                 <table className={styles.table} data-testid="db-wal-table">
@@ -663,7 +676,8 @@ export function DbDetailsPanel({selectedTable}: { selectedTable: string | null }
                                     {!framesQuery.isFetching && (framesQuery.data ?? []).length === 0 ? (
                                         <tr>
                                             <td className={styles.td} colSpan={4}>
-                                                <span style={{color: 'var(--foreground-muted)'}}>无 WAL 帧（或尚未写入）。</span>
+                                                <span
+                                                    style={{color: 'var(--foreground-muted)'}}>无 WAL 帧（或尚未写入）。</span>
                                             </td>
                                         </tr>
                                     ) : null}

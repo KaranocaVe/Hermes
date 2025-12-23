@@ -118,7 +118,8 @@ export function DbTablesPanel({
                                 </Button>
                             </div>
                             <div style={{color: 'var(--foreground-muted)', fontSize: 12}}>
-                                也可以打开 SQL 抽屉执行 <span style={{fontFamily: 'ui-monospace'}}>CREATE TABLE</span>，或先在沙盘加载场景（会自动建表并写入 seed 数据）。
+                                也可以打开 SQL 抽屉执行 <span style={{fontFamily: 'ui-monospace'}}>CREATE TABLE</span>，或先在沙盘加载场景（会自动建表并写入
+                                seed 数据）。
                             </div>
                         </div>
                     ) : noMatch ? (

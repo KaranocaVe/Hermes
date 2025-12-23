@@ -59,12 +59,19 @@ export function DatabasePage() {
                     <HudCard>
                         <Card.Content className={styles.topBar}>
                             <div className={styles.topBarLeft}>
-                                <Button size="sm" variant="secondary" onPress={() => navigate('/sandbox')} aria-label="返回沙盘">
+                                <Button size="sm" variant="secondary" onPress={() => navigate('/sandbox')}
+                                        aria-label="返回沙盘">
                                     <ArrowLeft size={16}/> 沙盘
                                 </Button>
                                 <div className={styles.title}>数据库管理</div>
                                 {selectedTable ? (
-                                    <div style={{color: 'var(--foreground-muted)', fontSize: 12, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis'}}>
+                                    <div style={{
+                                        color: 'var(--foreground-muted)',
+                                        fontSize: 12,
+                                        minWidth: 0,
+                                        overflow: 'hidden',
+                                        textOverflow: 'ellipsis'
+                                    }}>
                                         当前表：{selectedTable}
                                     </div>
                                 ) : null}

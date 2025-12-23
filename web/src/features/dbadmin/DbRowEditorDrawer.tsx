@@ -27,14 +27,14 @@ function toFieldState(type: string, value: unknown, nullable: boolean): FieldSta
 }
 
 export function DbRowEditorDrawer({
-                                     open,
-                                     mode,
-                                     tableName,
-                                     schema,
-                                     initialRow,
-                                     onOpenChange,
-                                     onSubmit,
-                                 }: {
+                                      open,
+                                      mode,
+                                      tableName,
+                                      schema,
+                                      initialRow,
+                                      onOpenChange,
+                                      onSubmit,
+                                  }: {
     open: boolean
     mode: 'insert' | 'update'
     tableName: string
@@ -106,8 +106,10 @@ export function DbRowEditorDrawer({
     }
 
     const content = (
-        <div className={styles.backdrop} role="presentation" onClick={() => onOpenChange(false)} data-testid="db-row-editor-backdrop">
-            <div className={styles.drawer} role="dialog" aria-modal="true" aria-label="行编辑" onClick={(e) => e.stopPropagation()}>
+        <div className={styles.backdrop} role="presentation" onClick={() => onOpenChange(false)}
+             data-testid="db-row-editor-backdrop">
+            <div className={styles.drawer} role="dialog" aria-modal="true" aria-label="行编辑"
+                 onClick={(e) => e.stopPropagation()}>
                 <Card>
                     <Card.Header>
                         <Card.Title>{mode === 'insert' ? '插入行' : '编辑行'}</Card.Title>
@@ -147,7 +149,14 @@ export function DbRowEditorDrawer({
                                                         onChange={(v) =>
                                                             setFields((prev) => {
                                                                 const current = prev[col.name] ?? initialValueFor(col)
-                                                                return {...prev, [col.name]: {...current, boolValue: v, isNull: false}}
+                                                                return {
+                                                                    ...prev,
+                                                                    [col.name]: {
+                                                                        ...current,
+                                                                        boolValue: v,
+                                                                        isNull: false
+                                                                    }
+                                                                }
                                                             })
                                                         }
                                                         isDisabled={state.isNull || lockPk}
@@ -160,7 +169,14 @@ export function DbRowEditorDrawer({
                                                         onChange={(e) =>
                                                             setFields((prev) => {
                                                                 const current = prev[col.name] ?? initialValueFor(col)
-                                                                return {...prev, [col.name]: {...current, raw: e.target.value, isNull: false}}
+                                                                return {
+                                                                    ...prev,
+                                                                    [col.name]: {
+                                                                        ...current,
+                                                                        raw: e.target.value,
+                                                                        isNull: false
+                                                                    }
+                                                                }
                                                             })
                                                         }
                                                         placeholder={type === 'STRING' ? '文本' : type === 'DATETIME' ? 'Unix ms' : '数值'}
@@ -178,7 +194,10 @@ export function DbRowEditorDrawer({
                                                         onPress={() =>
                                                             setFields((prev) => {
                                                                 const current = prev[col.name] ?? initialValueFor(col)
-                                                                return {...prev, [col.name]: {...current, isNull: !current.isNull}}
+                                                                return {
+                                                                    ...prev,
+                                                                    [col.name]: {...current, isNull: !current.isNull}
+                                                                }
                                                             })
                                                         }
                                                     >
@@ -211,7 +230,8 @@ export function DbRowEditorDrawer({
                                 <Card.Description>请修正后重试。</Card.Description>
                             </Card.Header>
                             <Card.Content>
-                                <div style={{color: 'var(--danger)', whiteSpace: 'pre-wrap'}} data-testid="db-row-editor-error">
+                                <div style={{color: 'var(--danger)', whiteSpace: 'pre-wrap'}}
+                                     data-testid="db-row-editor-error">
                                     {error}
                                 </div>
                             </Card.Content>
