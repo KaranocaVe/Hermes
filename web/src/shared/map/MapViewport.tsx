@@ -156,16 +156,16 @@ export function MapViewport({
     onSelectVehicleId?: (vehicleId: number | null) => void
     onSelectNodeId?: (nodeId: number | null) => void
     boxSelectEnabled?: boolean
-	    onBoxSelectBbox?: (bbox: Bbox) => void
-	}) {
-	    const {theme} = useTheme()
-	    const mapContainerRef = useRef<HTMLDivElement | null>(null)
-	    const mapRef = useRef<MapLibreMap | null>(null)
-	    const lastViewRef = useRef<{ center: [number, number]; zoom: number; pitch: number; bearing: number } | null>(null)
-	    const [ready, setReady] = useState(false)
-	    const [boxRect, setBoxRect] = useState<{
-	        left: number
-	        top: number
+    onBoxSelectBbox?: (bbox: Bbox) => void
+}) {
+    const {theme} = useTheme()
+    const mapContainerRef = useRef<HTMLDivElement | null>(null)
+    const mapRef = useRef<MapLibreMap | null>(null)
+    const lastViewRef = useRef<{ center: [number, number]; zoom: number; pitch: number; bearing: number } | null>(null)
+    const [ready, setReady] = useState(false)
+    const [boxRect, setBoxRect] = useState<{
+        left: number
+        top: number
         width: number
         height: number
     } | null>(null)
@@ -204,10 +204,10 @@ export function MapViewport({
     boxSelectEnabledRef.current = boxSelectEnabled ?? false
     onBoxSelectBboxRef.current = onBoxSelectBbox
 
-	    const styleUrl = useMemo(() => getDefaultStyleUrl(theme), [theme])
-	    const hoverStrokeColor = theme === 'dark' ? '#ffffff' : '#0f172a'
-	    const labelTextColor = theme === 'dark' ? '#e7ecff' : '#0f172a'
-	    const labelHaloColor = theme === 'dark' ? 'rgba(11, 16, 32, 0.75)' : 'rgba(255, 255, 255, 0.92)'
+    const styleUrl = useMemo(() => getDefaultStyleUrl(theme), [theme])
+    const hoverStrokeColor = theme === 'dark' ? '#ffffff' : '#0f172a'
+    const labelTextColor = theme === 'dark' ? '#e7ecff' : '#0f172a'
+    const labelHaloColor = theme === 'dark' ? 'rgba(11, 16, 32, 0.75)' : 'rgba(255, 255, 255, 0.92)'
 
     useEffect(() => {
         mapModeRef.current = mapMode
@@ -237,23 +237,23 @@ export function MapViewport({
         onSelectNodeIdRef.current = onSelectNodeId
     }, [onSelectNodeId])
 
-	    useEffect(() => {
-	        if (!mapContainerRef.current) return
-	        if (mapRef.current) return
+    useEffect(() => {
+        if (!mapContainerRef.current) return
+        if (mapRef.current) return
 
-	        const view = lastViewRef.current
-	        const initialPitch = view?.pitch ?? (mapModeRef.current === '3d' ? 55 : 0)
-	        const initialBearing = view?.bearing ?? (mapModeRef.current === '3d' ? -20 : 0)
+        const view = lastViewRef.current
+        const initialPitch = view?.pitch ?? (mapModeRef.current === '3d' ? 55 : 0)
+        const initialBearing = view?.bearing ?? (mapModeRef.current === '3d' ? -20 : 0)
 
-	        const map = new maplibregl.Map({
-	            container: mapContainerRef.current,
-	            style: styleUrl,
-	            center: view?.center ?? [104.07, 30.67],
-	            zoom: view?.zoom ?? 11,
-	            pitch: initialPitch,
-	            bearing: initialBearing,
-	            attributionControl: false,
-	        })
+        const map = new maplibregl.Map({
+            container: mapContainerRef.current,
+            style: styleUrl,
+            center: view?.center ?? [104.07, 30.67],
+            zoom: view?.zoom ?? 11,
+            pitch: initialPitch,
+            bearing: initialBearing,
+            attributionControl: false,
+        })
 
         if (typeof window !== 'undefined' && (import.meta.env.DEV || import.meta.env.MODE === 'test')) {
             ;(window as any).__hermes_map = map
@@ -264,14 +264,14 @@ export function MapViewport({
 
         const cleanups: Array<() => void> = []
 
-	        map.on('load', () => {
-	            if (mapModeRef.current === '3d') {
-	                try {
-	                    enable3d(map, {animate: false})
-	                } catch {
-	                    // ignore 3D init failures (terrain/sky/buildings should not block core overlays)
-	                }
-	            }
+        map.on('load', () => {
+            if (mapModeRef.current === '3d') {
+                try {
+                    enable3d(map, {animate: false})
+                } catch {
+                    // ignore 3D init failures (terrain/sky/buildings should not block core overlays)
+                }
+            }
 
             map.addSource('roads', {type: 'geojson', data: emptyFc() as never})
             map.addSource('replayPath', {type: 'geojson', data: emptyFc() as never})
@@ -359,17 +359,17 @@ export function MapViewport({
                 },
             })
 
-	            map.addLayer({
-	                id: 'eventAreas-hover',
-	                type: 'line',
-	                source: 'eventAreas',
-	                filter: ['==', ['get', 'id'], -1],
-	                paint: {
-	                    'line-color': hoverStrokeColor,
-	                    'line-width': 3.5,
-	                    'line-opacity': 0.75,
-	                },
-	            })
+            map.addLayer({
+                id: 'eventAreas-hover',
+                type: 'line',
+                source: 'eventAreas',
+                filter: ['==', ['get', 'id'], -1],
+                paint: {
+                    'line-color': hoverStrokeColor,
+                    'line-width': 3.5,
+                    'line-opacity': 0.75,
+                },
+            })
 
             map.addLayer({
                 id: 'routes-glow',
@@ -456,21 +456,21 @@ export function MapViewport({
                 },
             })
 
-	            map.addLayer({
-	                id: 'routes-hover',
-	                type: 'line',
-	                source: 'routes',
-	                filter: ['==', ['get', 'itemId'], -1],
+            map.addLayer({
+                id: 'routes-hover',
+                type: 'line',
+                source: 'routes',
+                filter: ['==', ['get', 'itemId'], -1],
                 layout: {
                     'line-join': 'round',
                     'line-cap': 'round',
-	                },
-	                paint: {
-	                    'line-color': hoverStrokeColor,
-	                    'line-width': ['interpolate', ['linear'], ['zoom'], 10, 5.5, 15, 8, 17, 10],
-	                    'line-opacity': 0.7,
-	                },
-	            })
+                },
+                paint: {
+                    'line-color': hoverStrokeColor,
+                    'line-width': ['interpolate', ['linear'], ['zoom'], 10, 5.5, 15, 8, 17, 10],
+                    'line-opacity': 0.7,
+                },
+            })
 
             map.addLayer({
                 id: 'replayPath-line',
@@ -578,19 +578,19 @@ export function MapViewport({
                 },
             })
 
-	            map.addLayer({
-	                id: 'vehicles-hover',
-	                type: 'circle',
-	                source: 'vehicles',
-	                filter: ['==', ['get', 'id'], -1],
-	                paint: {
-	                    'circle-color': 'rgba(0,0,0,0)',
-	                    'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 10, 15, 14, 17, 18],
-	                    'circle-opacity': 1,
-	                    'circle-stroke-color': hoverStrokeColor,
-	                    'circle-stroke-width': 2.5,
-	                },
-	            })
+            map.addLayer({
+                id: 'vehicles-hover',
+                type: 'circle',
+                source: 'vehicles',
+                filter: ['==', ['get', 'id'], -1],
+                paint: {
+                    'circle-color': 'rgba(0,0,0,0)',
+                    'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 10, 15, 14, 17, 18],
+                    'circle-opacity': 1,
+                    'circle-stroke-color': hoverStrokeColor,
+                    'circle-stroke-width': 2.5,
+                },
+            })
 
             map.addLayer({
                 id: 'replayMarker-circle',
@@ -683,38 +683,38 @@ export function MapViewport({
                 },
             })
 
-	            map.addLayer({
-	                id: 'nodes-hover',
-	                type: 'circle',
-	                source: 'nodes',
-	                filter: ['==', ['get', 'id'], -1],
-	                paint: {
-	                    'circle-color': 'rgba(0,0,0,0)',
-	                    'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 10, 15, 14, 17, 18],
-	                    'circle-opacity': 1,
-	                    'circle-stroke-color': hoverStrokeColor,
-	                    'circle-stroke-width': 2.5,
-	                },
-	            })
+            map.addLayer({
+                id: 'nodes-hover',
+                type: 'circle',
+                source: 'nodes',
+                filter: ['==', ['get', 'id'], -1],
+                paint: {
+                    'circle-color': 'rgba(0,0,0,0)',
+                    'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 10, 15, 14, 17, 18],
+                    'circle-opacity': 1,
+                    'circle-stroke-color': hoverStrokeColor,
+                    'circle-stroke-width': 2.5,
+                },
+            })
 
-	            map.addLayer({
-	                id: 'nodes-label',
-	                type: 'symbol',
-	                source: 'nodes',
-	                minzoom: 12,
+            map.addLayer({
+                id: 'nodes-label',
+                type: 'symbol',
+                source: 'nodes',
+                minzoom: 12,
                 layout: {
                     'text-field': ['get', 'name'],
                     'text-size': 12,
                     'text-offset': [0, 1.25],
                     'text-anchor': 'top',
                     'text-allow-overlap': false,
-	                },
-	                paint: {
-	                    'text-color': labelTextColor,
-	                    'text-halo-color': labelHaloColor,
-	                    'text-halo-width': 1.25,
-	                },
-	            })
+                },
+                paint: {
+                    'text-color': labelTextColor,
+                    'text-halo-color': labelHaloColor,
+                    'text-halo-width': 1.25,
+                },
+            })
 
             map.addLayer({
                 id: 'attention-route-glow',
@@ -1244,24 +1244,24 @@ export function MapViewport({
             setReady(true)
         })
 
-	        mapRef.current = map
-	        return () => {
-	            try {
-	                const center = map.getCenter()
-	                lastViewRef.current = {
-	                    center: [center.lng, center.lat],
-	                    zoom: map.getZoom(),
-	                    pitch: map.getPitch(),
-	                    bearing: map.getBearing(),
-	                }
-	            } catch {
-	                // ignore
-	            }
+        mapRef.current = map
+        return () => {
+            try {
+                const center = map.getCenter()
+                lastViewRef.current = {
+                    center: [center.lng, center.lat],
+                    zoom: map.getZoom(),
+                    pitch: map.getPitch(),
+                    bearing: map.getBearing(),
+                }
+            } catch {
+                // ignore
+            }
 
-	            for (const fn of cleanups.reverse()) {
-	                try {
-	                    fn()
-	                } catch {
+            for (const fn of cleanups.reverse()) {
+                try {
+                    fn()
+                } catch {
                     // ignore
                 }
             }
@@ -1274,29 +1274,29 @@ export function MapViewport({
                 if ((window as any).__hermes_map === map) delete (window as any).__hermes_map
             }
         }
-	    }, [styleUrl])
+    }, [styleUrl])
 
-	    useEffect(() => {
-	        const map = mapRef.current
-	        if (!map) return
-	        if (!ready) return
+    useEffect(() => {
+        const map = mapRef.current
+        if (!map) return
+        if (!ready) return
 
-	        try {
-	            map.setPaintProperty('routes-hover', 'line-color', hoverStrokeColor)
-	            map.setPaintProperty('eventAreas-hover', 'line-color', hoverStrokeColor)
-	            map.setPaintProperty('vehicles-hover', 'circle-stroke-color', hoverStrokeColor)
-	            map.setPaintProperty('nodes-hover', 'circle-stroke-color', hoverStrokeColor)
-	            map.setPaintProperty('nodes-label', 'text-color', labelTextColor)
-	            map.setPaintProperty('nodes-label', 'text-halo-color', labelHaloColor)
-	        } catch {
-	            // ignore if style/layers not ready yet
-	        }
-	    }, [hoverStrokeColor, labelHaloColor, labelTextColor, ready])
+        try {
+            map.setPaintProperty('routes-hover', 'line-color', hoverStrokeColor)
+            map.setPaintProperty('eventAreas-hover', 'line-color', hoverStrokeColor)
+            map.setPaintProperty('vehicles-hover', 'circle-stroke-color', hoverStrokeColor)
+            map.setPaintProperty('nodes-hover', 'circle-stroke-color', hoverStrokeColor)
+            map.setPaintProperty('nodes-label', 'text-color', labelTextColor)
+            map.setPaintProperty('nodes-label', 'text-halo-color', labelHaloColor)
+        } catch {
+            // ignore if style/layers not ready yet
+        }
+    }, [hoverStrokeColor, labelHaloColor, labelTextColor, ready])
 
-	    useEffect(() => {
-	        const map = mapRef.current
-	        if (!map) return
-	        if (!ready) return
+    useEffect(() => {
+        const map = mapRef.current
+        if (!map) return
+        if (!ready) return
 
         const enabled = boxSelectEnabled ?? false
         const canvas = map.getCanvas()
@@ -1513,15 +1513,15 @@ export function MapViewport({
             return
         }
 
-	        const colorForEvent = (e: SandboxLatestEventDto) => {
-	            const msg = e.message ?? ''
-	            if (msg.includes('已取货')) return '#33dd88'
-	            if (msg.includes('已送达')) return '#33bbff'
-	            if (msg.includes('重算路线')) return '#ffaa33'
-	            if (msg.includes('故障')) return '#ff3366'
-	            if (msg.includes('已恢复')) return '#33dd88'
-	            return labelTextColor
-	        }
+        const colorForEvent = (e: SandboxLatestEventDto) => {
+            const msg = e.message ?? ''
+            if (msg.includes('已取货')) return '#33dd88'
+            if (msg.includes('已送达')) return '#33bbff'
+            if (msg.includes('重算路线')) return '#ffaa33'
+            if (msg.includes('故障')) return '#ff3366'
+            if (msg.includes('已恢复')) return '#33dd88'
+            return labelTextColor
+        }
 
         const seen = attentionSeenRef.current
         const markSeen = (key: string) => {
@@ -1582,7 +1582,7 @@ export function MapViewport({
         if (spawned && !attentionRafRef.current) {
             attentionRafRef.current = requestAnimationFrame(renderAttentionFrame)
         }
-	    }, [labelTextColor, ready, replay, renderAttentionFrame, scenarioId, snapshot])
+    }, [labelTextColor, ready, replay, renderAttentionFrame, scenarioId, snapshot])
 
     useEffect(() => {
         const map = mapRef.current
