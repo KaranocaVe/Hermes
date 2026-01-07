@@ -383,6 +383,144 @@ test('map interaction: box select creates road closure', async ({page}) => {
     expect(getProblems()).toEqual([])
 })
 
+test('map interaction: pick start/end computes ad-hoc route', async ({page}) => {
+    test.setTimeout(120_000)
+    const getProblems = installConsoleGuard(page)
+    await page.goto('/sandbox')
+
+    await loadChengduScenarioOrSkip(page)
+
+    await expect
+        .poll(
+            async () =>
+                await page.evaluate(() => {
+                    const map = (window as any).__hermes_map as any
+                    if (!map || typeof map.isStyleLoaded !== 'function') return 0
+                    if (!map.isStyleLoaded()) return 0
+                    try {
+                        return map.queryRenderedFeatures({layers: ['nodes-circle']}).length as number
+                    } catch {
+                        return 0
+                    }
+                }),
+            {timeout: 15_000, intervals: [200, 400, 800]},
+        )
+        .toBeGreaterThan(0)
+
+    await page.getByTestId('toggle-ad-hoc-route').click()
+    await expect(page.getByTestId('toggle-ad-hoc-route')).toHaveAttribute('aria-pressed', 'true')
+
+    const clickPoints = await page
+        .waitForFunction(() => {
+            const map = (window as any).__hermes_map as any
+            if (!map || typeof map.isStyleLoaded !== 'function' || !map.isStyleLoaded()) return null
+
+            const container = map.getContainer?.() as HTMLElement | undefined
+            if (!container) return null
+            const rect = container.getBoundingClientRect()
+
+            try {
+                const features = map.queryRenderedFeatures({layers: ['nodes-circle']}) as any[]
+                const candidates: Array<{ x: number; y: number; lng: number; lat: number }> = []
+                const seen = new Set<string>()
+
+                for (const f of features) {
+                    const coords = f?.geometry?.coordinates as unknown
+                    if (!Array.isArray(coords) || coords.length < 2) continue
+                    const lng = coords[0]
+                    const lat = coords[1]
+                    if (typeof lng !== 'number' || typeof lat !== 'number') continue
+
+                    const key = `${lng.toFixed(6)},${lat.toFixed(6)}`
+                    if (seen.has(key)) continue
+                    seen.add(key)
+
+                    const projected = map.project([lng, lat])
+                    const x = Math.round(rect.left + projected.x)
+                    const y = Math.round(rect.top + projected.y)
+                    const el = document.elementFromPoint(x, y)
+                    if (!el || !container.contains(el)) continue
+
+                    candidates.push({x, y, lng, lat})
+                    if (candidates.length >= 20) break
+                }
+
+                if (candidates.length < 2) return null
+
+                let bestA = candidates[0]
+                let bestB = candidates[1]
+                let bestDist = -1
+                for (let i = 0; i < candidates.length; i++) {
+                    for (let j = i + 1; j < candidates.length; j++) {
+                        const a = candidates[i]
+                        const b = candidates[j]
+                        const dx = a.x - b.x
+                        const dy = a.y - b.y
+                        const d = dx * dx + dy * dy
+                        if (d > bestDist) {
+                            bestDist = d
+                            bestA = a
+                            bestB = b
+                        }
+                    }
+                }
+
+                return {start: bestA, end: bestB}
+            } catch {
+                return null
+            }
+        }, null, {timeout: 30_000})
+        .then((h) => h.jsonValue() as Promise<{ start: { x: number; y: number }; end: { x: number; y: number } }>)
+
+    await page.mouse.click(clickPoints.start.x, clickPoints.start.y)
+
+    const routeResponse = page.waitForResponse(
+        (res) => res.request().method() === 'POST' && res.url().includes('/api/sandbox/ad-hoc-route') && res.status() === 200,
+        {timeout: 30_000},
+    )
+    await page.mouse.click(clickPoints.end.x, clickPoints.end.y)
+
+    const routeJson = await routeResponse.then((r) => r.json())
+    expect(routeJson).toMatchObject({planType: expect.any(String), polyline: expect.any(Array)})
+    expect((routeJson as any).polyline.length).toBeGreaterThan(1)
+
+    await expect(page.getByTestId('toggle-ad-hoc-route')).toHaveAttribute('aria-pressed', 'false', {timeout: 10_000})
+
+    await expect
+        .poll(
+            async () =>
+                await page.evaluate(() => {
+                    const map = (window as any).__hermes_map as any
+                    if (!map) return 0
+                    try {
+                        return map.queryRenderedFeatures({layers: ['adHocRoute-line']}).length as number
+                    } catch {
+                        return 0
+                    }
+                }),
+            {timeout: 20_000, intervals: [250, 500, 900]},
+        )
+        .toBeGreaterThan(0)
+
+    await expect
+        .poll(
+            async () =>
+                await page.evaluate(() => {
+                    const map = (window as any).__hermes_map as any
+                    if (!map) return 0
+                    try {
+                        return map.queryRenderedFeatures({layers: ['adHocRoutePoints-circle']}).length as number
+                    } catch {
+                        return 0
+                    }
+                }),
+            {timeout: 20_000, intervals: [250, 500, 900]},
+        )
+        .toBeGreaterThanOrEqual(2)
+
+    expect(getProblems()).toEqual([])
+})
+
 test('entities: plan tree renders and selects item', async ({page}) => {
     test.setTimeout(120_000)
     const getProblems = installConsoleGuard(page)
