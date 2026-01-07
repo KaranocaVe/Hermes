@@ -32,7 +32,7 @@ import {
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import dayjs from 'dayjs'
-import type {Bbox, VehiclePositionEventDto} from '@/shared/api/types'
+import type {Bbox, LngLat, VehiclePositionEventDto} from '@/shared/api/types'
 
 import styles from '@/pages/SandboxPage/SandboxPage.module.css'
 import {EntitiesPanel} from '@/features/entities/EntitiesPanel'
@@ -63,6 +63,13 @@ function connectionPillClass(status: string) {
     if (status === 'connecting') return styles.metricPillWarning
     if (status === 'error') return styles.metricPillDanger
     return ''
+}
+
+type AdHocRouteOverlay = {
+    start: LngLat | null
+    end: LngLat | null
+    polyline: LngLat[] | null
+    planType: string | null
 }
 
 export function SandboxPage() {
@@ -98,6 +105,8 @@ export function SandboxPage() {
     const [replayOpen, setReplayOpen] = useState(false)
     const [scenarioPickerOpen, setScenarioPickerOpen] = useState(false)
     const [boxSelectOpen, setBoxSelectOpen] = useState(false)
+    const [routePickOpen, setRoutePickOpen] = useState(false)
+    const [adHocRoute, setAdHocRoute] = useState<AdHocRouteOverlay>({start: null, end: null, polyline: null, planType: null})
     const [replayOverlay, setReplayOverlay] = useState({
         enabled: false,
         vehicleId: null as number | null,
@@ -212,6 +221,17 @@ export function SandboxPage() {
         onError: (e) => toast.error(e instanceof ApiError ? e.message : String(e)),
     })
 
+    const adHocRouteMutation = useMutation({
+        mutationFn: ({start, end}: { start: LngLat; end: LngLat }) => hermesApi.adHocRoute(start, end, null),
+        onSuccess: (res, vars) => {
+            const snappedStart = res.polyline?.[0] ?? vars.start
+            const snappedEnd = res.polyline?.[res.polyline.length - 1] ?? vars.end
+            setAdHocRoute({start: snappedStart, end: snappedEnd, polyline: res.polyline, planType: res.planType})
+            toast.success(`已计算路线（${res.polyline.length} 点）`)
+        },
+        onError: (e) => toast.error(e instanceof ApiError ? e.message : String(e)),
+    })
+
     const latestEvents = useMemo(() => snapshot?.latestEvents ?? [], [snapshot])
     const isRunning = snapshot?.running ?? false
     const simTimeMs = snapshot?.simTimeMs ?? null
@@ -248,6 +268,8 @@ export function SandboxPage() {
     const actionsOpenRef = useRef(actionsOpen)
     const timelineOpenRef = useRef(timelineOpen)
     const boxSelectOpenRef = useRef(boxSelectOpen)
+    const routePickOpenRef = useRef(routePickOpen)
+    const adHocRouteRef = useRef(adHocRoute)
     const startPendingRef = useRef(startMutation.isPending)
     const pausePendingRef = useRef(pauseMutation.isPending)
     const startMutateRef = useRef(startMutation.mutate)
@@ -257,6 +279,12 @@ export function SandboxPage() {
 
     useEffect(() => {
         scenarioIdRef.current = scenarioId
+    }, [scenarioId])
+
+    useEffect(() => {
+        setAdHocRoute({start: null, end: null, polyline: null, planType: null})
+        routePickOpenRef.current = false
+        setRoutePickOpen(false)
     }, [scenarioId])
 
     useEffect(() => {
@@ -310,6 +338,14 @@ export function SandboxPage() {
     useEffect(() => {
         boxSelectOpenRef.current = boxSelectOpen
     }, [boxSelectOpen])
+
+    useEffect(() => {
+        routePickOpenRef.current = routePickOpen
+    }, [routePickOpen])
+
+    useEffect(() => {
+        adHocRouteRef.current = adHocRoute
+    }, [adHocRoute])
 
     useEffect(() => {
         startPendingRef.current = startMutation.isPending
@@ -394,6 +430,15 @@ export function SandboxPage() {
                     e.preventDefault()
                     entitiesOpenRef.current = false
                     setEntitiesOpen(false)
+                    return
+                }
+                if (routePickOpenRef.current) {
+                    e.preventDefault()
+                    routePickOpenRef.current = false
+                    setRoutePickOpen(false)
+                    if (!adHocRouteRef.current.polyline) {
+                        setAdHocRoute({start: null, end: null, polyline: null, planType: null})
+                    }
                     return
                 }
                 if (boxSelectOpenRef.current) {
@@ -535,6 +580,33 @@ export function SandboxPage() {
                     if (createBoxRoadClosureMutation.isPending) return
                     createBoxRoadClosureMutation.mutate(selectedBbox)
                 }}
+                routePickEnabled={routePickOpen}
+                adHocRoute={adHocRoute}
+                onRoutePickLngLat={(lngLat) => {
+                    if (!scenarioId) {
+                        toast.error('请先载入剧本。')
+                        return
+                    }
+                    if (replayOverlay.enabled) {
+                        toast.error('回放模式下不可算路。')
+                        return
+                    }
+                    if (adHocRouteMutation.isPending) return
+
+                    const current = adHocRouteRef.current
+                    if (!current.start || current.end) {
+                        setAdHocRoute({start: lngLat, end: null, polyline: null, planType: null})
+                        toast.success('已设置起点，继续点击设置终点。')
+                        return
+                    }
+
+                    const start = current.start
+                    const end = lngLat
+                    setAdHocRoute({start, end, polyline: null, planType: null})
+                    routePickOpenRef.current = false
+                    setRoutePickOpen(false)
+                    adHocRouteMutation.mutate({start, end})
+                }}
             />
 
             <div
@@ -593,6 +665,41 @@ export function SandboxPage() {
                                         <Tooltip.Trigger asChild>
                                             <Button
                                                 size="sm"
+                                                variant={routePickOpen ? 'primary' : 'secondary'}
+                                                isIconOnly
+                                                onPress={() => {
+                                                    if (!scenarioId) {
+                                                        toast.error('请先载入剧本。')
+                                                        return
+                                                    }
+                                                    if (replayOverlay.enabled) {
+                                                        toast.error('回放模式下不可算路。')
+                                                        return
+                                                    }
+
+                                                    const next = !routePickOpen
+                                                    if (next) {
+                                                        boxSelectOpenRef.current = false
+                                                        setBoxSelectOpen(false)
+                                                    } else if (!adHocRouteRef.current.polyline) {
+                                                        setAdHocRoute({start: null, end: null, polyline: null, planType: null})
+                                                    }
+                                                    setRoutePickOpen(next)
+                                                }}
+                                                aria-label={routePickOpen ? '退出选点算路' : '选点算路'}
+                                                aria-pressed={routePickOpen}
+                                                data-testid="toggle-ad-hoc-route"
+                                                isDisabled={adHocRouteMutation.isPending}
+                                            >
+                                                <Route size={16}/>
+                                            </Button>
+                                        </Tooltip.Trigger>
+                                        <Tooltip.Content>{routePickOpen ? '退出选点算路（Esc）' : '选点算路（点起点→点终点）'}</Tooltip.Content>
+                                    </Tooltip>
+                                    <Tooltip>
+                                        <Tooltip.Trigger asChild>
+                                            <Button
+                                                size="sm"
                                                 variant={boxSelectOpen ? 'primary' : 'secondary'}
                                                 isIconOnly
                                                 onPress={() => {
@@ -605,6 +712,13 @@ export function SandboxPage() {
                                                         return
                                                     }
                                                     const next = !boxSelectOpen
+                                                    if (next) {
+                                                        routePickOpenRef.current = false
+                                                        setRoutePickOpen(false)
+                                                        if (!adHocRouteRef.current.polyline) {
+                                                            setAdHocRoute({start: null, end: null, polyline: null, planType: null})
+                                                        }
+                                                    }
                                                     setBoxSelectOpen(next)
                                                 }}
                                                 aria-label={boxSelectOpen ? '退出框选封路' : '框选封路'}
