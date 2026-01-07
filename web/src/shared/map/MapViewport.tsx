@@ -1297,6 +1297,12 @@ export function MapViewport({
 
             const onClickRoute = (e: MapLayerMouseEvent) => {
                 if (boxSelectEnabledRef.current || boxSelectingRef.current || routePickEnabledRef.current) return
+                try {
+                    const blockers = map.queryRenderedFeatures(e.point, {layers: ['vehicles-circle']})
+                    if (blockers.length > 0) return
+                } catch {
+                    // ignore
+                }
                 const feature = e.features?.[0]
                 const id = feature?.properties?.itemId
                 if (typeof id === 'number') onSelectItemIdRef.current?.(id)
@@ -1313,6 +1319,12 @@ export function MapViewport({
 
             const onClickNode = (e: MapLayerMouseEvent) => {
                 if (boxSelectEnabledRef.current || boxSelectingRef.current || routePickEnabledRef.current) return
+                try {
+                    const blockers = map.queryRenderedFeatures(e.point, {layers: ['vehicles-circle', 'routes-line']})
+                    if (blockers.length > 0) return
+                } catch {
+                    // ignore
+                }
                 const feature = e.features?.[0]
                 const id = feature?.properties?.id
                 if (typeof id === 'number') onSelectNodeIdRef.current?.(id)
