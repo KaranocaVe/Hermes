@@ -129,6 +129,55 @@ function clamp(value: number, min: number, max: number) {
     return Math.min(max, Math.max(min, value))
 }
 
+function wrapBearing(deg: number) {
+    const v = deg % 360
+    return v < 0 ? v + 360 : v
+}
+
+function lerpAngleDegrees(from: number, to: number, t: number) {
+    const a = wrapBearing(from)
+    const b = wrapBearing(to)
+    let delta = b - a
+    if (delta > 180) delta -= 360
+    if (delta < -180) delta += 360
+    return wrapBearing(a + delta * t)
+}
+
+function bearingDegrees(lng1: number, lat1: number, lng2: number, lat2: number) {
+    const toRad = (d: number) => (d * Math.PI) / 180
+    const toDeg = (r: number) => (r * 180) / Math.PI
+    const φ1 = toRad(lat1)
+    const φ2 = toRad(lat2)
+    const Δλ = toRad(lng2 - lng1)
+    const y = Math.sin(Δλ) * Math.cos(φ2)
+    const x = Math.cos(φ1) * Math.sin(φ2) - Math.sin(φ1) * Math.cos(φ2) * Math.cos(Δλ)
+    const θ = Math.atan2(y, x)
+    return wrapBearing(toDeg(θ))
+}
+
+function destinationLngLat(lng: number, lat: number, bearingDeg: number, distanceMeters: number) {
+    const R = 6_371_008.8
+    const toRad = (d: number) => (d * Math.PI) / 180
+    const toDeg = (r: number) => (r * 180) / Math.PI
+    const δ = distanceMeters / R
+    const θ = toRad(bearingDeg)
+    const φ1 = toRad(lat)
+    const λ1 = toRad(lng)
+
+    const sinφ1 = Math.sin(φ1)
+    const cosφ1 = Math.cos(φ1)
+    const sinδ = Math.sin(δ)
+    const cosδ = Math.cos(δ)
+
+    const sinφ2 = sinφ1 * cosδ + cosφ1 * sinδ * Math.cos(θ)
+    const φ2 = Math.asin(Math.max(-1, Math.min(1, sinφ2)))
+    const y = Math.sin(θ) * sinδ * cosφ1
+    const x = cosδ - sinφ1 * sinφ2
+    const λ2 = λ1 + Math.atan2(y, x)
+
+    return {lng: toDeg(λ2), lat: toDeg(φ2)}
+}
+
 export function MapViewport({
                                 scenarioId,
                                 bbox,
@@ -141,6 +190,7 @@ export function MapViewport({
                                 selectedVehicleId,
                                 selectedNodeId,
                                 followSelectedVehicle,
+                                driverViewEnabled,
                                 onSelectItemId,
                                 onSelectVehicleId,
                                 onSelectNodeId,
@@ -161,6 +211,7 @@ export function MapViewport({
     selectedVehicleId: number | null
     selectedNodeId: number | null
     followSelectedVehicle: boolean
+    driverViewEnabled?: boolean
     onSelectItemId?: (itemId: number | null) => void
     onSelectVehicleId?: (vehicleId: number | null) => void
     onSelectNodeId?: (nodeId: number | null) => void
@@ -185,6 +236,7 @@ export function MapViewport({
     const showRoadsRef = useRef<boolean>(showRoads)
     const selectedVehicleIdRef = useRef<number | null>(selectedVehicleId)
     const followSelectedVehicleRef = useRef<boolean>(followSelectedVehicle)
+    const driverViewEnabledRef = useRef<boolean>(driverViewEnabled ?? false)
     const onSelectItemIdRef = useRef(onSelectItemId)
     const onSelectVehicleIdRef = useRef(onSelectVehicleId)
     const onSelectNodeIdRef = useRef(onSelectNodeId)
@@ -215,11 +267,16 @@ export function MapViewport({
     const attentionEffectsRef = useRef<AttentionEffect[]>([])
     const attentionRafRef = useRef<number | null>(null)
     const attentionSeenRef = useRef<{ set: Set<string>; order: string[] }>({set: new Set(), order: []})
+    const vehicleHeadingByIdRef = useRef<Map<number, number>>(new Map())
+    const driverViewPrevRef = useRef<{ center: [number, number]; zoom: number; pitch: number; bearing: number } | null>(null)
+    const driverBearingRef = useRef<number | null>(null)
+    const driverVehicleIdRef = useRef<number | null>(null)
 
     boxSelectEnabledRef.current = boxSelectEnabled ?? false
     onBoxSelectBboxRef.current = onBoxSelectBbox
     routePickEnabledRef.current = routePickEnabled ?? false
     onRoutePickLngLatRef.current = onRoutePickLngLat
+    driverViewEnabledRef.current = driverViewEnabled ?? false
 
     const styleUrl = useMemo(() => getDefaultStyleUrl(theme), [theme])
     const hoverStrokeColor = theme === 'dark' ? '#ffffff' : '#0f172a'
@@ -241,6 +298,106 @@ export function MapViewport({
     useEffect(() => {
         followSelectedVehicleRef.current = followSelectedVehicle
     }, [followSelectedVehicle])
+
+    useEffect(() => {
+        const map = mapRef.current
+        if (!map) return
+        if (!ready) return
+
+        const enabled = driverViewEnabled ?? false
+
+        if (!enabled) {
+            driverBearingRef.current = null
+            driverVehicleIdRef.current = null
+
+            const prev = driverViewPrevRef.current
+            driverViewPrevRef.current = null
+            if (prev) {
+                try {
+                    map.easeTo({center: prev.center, zoom: prev.zoom, pitch: prev.pitch, bearing: prev.bearing, duration: 450})
+                } catch {
+                    // ignore
+                }
+            }
+
+            try {
+                if (!(boxSelectEnabled ?? false)) map.dragPan.enable()
+            } catch {
+                // ignore
+            }
+            try {
+                map.dragRotate.enable()
+            } catch {
+                // ignore
+            }
+            try {
+                map.scrollZoom.enable()
+            } catch {
+                // ignore
+            }
+            try {
+                map.doubleClickZoom.enable()
+            } catch {
+                // ignore
+            }
+            try {
+                map.keyboard.enable()
+            } catch {
+                // ignore
+            }
+            try {
+                map.touchZoomRotate.enable()
+            } catch {
+                // ignore
+            }
+            return
+        }
+
+        if (!driverViewPrevRef.current) {
+            try {
+                const center = map.getCenter()
+                driverViewPrevRef.current = {
+                    center: [center.lng, center.lat],
+                    zoom: map.getZoom(),
+                    pitch: map.getPitch(),
+                    bearing: map.getBearing(),
+                }
+            } catch {
+                // ignore
+            }
+        }
+
+        try {
+            map.dragPan.disable()
+        } catch {
+            // ignore
+        }
+        try {
+            map.dragRotate.disable()
+        } catch {
+            // ignore
+        }
+        try {
+            map.scrollZoom.disable()
+        } catch {
+            // ignore
+        }
+        try {
+            map.doubleClickZoom.disable()
+        } catch {
+            // ignore
+        }
+        try {
+            map.keyboard.disable()
+        } catch {
+            // ignore
+        }
+        try {
+            map.touchZoomRotate.disable()
+        } catch {
+            // ignore
+        }
+    }, [boxSelectEnabled, driverViewEnabled, ready])
 
     useEffect(() => {
         onSelectItemIdRef.current = onSelectItemId
@@ -1464,6 +1621,7 @@ export function MapViewport({
             const selectedVehicleId = selectedVehicleIdRef.current
 
             let selectedPos: { lng: number; lat: number } | null = null
+            let selectedBearing: number | null = null
 
             const movingUpdates = vehicleMovingUpdatesRef.current
             movingUpdates.length = 0
@@ -1485,6 +1643,18 @@ export function MapViewport({
                     movingUpdates.push(entry.updateGeometry)
                 }
 
+                const moved =
+                    Math.abs(toV.lng - fromV.lng) + Math.abs(toV.lat - fromV.lat) > 1e-7
+                if (moved) {
+                    const b = bearingDegrees(fromV.lng, fromV.lat, toV.lng, toV.lat)
+                    vehicleHeadingByIdRef.current.set(toV.id, b)
+                    if (selectedVehicleId !== null && toV.id === selectedVehicleId) {
+                        selectedBearing = b
+                    }
+                } else if (selectedVehicleId !== null && toV.id === selectedVehicleId) {
+                    selectedBearing = vehicleHeadingByIdRef.current.get(toV.id) ?? null
+                }
+
                 if (selectedVehicleId !== null && toV.id === selectedVehicleId) {
                     selectedPos = {lng, lat}
                 }
@@ -1501,7 +1671,36 @@ export function MapViewport({
                 vehiclesSource.setData(render.fc as never)
             }
 
-            if (followSelectedVehicleRef.current && selectedPos) {
+            if (driverViewEnabledRef.current && selectedPos && selectedVehicleId !== null) {
+                const nextVehicleId = selectedVehicleId
+                if (driverVehicleIdRef.current !== nextVehicleId) {
+                    driverVehicleIdRef.current = nextVehicleId
+                    driverBearingRef.current = null
+                }
+
+                let targetBearing: number
+                if (typeof selectedBearing === 'number' && Number.isFinite(selectedBearing)) {
+                    targetBearing = selectedBearing
+                } else {
+                    try {
+                        targetBearing = map.getBearing()
+                    } catch {
+                        targetBearing = 0
+                    }
+                }
+
+                const prevBearing = driverBearingRef.current
+                const bearing = prevBearing === null ? wrapBearing(targetBearing) : lerpAngleDegrees(prevBearing, targetBearing, 0.22)
+                driverBearingRef.current = bearing
+
+                const lookAt = destinationLngLat(selectedPos.lng, selectedPos.lat, bearing, 42)
+
+                try {
+                    map.jumpTo({center: [lookAt.lng, lookAt.lat], zoom: 17.2, pitch: 78, bearing})
+                } catch {
+                    // ignore
+                }
+            } else if (followSelectedVehicleRef.current && selectedPos) {
                 try {
                     map.jumpTo({center: [selectedPos.lng, selectedPos.lat]})
                 } catch {
@@ -1870,6 +2069,14 @@ export function MapViewport({
         if (vehicleRafRef.current) return
         vehicleRafRef.current = requestAnimationFrame(renderVehiclesFrame)
     }, [followSelectedVehicle, ready, renderVehiclesFrame, selectedVehicleId])
+
+    useEffect(() => {
+        if (!ready) return
+        if (!driverViewEnabled) return
+        if (!vehicleAnimRef.current) return
+        if (vehicleRafRef.current) return
+        vehicleRafRef.current = requestAnimationFrame(renderVehiclesFrame)
+    }, [driverViewEnabled, ready, renderVehiclesFrame])
 
     const replayPositions = replay?.positions ?? null
     const replayCursorMs = typeof replay?.cursorMs === 'number' ? replay.cursorMs : null
