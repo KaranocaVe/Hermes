@@ -1,6 +1,7 @@
 /** Hermes 后端 API 封装：集中定义 endpoints 与请求/响应类型。 */
 import {apiFetch} from '@/shared/api/http'
 import type {
+    AdHocRouteResponse,
     Bbox,
     CreateBoxRoadClosureResponse,
     DbStatusDto,
@@ -28,6 +29,7 @@ import type {
     VehicleDto,
     VehiclePositionEventDto,
     WalFrameInfoDto,
+    LngLat,
 } from '@/shared/api/types'
 
 export const hermesApi = {
@@ -51,6 +53,11 @@ export const hermesApi = {
         apiFetch<SandboxSnapshotDto>('/api/sandbox/speed', {
             method: 'POST',
             body: JSON.stringify({timeScale}),
+        }),
+    adHocRoute: (start: LngLat, end: LngLat, planType?: string | null) =>
+        apiFetch<AdHocRouteResponse>('/api/sandbox/ad-hoc-route', {
+            method: 'POST',
+            body: JSON.stringify({start, end, planType: planType ?? null}),
         }),
     getSnapshot: () => apiFetch<SandboxSnapshotDto>('/api/sandbox/snapshot'),
     getRoutingSettings: () => apiFetch<SandboxRoutingSettingsDto>('/api/sandbox/routing-settings'),

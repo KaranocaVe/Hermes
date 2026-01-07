@@ -175,6 +175,17 @@ export type CreateBoxRoadClosureResponse = TriggerNetworkEventResponse & {
     eventId: number
 }
 
+export type AdHocRouteRequest = {
+    start: LngLat
+    end: LngLat
+    planType?: PlanType | null
+}
+
+export type AdHocRouteResponse = {
+    planType: PlanType
+    polyline: LngLat[]
+}
+
 export type ItemStatusEventDto = {
     id: number
     itemId: number
