@@ -597,6 +597,86 @@ test('map hover: shows tooltip for vehicle', async ({page}) => {
     expect(getProblems()).toEqual([])
 })
 
+test('map camera: driver view applies first-person pitch/zoom', async ({page}) => {
+    test.setTimeout(120_000)
+    const getProblems = installConsoleGuard(page)
+    await page.goto('/sandbox')
+
+    await loadChengduScenarioOrSkip(page)
+
+    await page.getByTestId('btn-step').click()
+
+    const vehicleClick = await page
+        .waitForFunction(() => {
+            const map = (window as any).__hermes_map as any
+            if (!map || typeof map.isStyleLoaded !== 'function' || !map.isStyleLoaded()) return null
+
+            const container = map.getContainer?.() as HTMLElement | undefined
+            if (!container) return null
+            const rect = container.getBoundingClientRect()
+
+            try {
+                const features = map.queryRenderedFeatures({layers: ['vehicles-circle']}) as any[]
+                for (const f of features) {
+                    const coords = f?.geometry?.coordinates as unknown
+                    if (!Array.isArray(coords) || coords.length < 2) continue
+                    const lng = coords[0]
+                    const lat = coords[1]
+                    if (typeof lng !== 'number' || typeof lat !== 'number') continue
+
+                    const projected = map.project([lng, lat])
+                    const cx = Math.round(projected.x)
+                    const cy = Math.round(projected.y)
+                    const x = Math.round(rect.left + projected.x)
+                    const y = Math.round(rect.top + projected.y)
+                    const el = document.elementFromPoint(x, y)
+                    if (!el || !container.contains(el)) continue
+
+                    const vehicleId = Number(f?.properties?.id)
+                    if (!Number.isFinite(vehicleId)) continue
+                    const hits = map.queryRenderedFeatures([cx, cy], {layers: ['vehicles-circle']})
+                    if (!hits.some((hit: any) => Number(hit?.properties?.id) === vehicleId)) continue
+                    return {x, y, vehicleId}
+                }
+                return null
+            } catch {
+                return null
+            }
+        }, null, {timeout: 30_000})
+        .then((h) => h.jsonValue() as Promise<{ x: number; y: number; vehicleId: number }>)
+
+    await page.mouse.click(vehicleClick.x, vehicleClick.y)
+    await expect(page.getByTestId('entity-inspector')).toContainText(`车辆 #${vehicleClick.vehicleId}`, {timeout: 10_000})
+
+    await page.getByTestId('toggle-driver-view').click()
+
+    await expect
+        .poll(
+            async () =>
+                await page.evaluate(() => {
+                    const map = (window as any).__hermes_map as any
+                    if (!map || typeof map.getPitch !== 'function') return 0
+                    return map.getPitch() as number
+                }),
+            {timeout: 15_000, intervals: [200, 400, 800]},
+        )
+        .toBeGreaterThan(70)
+
+    await expect
+        .poll(
+            async () =>
+                await page.evaluate(() => {
+                    const map = (window as any).__hermes_map as any
+                    if (!map || typeof map.getZoom !== 'function') return 0
+                    return map.getZoom() as number
+                }),
+            {timeout: 15_000, intervals: [200, 400, 800]},
+        )
+        .toBeGreaterThan(16)
+
+    expect(getProblems()).toEqual([])
+})
+
 test('layout: no horizontal overflow at narrow viewport', async ({page}) => {
     test.setTimeout(120_000)
     const getProblems = installConsoleGuard(page)
