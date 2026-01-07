@@ -17,6 +17,7 @@ import {
     MessageSquareText,
     Minimize2,
     Moon,
+    Navigation2,
     Package,
     Pause,
     Play,
@@ -97,6 +98,8 @@ export function SandboxPage() {
     const setShowRoads = useSandboxStore((s) => s.setShowRoads)
     const focusMode = useSandboxStore((s) => s.focusMode)
     const setFocusMode = useSandboxStore((s) => s.setFocusMode)
+    const driverView = useSandboxStore((s) => s.driverView)
+    const setDriverView = useSandboxStore((s) => s.setDriverView)
 
     const [sqlOpen, setSqlOpen] = useState(false)
     const [entitiesOpen, setEntitiesOpen] = useState(false)
@@ -269,6 +272,7 @@ export function SandboxPage() {
     const timelineOpenRef = useRef(timelineOpen)
     const boxSelectOpenRef = useRef(boxSelectOpen)
     const routePickOpenRef = useRef(routePickOpen)
+    const driverViewRef = useRef(driverView)
     const adHocRouteRef = useRef(adHocRoute)
     const startPendingRef = useRef(startMutation.isPending)
     const pausePendingRef = useRef(pauseMutation.isPending)
@@ -342,6 +346,10 @@ export function SandboxPage() {
     useEffect(() => {
         routePickOpenRef.current = routePickOpen
     }, [routePickOpen])
+
+    useEffect(() => {
+        driverViewRef.current = driverView
+    }, [driverView])
 
     useEffect(() => {
         adHocRouteRef.current = adHocRoute
@@ -445,6 +453,13 @@ export function SandboxPage() {
                     e.preventDefault()
                     boxSelectOpenRef.current = false
                     setBoxSelectOpen(false)
+                    return
+                }
+                if (driverViewRef.current) {
+                    e.preventDefault()
+                    driverViewRef.current = false
+                    setDriverView(false)
+                    toast.success('已退出驾驶视角')
                     return
                 }
                 if (selectedItemIdRef.current || selectedVehicleIdRef.current || selectedNodeIdRef.current) {
@@ -563,6 +578,7 @@ export function SandboxPage() {
                 selectedVehicleId={selectedVehicleId}
                 selectedNodeId={selectedNodeId}
                 followSelectedVehicle={followSelectedVehicle}
+                driverViewEnabled={driverView}
                 onSelectItemId={onSelectItemIdFromMap}
                 onSelectVehicleId={onSelectVehicleIdFromMap}
                 onSelectNodeId={onSelectNodeIdFromMap}
@@ -871,6 +887,54 @@ export function SandboxPage() {
                       </span>
                                         </Tooltip.Trigger>
                                         <Tooltip.Content>{selectedVehicleId ? '跟随选中车辆（地图会自动保持居中）' : '提示：先选中一辆车再启用“跟随”'}</Tooltip.Content>
+                                    </Tooltip>
+
+                                    <Tooltip>
+                                        <Tooltip.Trigger asChild>
+                      <span style={{display: 'inline-flex'}}>
+                        <Switch
+                            isSelected={driverView}
+                            onChange={(v) => {
+                                if (v) {
+                                    if (!selectedVehicleId) {
+                                        toast.error('提示：先在地图上选中一辆车。')
+                                        return
+                                    }
+                                    if (replayOverlay.enabled) {
+                                        toast.error('回放模式下不可进入驾驶视角。')
+                                        return
+                                    }
+                                    if (routePickOpenRef.current) {
+                                        routePickOpenRef.current = false
+                                        setRoutePickOpen(false)
+                                        if (!adHocRouteRef.current.polyline) {
+                                            setAdHocRoute({start: null, end: null, polyline: null, planType: null})
+                                        }
+                                    }
+                                    if (boxSelectOpenRef.current) {
+                                        boxSelectOpenRef.current = false
+                                        setBoxSelectOpen(false)
+                                    }
+                                    setFollowSelectedVehicle(false)
+                                    setMapMode('3d')
+                                    setDriverView(true)
+                                    toast.success('驾驶视角已开启（Esc 退出）')
+                                    return
+                                }
+
+                                setDriverView(false)
+                            }}
+                            aria-label="切换驾驶视角"
+                            isDisabled={!selectedVehicleId}
+                            data-testid="toggle-driver-view"
+                        >
+                          <span className={styles.switchLabel}>
+                            <Navigation2 size={14}/>
+                          </span>
+                        </Switch>
+                      </span>
+                                        </Tooltip.Trigger>
+                                        <Tooltip.Content>驾驶视角（第一人称跟随选中车辆）</Tooltip.Content>
                                     </Tooltip>
 
                                     <Tooltip>
