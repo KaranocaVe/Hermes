@@ -28,6 +28,7 @@ type SandboxState = {
     followSelectedVehicle: boolean
     showRoads: boolean
     focusMode: boolean
+    driverView: boolean
 
     setScenario: (scenarioId: number, bbox: Bbox, stats?: ScenarioStats) => void
     setSnapshot: (snapshot: SandboxSnapshotDto) => void
@@ -41,6 +42,7 @@ type SandboxState = {
     setFollowSelectedVehicle: (enabled: boolean) => void
     setShowRoads: (enabled: boolean) => void
     setFocusMode: (enabled: boolean) => void
+    setDriverView: (enabled: boolean) => void
 }
 
 export const useSandboxStore = create<SandboxState>((set) => ({
@@ -58,6 +60,7 @@ export const useSandboxStore = create<SandboxState>((set) => ({
     followSelectedVehicle: false,
     showRoads: false,
     focusMode: false,
+    driverView: false,
 
     setScenario: (scenarioId, bbox, stats) =>
         set({
@@ -69,6 +72,7 @@ export const useSandboxStore = create<SandboxState>((set) => ({
             selectedNodeId: null,
             followSelectedVehicle: false,
             focusMode: false,
+            driverView: false,
             scenarioStats: stats ?? null,
         }),
     setSnapshot: (snapshot) =>
@@ -85,7 +89,8 @@ export const useSandboxStore = create<SandboxState>((set) => ({
         selectedItemId: itemId,
         selectedVehicleId: null,
         selectedNodeId: null,
-        followSelectedVehicle: false
+        followSelectedVehicle: false,
+        driverView: false
     }),
     selectVehicle: (vehicleId) =>
         set((state) => ({
@@ -93,12 +98,14 @@ export const useSandboxStore = create<SandboxState>((set) => ({
             selectedItemId: null,
             selectedNodeId: null,
             followSelectedVehicle: vehicleId ? state.followSelectedVehicle : false,
+            driverView: vehicleId ? state.driverView : false,
         })),
     selectNode: (nodeId) => set({
         selectedNodeId: nodeId,
         selectedItemId: null,
         selectedVehicleId: null,
-        followSelectedVehicle: false
+        followSelectedVehicle: false,
+        driverView: false,
     }),
 
     setMapMode: (mode) => set({mapMode: mode}),
@@ -108,4 +115,8 @@ export const useSandboxStore = create<SandboxState>((set) => ({
         })),
     setShowRoads: (enabled) => set({showRoads: enabled}),
     setFocusMode: (enabled) => set({focusMode: enabled}),
+    setDriverView: (enabled) =>
+        set((state) => ({
+            driverView: enabled && !!state.selectedVehicleId,
+        })),
 }))
