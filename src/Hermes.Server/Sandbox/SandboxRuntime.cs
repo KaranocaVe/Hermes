@@ -1801,6 +1801,73 @@ namespace Hermes.Server.Sandbox
             }
         }
 
+        /// <summary>
+        /// 手动算路：给定起点/终点坐标，立即返回路线折线（用于前端“地图选点算路”交互）。
+        /// </summary>
+        public Task<RouteDto?> GetAdHocRouteAsync(double[] start, double[] end, string? planType)
+        {
+            lock (_gate)
+            {
+                if (_state is null)
+                {
+                    throw new InvalidOperationException("场景未加载。");
+                }
+
+                GeoPoint startPoint = ParseLngLat(start, "start");
+                GeoPoint endPoint = ParseLngLat(end, "end");
+
+                if (!TryParsePlanType(planType, out RoutePlanType parsed))
+                {
+                    string raw = planType?.Trim() ?? string.Empty;
+                    throw new InvalidOperationException($"未知的方案类型：{raw}（支持：FASTEST/CHEAPEST/BEST）");
+                }
+
+                if (parsed == RoutePlanType.AirOnly)
+                {
+                    throw new InvalidOperationException("AIR_ONLY 暂不支持手动算路（仅空运）。");
+                }
+
+                // 手动选点允许“随便点”：把起终点吸附到最近路网节点，避免因为离路网较远导致 404。
+                // 这里用“场景 bbox 对角线”作为上限，兼顾可用性与性能。
+                double maxSnapMeters = 50_000.0;
+                ScenarioDefinition? scenario = _scenarios.CurrentScenario;
+                if (scenario?.Bbox is {Length: 4})
+                {
+                    double south = scenario.Bbox[0];
+                    double west = scenario.Bbox[1];
+                    double north = scenario.Bbox[2];
+                    double east = scenario.Bbox[3];
+                    double diag = GeoUtils.HaversineDistanceMeters(new GeoPoint(west, south), new GeoPoint(east, north));
+                    if (double.IsFinite(diag) && diag > 0)
+                    {
+                        maxSnapMeters = Math.Clamp(diag, 10_000.0, 120_000.0);
+                    }
+                }
+
+                if (!_routing.TrySnapToRoad(startPoint, maxSnapMeters, out GeoPoint snappedStart, out _))
+                {
+                    return Task.FromResult<RouteDto?>(null);
+                }
+                if (!_routing.TrySnapToRoad(endPoint, maxSnapMeters, out GeoPoint snappedEnd, out _))
+                {
+                    return Task.FromResult<RouteDto?>(null);
+                }
+
+                IReadOnlyList<RoadAreaEffect> effects = GetActiveRoadEffectsLocked(_state);
+                RouteResult? route = _routing.TryRoute(snappedStart, snappedEnd, parsed, effects, itemCategory: null);
+                if (route is null)
+                {
+                    return Task.FromResult<RouteDto?>(null);
+                }
+
+                double[][] polyline = route.Points.Select(p => new[]
+                {
+                    p.Lng, p.Lat
+                }).ToArray();
+                return Task.FromResult<RouteDto?>(new RouteDto(PlanTypeToString(parsed), polyline));
+            }
+        }
+
         private void EnsureLoopStartedLocked()
         {
             if (_loopTask is not null)
@@ -2916,6 +2983,34 @@ namespace Hermes.Server.Sandbox
         private static string EndOrNull(long? ms)
         {
             return ms is null ? "NULL" : ms.Value.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private static GeoPoint ParseLngLat(double[] lngLat, string name)
+        {
+            if (lngLat is null || lngLat.Length != 2)
+            {
+                throw new ArgumentOutOfRangeException(name, $"{name} 必须是 [lng, lat] 二元数组。");
+            }
+
+            double lng = lngLat[0];
+            double lat = lngLat[1];
+
+            if (!double.IsFinite(lng) || !double.IsFinite(lat))
+            {
+                throw new ArgumentOutOfRangeException(name, $"{name} 坐标必须是有限数字。");
+            }
+
+            if (lat < -90 || lat > 90)
+            {
+                throw new ArgumentOutOfRangeException(name, $"{name} 纬度范围应为 [-90, 90]。");
+            }
+
+            if (lng < -180 || lng > 180)
+            {
+                throw new ArgumentOutOfRangeException(name, $"{name} 经度范围应为 [-180, 180]。");
+            }
+
+            return new GeoPoint(lng, lat);
         }
 
         private static string D(double v)

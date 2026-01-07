@@ -43,6 +43,34 @@ namespace Hermes.Server.Controllers
             return Ok(await _sandbox.SetSpeedAsync(request.TimeScale, cancellationToken).ConfigureAwait(false));
         }
 
+        public sealed record AdHocRouteRequest(double[] Start, double[] End, string? PlanType);
+
+        /// <summary>
+        /// 手动算路：给定起点/终点坐标，立即返回一条路线折线（用于“地图选点算路”交互）。
+        /// </summary>
+        [HttpPost("ad-hoc-route")]
+        public async Task<ActionResult<RouteDto>> AdHocRoute([FromBody] AdHocRouteRequest request, CancellationToken cancellationToken)
+        {
+            try
+            {
+                RouteDto? route = await _sandbox.GetAdHocRouteAsync(request.Start, request.End, request.PlanType).ConfigureAwait(false);
+                if (route is null)
+                {
+                    return Problem(title: "未找到", detail: "未找到可达路径（可能被封路事件阻断，或起终点附近无路网可吸附）。", statusCode: StatusCodes.Status404NotFound);
+                }
+
+                return Ok(route);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Problem(title: "请求错误", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            }
+            catch (ArgumentOutOfRangeException ex)
+            {
+                return Problem(title: "请求错误", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            }
+        }
+
         [HttpGet("routing-settings")]
         public ActionResult<SandboxRoutingSettingsDto> RoutingSettings()
         {

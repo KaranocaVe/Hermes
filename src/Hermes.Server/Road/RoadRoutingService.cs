@@ -133,6 +133,36 @@ namespace Hermes.Server.Road
             return router.TryRoute(start, end, planType, effects, itemCategory);
         }
 
+        /// <summary>
+        /// 把任意点吸附到最近的路网节点（用于“地图任意点击算路”等交互）。
+        /// </summary>
+        public bool TrySnapToRoad(in GeoPoint point, double maxSearchRadiusMeters, out GeoPoint snappedPoint, out double distanceMeters)
+        {
+            snappedPoint = default;
+            distanceMeters = double.PositiveInfinity;
+
+            if (!double.IsFinite(maxSearchRadiusMeters) || maxSearchRadiusMeters <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(maxSearchRadiusMeters), "吸附半径必须为正数。");
+            }
+
+            RoadGraph? graph = _store.CurrentGraph;
+            if (graph is null)
+            {
+                return false;
+            }
+
+            int nodeId = graph.FindNearestNode(point, maxSearchRadiusMeters);
+            if (nodeId < 0)
+            {
+                return false;
+            }
+
+            snappedPoint = graph.GetNode(nodeId);
+            distanceMeters = GeoUtils.HaversineDistanceMeters(point, snappedPoint);
+            return true;
+        }
+
         private void EnsureCacheScenarioLocked(int scenarioId)
         {
             if (_cacheScenarioId == scenarioId)
