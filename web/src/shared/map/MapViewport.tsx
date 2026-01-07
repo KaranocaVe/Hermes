@@ -68,6 +68,12 @@ type ReplayOverlay = {
     follow: boolean
 }
 
+type AdHocRouteOverlay = {
+    start: LngLat | null
+    end: LngLat | null
+    polyline: LngLat[] | null
+}
+
 function emptyFc(): FeatureCollection {
     return {type: 'FeatureCollection', features: []}
 }
@@ -140,6 +146,9 @@ export function MapViewport({
                                 onSelectNodeId,
                                 boxSelectEnabled,
                                 onBoxSelectBbox,
+                                routePickEnabled,
+                                onRoutePickLngLat,
+                                adHocRoute,
                             }: {
     scenarioId: number | null
     bbox: Bbox | null
@@ -157,6 +166,9 @@ export function MapViewport({
     onSelectNodeId?: (nodeId: number | null) => void
     boxSelectEnabled?: boolean
     onBoxSelectBbox?: (bbox: Bbox) => void
+    routePickEnabled?: boolean
+    onRoutePickLngLat?: (lngLat: LngLat) => void
+    adHocRoute?: AdHocRouteOverlay | null
 }) {
     const {theme} = useTheme()
     const mapContainerRef = useRef<HTMLDivElement | null>(null)
@@ -178,6 +190,8 @@ export function MapViewport({
     const onSelectNodeIdRef = useRef(onSelectNodeId)
     const boxSelectEnabledRef = useRef<boolean>(boxSelectEnabled ?? false)
     const onBoxSelectBboxRef = useRef(onBoxSelectBbox)
+    const routePickEnabledRef = useRef<boolean>(routePickEnabled ?? false)
+    const onRoutePickLngLatRef = useRef(onRoutePickLngLat)
     const boxSelectingRef = useRef(false)
     const boxStartRef = useRef<{ x: number; y: number } | null>(null)
     const boxEndRef = useRef<{ x: number; y: number } | null>(null)
@@ -194,6 +208,7 @@ export function MapViewport({
     const lastVehiclesRealMsRef = useRef<number | null>(null)
     const lastRoutesHashRef = useRef<string>('')
     const lastEventAreasHashRef = useRef<string>('')
+    const lastAdHocRouteHashRef = useRef<string>('')
     const lastSelectedItemViewRef = useRef<string>('')
     const lastSelectedVehicleViewRef = useRef<number | null>(null)
     const lastSelectedVehicleStateRef = useRef<number | null>(null)
@@ -203,6 +218,8 @@ export function MapViewport({
 
     boxSelectEnabledRef.current = boxSelectEnabled ?? false
     onBoxSelectBboxRef.current = onBoxSelectBbox
+    routePickEnabledRef.current = routePickEnabled ?? false
+    onRoutePickLngLatRef.current = onRoutePickLngLat
 
     const styleUrl = useMemo(() => getDefaultStyleUrl(theme), [theme])
     const hoverStrokeColor = theme === 'dark' ? '#ffffff' : '#0f172a'
@@ -281,6 +298,8 @@ export function MapViewport({
             map.addSource('eventAreas', {type: 'geojson', data: emptyFc() as never})
             map.addSource('nodes', {type: 'geojson', data: emptyFc() as never})
             map.addSource('attention', {type: 'geojson', data: emptyFc() as never})
+            map.addSource('adHocRoute', {type: 'geojson', data: emptyFc() as never})
+            map.addSource('adHocRoutePoints', {type: 'geojson', data: emptyFc() as never})
 
             map.addLayer({
                 id: 'roads-line',
@@ -469,6 +488,51 @@ export function MapViewport({
                     'line-color': hoverStrokeColor,
                     'line-width': ['interpolate', ['linear'], ['zoom'], 10, 5.5, 15, 8, 17, 10],
                     'line-opacity': 0.7,
+                },
+            })
+
+            map.addLayer({
+                id: 'adHocRoute-glow',
+                type: 'line',
+                source: 'adHocRoute',
+                layout: {
+                    'line-join': 'round',
+                    'line-cap': 'round',
+                },
+                paint: {
+                    'line-color': '#6aa8ff',
+                    'line-width': ['interpolate', ['linear'], ['zoom'], 10, 6, 15, 10, 17, 14],
+                    'line-opacity': 0.45,
+                    'line-blur': ['interpolate', ['linear'], ['zoom'], 10, 1.6, 16, 2.6],
+                },
+            })
+
+            map.addLayer({
+                id: 'adHocRoute-line',
+                type: 'line',
+                source: 'adHocRoute',
+                layout: {
+                    'line-join': 'round',
+                    'line-cap': 'round',
+                },
+                paint: {
+                    'line-color': '#c9d1ff',
+                    'line-width': ['interpolate', ['linear'], ['zoom'], 10, 3.2, 15, 5.2, 17, 6.6],
+                    'line-opacity': 0.9,
+                    'line-dasharray': [1.2, 1.2],
+                },
+            })
+
+            map.addLayer({
+                id: 'adHocRoutePoints-circle',
+                type: 'circle',
+                source: 'adHocRoutePoints',
+                paint: {
+                    'circle-color': ['match', ['get', 'kind'], 'start', '#33dd88', 'end', '#ff3366', '#c9d1ff'],
+                    'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 5, 15, 7, 17, 8],
+                    'circle-opacity': 0.95,
+                    'circle-stroke-color': '#0b1020',
+                    'circle-stroke-width': 2,
                 },
             })
 
@@ -869,7 +933,7 @@ export function MapViewport({
                 pendingHover = null
                 if (!pending) return
 
-                if (boxSelectEnabledRef.current) {
+                if (boxSelectEnabledRef.current || routePickEnabledRef.current) {
                     map.getCanvas().style.cursor = 'crosshair'
                     hideHover()
                     return
@@ -1059,7 +1123,7 @@ export function MapViewport({
             })
 
             const onClickVehicle = (e: MapLayerMouseEvent) => {
-                if (boxSelectEnabledRef.current || boxSelectingRef.current) return
+                if (boxSelectEnabledRef.current || boxSelectingRef.current || routePickEnabledRef.current) return
                 const feature = e.features?.[0]
                 const id = feature?.properties?.id
                 if (typeof id === 'number') onSelectVehicleIdRef.current?.(id)
@@ -1075,7 +1139,7 @@ export function MapViewport({
             })
 
             const onClickRoute = (e: MapLayerMouseEvent) => {
-                if (boxSelectEnabledRef.current || boxSelectingRef.current) return
+                if (boxSelectEnabledRef.current || boxSelectingRef.current || routePickEnabledRef.current) return
                 const feature = e.features?.[0]
                 const id = feature?.properties?.itemId
                 if (typeof id === 'number') onSelectItemIdRef.current?.(id)
@@ -1091,7 +1155,7 @@ export function MapViewport({
             })
 
             const onClickNode = (e: MapLayerMouseEvent) => {
-                if (boxSelectEnabledRef.current || boxSelectingRef.current) return
+                if (boxSelectEnabledRef.current || boxSelectingRef.current || routePickEnabledRef.current) return
                 const feature = e.features?.[0]
                 const id = feature?.properties?.id
                 if (typeof id === 'number') onSelectNodeIdRef.current?.(id)
@@ -1108,6 +1172,10 @@ export function MapViewport({
 
             const onMapClick = (e: MapMouseEvent) => {
                 if (boxSelectEnabledRef.current || boxSelectingRef.current) return
+                if (routePickEnabledRef.current) {
+                    onRoutePickLngLatRef.current?.([e.lngLat.lng, e.lngLat.lat])
+                    return
+                }
                 const hit = map.queryRenderedFeatures(e.point, {
                     layers: ['vehicles-circle', 'routes-line', 'nodes-circle'],
                 })
@@ -1322,6 +1390,22 @@ export function MapViewport({
         }
         canvas.style.cursor = 'crosshair'
     }, [boxSelectEnabled, ready])
+
+    useEffect(() => {
+        const map = mapRef.current
+        if (!map) return
+        if (!ready) return
+        if (boxSelectEnabled) return
+
+        const enabled = routePickEnabled ?? false
+        const canvas = map.getCanvas()
+        if (!enabled) {
+            if (canvas.style.cursor === 'crosshair') canvas.style.cursor = ''
+            return
+        }
+
+        canvas.style.cursor = 'crosshair'
+    }, [boxSelectEnabled, ready, routePickEnabled])
 
     useEffect(() => {
         const map = mapRef.current
@@ -1967,6 +2051,69 @@ export function MapViewport({
 
         routesSource.setData(fc as never)
     }, [ready, selectedItemId, snapshot])
+
+    useEffect(() => {
+        const map = mapRef.current
+        if (!map) return
+        if (!ready) return
+
+        const adHocRouteSource = map.getSource('adHocRoute') as maplibregl.GeoJSONSource | undefined
+        const adHocPointsSource = map.getSource('adHocRoutePoints') as maplibregl.GeoJSONSource | undefined
+        if (!adHocRouteSource || !adHocPointsSource) return
+
+        const start = adHocRoute?.start ?? null
+        const end = adHocRoute?.end ?? null
+        const polyline = adHocRoute?.polyline ?? null
+        const head = polyline?.[0]
+        const tail = polyline && polyline.length > 0 ? polyline[polyline.length - 1] : null
+        const headKey = head ? `${head[0]},${head[1]}` : ''
+        const tailKey = tail ? `${tail[0]},${tail[1]}` : ''
+        const hash = `${start?.join(',') ?? ''}|${end?.join(',') ?? ''}|${polyline?.length ?? 0}:${headKey}:${tailKey}`
+        if (hash === lastAdHocRouteHashRef.current) return
+        lastAdHocRouteHashRef.current = hash
+
+        const pointsFc: FeatureCollection = {
+            type: 'FeatureCollection',
+            features: [
+                ...(start
+                    ? [
+                          {
+                              type: 'Feature' as const,
+                              geometry: {type: 'Point' as const, coordinates: start},
+                              properties: {kind: 'start'},
+                          },
+                      ]
+                    : []),
+                ...(end
+                    ? [
+                          {
+                              type: 'Feature' as const,
+                              geometry: {type: 'Point' as const, coordinates: end},
+                              properties: {kind: 'end'},
+                          },
+                      ]
+                    : []),
+            ],
+        }
+        adHocPointsSource.setData(pointsFc as never)
+
+        if (!polyline || polyline.length < 2) {
+            adHocRouteSource.setData(emptyFc() as never)
+            return
+        }
+
+        const lineFc: FeatureCollection = {
+            type: 'FeatureCollection',
+            features: [
+                {
+                    type: 'Feature',
+                    geometry: {type: 'LineString', coordinates: polyline},
+                    properties: {kind: 'adHocRoute'},
+                },
+            ],
+        }
+        adHocRouteSource.setData(lineFc as never)
+    }, [adHocRoute, ready])
 
     useEffect(() => {
         const map = mapRef.current
