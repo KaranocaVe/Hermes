@@ -136,8 +136,6 @@ chmod +x ./scripts/verify-all.sh
 - `docs/`：文档集（从 `docs/README.md` 进入）
 - `scripts/`：启动与验收脚本（`dev.sh`、`prod.sh`、`verify-all.sh`、OSM 下载脚本）
 
-说明：`RoadNet/` 仅作为参考实现（真实路网获取 + MapLibre 2D/3D 验证），不作为最终交付前端。
-
 ## Docs
 
 - 文档索引（从这里开始）：`docs/README.md`
