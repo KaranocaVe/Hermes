@@ -37,6 +37,7 @@
 - e2e 用例优先覆盖“快照创建→制造变化→恢复快照”（时间旅行），保证演示稳定可复现。
 
 常用命令：
+
 - 跑 .NET 测试：`dotnet test Hermes.sln -c Release`
 - 运行 DbWorker：`dotnet run --project src/Hermes.DbWorker -- --db ./hermes.db --pipe hermesdb`
 - 运行后端 API：`dotnet run --project src/Hermes.Server`

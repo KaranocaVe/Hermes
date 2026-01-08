@@ -3,12 +3,14 @@
 > 实验四一体化系统：物流沙盘（HUD） + 业务后端（API/SSE） + 自研 HermesDB（实验 2+3）
 
 Hermes 的目标是做一个**可演示、可回归**的“物流沙盘”：
+
 - 用真实路网（GeoJSON / OSM）构图与算路
 - 车辆在地图上动（仿真时钟：开始/暂停/倍速/单步）
 - 事件可注入（封路/限速/加单）→ 受影响运单实时重算路线
 - 关键数据可用 SQL 查询（SQL 控制台以 Drawer 形式嵌在沙盘页）
 
 **演示闭环（建议顺序）**
+
 1. 载入剧本（推荐：成都-暴雨夜；可选：成都-演唱会散场 / 成都-地震救援）
 2. 开始仿真：车辆移动 + 状态事件流增长
 3. 触发事件卡：封路/限速 → 路线重算可见
@@ -16,6 +18,7 @@ Hermes 的目标是做一个**可演示、可回归**的“物流沙盘”：
 5. 快照/恢复（可选）：时间旅行，保证演示可复现
 
 内置剧本（可复现）：
+
 - `#1` 成都-暴雨夜
 - `#2` 成都-演唱会散场
 - `#3` 成都-地震救援
@@ -40,14 +43,17 @@ Hermes 的目标是做一个**可演示、可回归**的“物流沙盘”：
 ### 1) 本机一键启停（推荐）
 
 首次运行（安装前端依赖）：
+
 - `npm -C web install`
 
 开发模式（Debug + Vite dev）：
+
 - 启动：`chmod +x ./scripts/dev.sh && ./scripts/dev.sh start`
 - 停止：`./scripts/dev.sh stop`
 - 打开：Web（Vite）`http://localhost:5173`；Swagger `http://localhost:5289/swagger`
 
 生产模式（Release publish + Vite preview，可选）：
+
 - 启动：`chmod +x ./scripts/prod.sh && ./scripts/prod.sh start`
 - 停止：`./scripts/prod.sh stop`
 - 打开：Web `http://localhost:8080`；API `http://localhost:5289/health`（Production 环境默认不启用 Swagger）
