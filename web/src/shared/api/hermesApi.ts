@@ -11,6 +11,7 @@ import type {
     EnsureSchemaResponse,
     ItemDto,
     ItemStatusEventDto,
+    LngLat,
     LoadScenarioResponse,
     LogFileDto,
     LogTailDto,
@@ -29,7 +30,6 @@ import type {
     VehicleDto,
     VehiclePositionEventDto,
     WalFrameInfoDto,
-    LngLat,
 } from '@/shared/api/types'
 
 export const hermesApi = {

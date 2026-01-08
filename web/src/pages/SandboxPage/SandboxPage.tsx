@@ -109,7 +109,12 @@ export function SandboxPage() {
     const [scenarioPickerOpen, setScenarioPickerOpen] = useState(false)
     const [boxSelectOpen, setBoxSelectOpen] = useState(false)
     const [routePickOpen, setRoutePickOpen] = useState(false)
-    const [adHocRoute, setAdHocRoute] = useState<AdHocRouteOverlay>({start: null, end: null, polyline: null, planType: null})
+    const [adHocRoute, setAdHocRoute] = useState<AdHocRouteOverlay>({
+        start: null,
+        end: null,
+        polyline: null,
+        planType: null
+    })
     const [replayOverlay, setReplayOverlay] = useState({
         enabled: false,
         vehicleId: null as number | null,
@@ -698,7 +703,12 @@ export function SandboxPage() {
                                                         boxSelectOpenRef.current = false
                                                         setBoxSelectOpen(false)
                                                     } else if (!adHocRouteRef.current.polyline) {
-                                                        setAdHocRoute({start: null, end: null, polyline: null, planType: null})
+                                                        setAdHocRoute({
+                                                            start: null,
+                                                            end: null,
+                                                            polyline: null,
+                                                            planType: null
+                                                        })
                                                     }
                                                     setRoutePickOpen(next)
                                                 }}
@@ -732,7 +742,12 @@ export function SandboxPage() {
                                                         routePickOpenRef.current = false
                                                         setRoutePickOpen(false)
                                                         if (!adHocRouteRef.current.polyline) {
-                                                            setAdHocRoute({start: null, end: null, polyline: null, planType: null})
+                                                            setAdHocRoute({
+                                                                start: null,
+                                                                end: null,
+                                                                polyline: null,
+                                                                planType: null
+                                                            })
                                                         }
                                                     }
                                                     setBoxSelectOpen(next)

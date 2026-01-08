@@ -268,7 +268,12 @@ export function MapViewport({
     const attentionRafRef = useRef<number | null>(null)
     const attentionSeenRef = useRef<{ set: Set<string>; order: string[] }>({set: new Set(), order: []})
     const vehicleHeadingByIdRef = useRef<Map<number, number>>(new Map())
-    const driverViewPrevRef = useRef<{ center: [number, number]; zoom: number; pitch: number; bearing: number } | null>(null)
+    const driverViewPrevRef = useRef<{
+        center: [number, number];
+        zoom: number;
+        pitch: number;
+        bearing: number
+    } | null>(null)
     const driverBearingRef = useRef<number | null>(null)
     const driverVehicleIdRef = useRef<number | null>(null)
 
@@ -314,7 +319,13 @@ export function MapViewport({
             driverViewPrevRef.current = null
             if (prev) {
                 try {
-                    map.easeTo({center: prev.center, zoom: prev.zoom, pitch: prev.pitch, bearing: prev.bearing, duration: 450})
+                    map.easeTo({
+                        center: prev.center,
+                        zoom: prev.zoom,
+                        pitch: prev.pitch,
+                        bearing: prev.bearing,
+                        duration: 450
+                    })
                 } catch {
                     // ignore
                 }
@@ -2296,21 +2307,21 @@ export function MapViewport({
             features: [
                 ...(start
                     ? [
-                          {
-                              type: 'Feature' as const,
-                              geometry: {type: 'Point' as const, coordinates: start},
-                              properties: {kind: 'start'},
-                          },
-                      ]
+                        {
+                            type: 'Feature' as const,
+                            geometry: {type: 'Point' as const, coordinates: start},
+                            properties: {kind: 'start'},
+                        },
+                    ]
                     : []),
                 ...(end
                     ? [
-                          {
-                              type: 'Feature' as const,
-                              geometry: {type: 'Point' as const, coordinates: end},
-                              properties: {kind: 'end'},
-                          },
-                      ]
+                        {
+                            type: 'Feature' as const,
+                            geometry: {type: 'Point' as const, coordinates: end},
+                            properties: {kind: 'end'},
+                        },
+                    ]
                     : []),
             ],
         }
