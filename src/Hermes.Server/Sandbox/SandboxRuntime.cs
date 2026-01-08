@@ -1831,7 +1831,7 @@ namespace Hermes.Server.Sandbox
                 // 这里用“场景 bbox 对角线”作为上限，兼顾可用性与性能。
                 double maxSnapMeters = 50_000.0;
                 ScenarioDefinition? scenario = _scenarios.CurrentScenario;
-                if (scenario?.Bbox is {Length: 4})
+                if (scenario?.Bbox is { Length: 4 })
                 {
                     double south = scenario.Bbox[0];
                     double west = scenario.Bbox[1];
@@ -1854,7 +1854,7 @@ namespace Hermes.Server.Sandbox
                 }
 
                 IReadOnlyList<RoadAreaEffect> effects = GetActiveRoadEffectsLocked(_state);
-                RouteResult? route = _routing.TryRoute(snappedStart, snappedEnd, parsed, effects, itemCategory: null);
+                RouteResult? route = _routing.TryRoute(snappedStart, snappedEnd, parsed, effects, null);
                 if (route is null)
                 {
                     return Task.FromResult<RouteDto?>(null);

@@ -6,6 +6,7 @@ Download OSM road geometries via Overpass and export as GeoJSON.
 - Output is a FeatureCollection of LineString ways with a curated tag set.
 - Note: GCJ-02 conversion helpers are kept for reference only; Hermes mainline uses WGS84.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -61,31 +62,39 @@ def out_of_china(lon: float, lat: float) -> bool:
 
 def _transform_lat(x: float, y: float) -> float:
     ret = (
-        -100.0
-        + 2.0 * x
-        + 3.0 * y
-        + 0.2 * y * y
-        + 0.1 * x * y
-        + 0.2 * math.sqrt(abs(x))
+        -100.0 + 2.0 * x + 3.0 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * math.sqrt(abs(x))
     )
-    ret += (20.0 * math.sin(6.0 * x * math.pi) + 20.0 * math.sin(2.0 * x * math.pi)) * 2.0 / 3.0
-    ret += (20.0 * math.sin(y * math.pi) + 40.0 * math.sin(y / 3.0 * math.pi)) * 2.0 / 3.0
-    ret += (160.0 * math.sin(y / 12.0 * math.pi) + 320.0 * math.sin(y * math.pi / 30.0)) * 2.0 / 3.0
+    ret += (
+        (20.0 * math.sin(6.0 * x * math.pi) + 20.0 * math.sin(2.0 * x * math.pi))
+        * 2.0
+        / 3.0
+    )
+    ret += (
+        (20.0 * math.sin(y * math.pi) + 40.0 * math.sin(y / 3.0 * math.pi)) * 2.0 / 3.0
+    )
+    ret += (
+        (160.0 * math.sin(y / 12.0 * math.pi) + 320.0 * math.sin(y * math.pi / 30.0))
+        * 2.0
+        / 3.0
+    )
     return ret
 
 
 def _transform_lon(x: float, y: float) -> float:
-    ret = (
-        300.0
-        + x
-        + 2.0 * y
-        + 0.1 * x * x
-        + 0.1 * x * y
-        + 0.1 * math.sqrt(abs(x))
+    ret = 300.0 + x + 2.0 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * math.sqrt(abs(x))
+    ret += (
+        (20.0 * math.sin(6.0 * x * math.pi) + 20.0 * math.sin(2.0 * x * math.pi))
+        * 2.0
+        / 3.0
     )
-    ret += (20.0 * math.sin(6.0 * x * math.pi) + 20.0 * math.sin(2.0 * x * math.pi)) * 2.0 / 3.0
-    ret += (20.0 * math.sin(x * math.pi) + 40.0 * math.sin(x / 3.0 * math.pi)) * 2.0 / 3.0
-    ret += (150.0 * math.sin(x / 12.0 * math.pi) + 300.0 * math.sin(x / 30.0 * math.pi)) * 2.0 / 3.0
+    ret += (
+        (20.0 * math.sin(x * math.pi) + 40.0 * math.sin(x / 3.0 * math.pi)) * 2.0 / 3.0
+    )
+    ret += (
+        (150.0 * math.sin(x / 12.0 * math.pi) + 300.0 * math.sin(x / 30.0 * math.pi))
+        * 2.0
+        / 3.0
+    )
     return ret
 
 
@@ -112,7 +121,9 @@ def gcj02_to_wgs84(lon: float, lat: float) -> tuple[float, float]:
     return lon * 2 - glon, lat * 2 - glat
 
 
-def build_overpass_query(bbox: tuple[float, float, float, float], drivable_only: bool) -> str:
+def build_overpass_query(
+    bbox: tuple[float, float, float, float], drivable_only: bool
+) -> str:
     south, west, north, east = bbox
     if drivable_only:
         highway_re = "^(" + "|".join(sorted(DRIVABLE_HIGHWAYS)) + ")$"
@@ -278,8 +289,12 @@ def main() -> int:
         help="Overpass endpoints（逗号分隔），默认内置列表",
     )
     parser.add_argument("--timeout", type=int, default=120, help="单次请求超时（秒）")
-    parser.add_argument("--retries", type=int, default=2, help="每个 endpoint 的重试次数")
-    parser.add_argument("--pretty", action="store_true", help="输出格式化 JSON（会更大）")
+    parser.add_argument(
+        "--retries", type=int, default=2, help="每个 endpoint 的重试次数"
+    )
+    parser.add_argument(
+        "--pretty", action="store_true", help="输出格式化 JSON（会更大）"
+    )
 
     args = parser.parse_args()
 
@@ -305,11 +320,15 @@ def main() -> int:
         max_attempts_per_endpoint=int(args.retries),
     )
 
-    geo_wgs84 = osm_ways_to_geojson(overpass_json, keep_tags=keep_tags, coord_transform=None)
+    geo_wgs84 = osm_ways_to_geojson(
+        overpass_json, keep_tags=keep_tags, coord_transform=None
+    )
     write_json(Path(args.out), geo_wgs84, pretty=bool(args.pretty))
 
     if args.out_gcj02:
-        geo_gcj02 = osm_ways_to_geojson(overpass_json, keep_tags=keep_tags, coord_transform=wgs84_to_gcj02)
+        geo_gcj02 = osm_ways_to_geojson(
+            overpass_json, keep_tags=keep_tags, coord_transform=wgs84_to_gcj02
+        )
         write_json(Path(args.out_gcj02), geo_gcj02, pretty=bool(args.pretty))
 
     features_count = len(geo_wgs84.get("features", []))
